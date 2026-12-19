@@ -18,7 +18,7 @@ const THEMES = {
     surf: {
       road: { top: '#6d6a63', edge: '#8d8a80' }, dirt: { top: '#9a5b34', edge: '#c07a45' }, grass: { top: '#4f8f2f', edge: '#7cc142' },
       terrace: { top: '#5aa03a', edge: '#9be15d' }, rock: { top: '#7a7d84', edge: '#a0a4ad' }, bridge: { top: '#8d6e63', edge: '#a1887f' },
-      sand: { top: '#e0c38c', edge: '#f3dfb1' }, cliff: { top: '#6a3f22' }, water: { top: '#29b6f6' }
+      sand: { top: '#e0c38c', edge: '#f3dfb1' }, cliff: { top: '#6a3f22' }, water: { top: '#29b6f6' }, log: { top: '#6d4c41', edge: '#a1887f' }
     },
     body: ['#7a4426', '#2e170b'], grass: '#3f7d22', rail: '#5d4037',
     sky(t) {
@@ -96,7 +96,7 @@ const THEMES = {
     surf: {
       road: { top: '#3a3d46', edge: '#55596a' }, dirt: { top: '#7a4a2a', edge: '#a0653a' }, grass: { top: '#4f6b2a', edge: '#6f8f3a' },
       terrace: { top: '#4f6b2a', edge: '#6f8f3a' }, rock: { top: '#6b6f78', edge: '#8a8f9a' }, bridge: { top: '#6d4c41', edge: '#8d6e63' },
-      sand: { top: '#a88a5c', edge: '#c9a86f' }, grave: { top: '#3b2a52', edge: '#5e4a80' }, cliff: { top: '#4a2e1e' }, water: { top: '#1e88e5' }
+      sand: { top: '#a88a5c', edge: '#c9a86f' }, grave: { top: '#3b2a52', edge: '#5e4a80' }, cliff: { top: '#4a2e1e' }, water: { top: '#1e88e5' }, log: { top: '#5d4037', edge: '#8d6e63' }
     },
     body: ['#4a2a18', '#170c07'], grass: '#5d7a2a', rail: '#3e2723',
     sky(t) {
@@ -203,7 +203,7 @@ function drawTerrain(t) {
   for (let i = 0; i < P.length - 1; i++) {
     const [x1, y1] = P[i], [x2, y2] = P[i + 1]; if (x2 < viewL || x1 > viewR) continue;
     const ty = track.surf[i], s = T.surf[ty] || T.surf.dirt;
-    if (ty === 'cliff' || ty === 'water') continue;
+    if (ty === 'cliff' || ty === 'water' || ty === 'pond') continue;
     ctx.lineCap = 'round';
     ctx.strokeStyle = s.top; ctx.lineWidth = ty === 'bridge' ? 9 : 12; ctx.beginPath(); ctx.moveTo(x1, y1 + 5); ctx.lineTo(x2, y2 + 5); ctx.stroke();
     ctx.strokeStyle = s.edge; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
@@ -293,5 +293,99 @@ function drawLandmarks(t, cpDone) {
   ctx.save(); ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center';
   if (M.drop) { ctx.shadowColor = '#d500f9'; ctx.shadowBlur = 14; ctx.fillStyle = '#ea80fc'; ctx.fillText('ARCADE', fx + 50, fy - 190); ctx.fillStyle = '#76ff03'; ctx.shadowColor = '#76ff03'; ctx.fillText('GRAVEYARD', fx + 50, fy - 164); }
   else { ctx.lineWidth = 4; ctx.strokeStyle = '#1b5e20'; ctx.strokeText('FINISH', fx + 50, fy - 166); ctx.fillStyle = '#ffd740'; ctx.fillText('FINISH', fx + 50, fy - 166); }
+  ctx.restore();
+}
+
+// ---------------- ponds (skim them!) ----------------
+function pondColors() { return theme === THEMES.sunset ? ['#3a5fa8', '#13284f', 'rgba(255,170,120,0.5)'] : ['#3fb6e8', '#0f5f8c', 'rgba(255,255,255,0.55)']; }
+function drawPonds(t) {
+  const [c1, c2, glint] = pondColors();
+  for (const p of M.ponds) {
+    if (p.x2 < cam.x - 100 || p.x1 > cam.x + W / SC + 100) continue;
+    const g = ctx.createLinearGradient(0, p.y, 0, p.bottom); g.addColorStop(0, c1); g.addColorStop(1, c2);
+    ctx.fillStyle = g; ctx.fillRect(p.x1, p.y, p.x2 - p.x1, p.bottom - p.y);
+    ctx.fillStyle = '#3e2a1a'; ctx.fillRect(p.x1 - 6, p.bottom, p.x2 - p.x1 + 12, 14);   // muddy bottom
+    // sunlight ripples
+    ctx.strokeStyle = glint; ctx.lineWidth = 1.5;
+    for (let k = 0; k < (p.x2 - p.x1) / 50; k++) { const x = p.x1 + ((k * 53 + t * 0.6) % (p.x2 - p.x1)), y = p.y + 8 + (k % 4) * 9; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 18, y); ctx.stroke(); }
+    // reeds at the banks
+    if (theme === THEMES.tropic) { ctx.strokeStyle = '#558b2f'; ctx.lineWidth = 2; for (const [bx, d] of [[p.x1 + 6, 1], [p.x2 - 6, -1]]) for (let k = 0; k < 5; k++) { const rx = bx + d * k * 5; ctx.beginPath(); ctx.moveTo(rx, p.y + 4); ctx.quadraticCurveTo(rx + d * 3, p.y - 14, rx + Math.sin(t * 0.04 + k) * 3, p.y - 22 - k * 2); ctx.stroke(); } }
+  }
+}
+// drawn over the rider, so a sinking bike looks underwater
+function drawPondFront(t) {
+  const [c1] = pondColors();
+  for (const p of M.ponds) {
+    if (p.x2 < cam.x - 100 || p.x1 > cam.x + W / SC + 100) continue;
+    ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = c1; ctx.fillRect(p.x1, p.y + 2, p.x2 - p.x1, p.bottom - p.y - 2); ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let x = p.x1; x <= p.x2; x += 12) { const y = p.y + Math.sin(x * 0.05 + t * 0.08) * 1.5; x === p.x1 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
+  }
+}
+// the foamy wake a skimming bike leaves behind
+function drawWakes(wakes) {
+  for (const w of wakes) {
+    const k = w.life / w.max, spread = (1 - k) * 60 + 10;
+    ctx.strokeStyle = `rgba(255,255,255,${0.7 * k})`; ctx.lineWidth = 3 * k + 1;
+    ctx.beginPath(); ctx.ellipse(w.x, w.y + 1, spread, 3 + (1 - k) * 3, 0, 0, Math.PI); ctx.stroke();
+    ctx.fillStyle = `rgba(255,255,255,${0.5 * k})`; ctx.fillRect(w.x - spread * 0.6, w.y - 1, spread * 1.2, 2);
+  }
+}
+
+// ---------------- the sky route: floating islands, jetpacks, rings, saw drones ----------------
+function drawSkyRoute(t, simT, ringsGot) {
+  const inView = (x1, x2) => x2 > cam.x - 300 && x1 < cam.x + W / SC + 300;
+  for (const p of M.platforms) {
+    if (!inView(p.x1, p.x2)) continue;
+    const L = p.x2 - p.x1, mid = (p.x1 + p.x2) / 2;
+    // rocky underside tapering to a point, with roots and vines
+    ctx.fillStyle = '#5d4037'; ctx.beginPath(); ctx.moveTo(p.x1, p.y + 10);
+    for (let k = 0; k <= 8; k++) { const u = k / 8, x = p.x1 + L * u, d = 30 + Math.sin(u * Math.PI) * (L * 0.35) + seeded(p.x1 + k) * 18; ctx.lineTo(x, p.y + d); }
+    ctx.lineTo(p.x2, p.y + 10); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.moveTo(mid - L * 0.2, p.y + 30); ctx.lineTo(mid, p.y + L * 0.32); ctx.lineTo(mid + L * 0.2, p.y + 30); ctx.fill();
+    ctx.strokeStyle = '#33691e'; ctx.lineWidth = 2;
+    for (let k = 0; k < L / 60; k++) { const x = p.x1 + 20 + k * 60 + seeded(k + p.x1) * 20, len = 30 + seeded(k + 7) * 50; ctx.beginPath(); ctx.moveTo(x, p.y + 20); ctx.quadraticCurveTo(x + Math.sin(t * 0.03 + k) * 8, p.y + 20 + len / 2, x + Math.sin(t * 0.03 + k + 1) * 5, p.y + 20 + len); ctx.stroke(); }
+    // grassy top
+    ctx.fillStyle = '#6d4c41'; ctx.fillRect(p.x1 + 4, p.y, L - 8, 22);
+    ctx.fillStyle = '#7cb342'; rr(p.x1, p.y - 4, L, 10, 5); ctx.fill();
+    ctx.strokeStyle = '#9ccc65'; ctx.lineWidth = 1.5; for (let x = p.x1 + 8; x < p.x2 - 8; x += 14) { ctx.beginPath(); ctx.moveTo(x, p.y - 3); ctx.lineTo(x - 2, p.y - 10); ctx.stroke(); }
+  }
+  // fuel rings
+  M.rings.forEach((r, i) => {
+    if (!inView(r.x - 60, r.x + 60)) return;
+    const got = ringsGot && ringsGot.has(i), pulse = 1 + Math.sin(t * 0.12 + i) * 0.06;
+    ctx.save(); ctx.globalAlpha = got ? 0.25 : 1; ctx.lineWidth = 7; ctx.strokeStyle = got ? '#90a4ae' : '#ffd740';
+    if (!got) { ctx.shadowColor = '#ffd740'; ctx.shadowBlur = 14; }
+    ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r * 0.45 * pulse, r.r * pulse, 0, 0, 7); ctx.stroke();
+    ctx.shadowBlur = 0; ctx.fillStyle = got ? '#90a4ae' : '#fff'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'; ctx.fillText(got ? '' : 'FUEL', r.x, r.y - r.r - 8);
+    ctx.restore();
+  });
+  // jetpack pickups: glowing and bobbing
+  for (const j of M.jetpacks) {
+    if (!inView(j.x - 60, j.x + 60)) continue;
+    const y = j.y + Math.sin(t * 0.08) * 6;
+    ctx.save(); ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = 20 + Math.sin(t * 0.2) * 8;
+    drawJetpackShape(j.x, y, 1.4, false, t);
+    ctx.restore();
+    ctx.fillStyle = '#00e5ff'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.fillText('JETPACK', j.x, y - 40);
+  }
+  // saw drones
+  for (const hz of M.hazards) {
+    if (!inView(hz.x - 60, hz.x + 60)) continue;
+    const y = hz.y + Math.sin(simT * hz.spd) * hz.amp;
+    ctx.strokeStyle = 'rgba(255,82,82,0.25)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hz.x, hz.y - hz.amp - 30); ctx.lineTo(hz.x, hz.y + hz.amp + 30); ctx.stroke(); ctx.setLineDash([]);
+    ctx.save(); ctx.translate(hz.x, y); ctx.rotate(t * 0.4);
+    ctx.fillStyle = '#b0bec5'; ctx.beginPath(); for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, rr2 = hz.r + (k % 2 ? 0 : 7); ctx.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#546e7a'; ctx.beginPath(); ctx.arc(0, 0, hz.r * 0.55, 0, 7); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#263238'; rr(hz.x - 18, y - hz.r - 16, 36, 10, 4); ctx.fill();
+    ctx.strokeStyle = '#90a4ae'; ctx.lineWidth = 2; const sp = Math.sin(t * 1.3) * 16; ctx.beginPath(); ctx.moveTo(hz.x - sp, y - hz.r - 18); ctx.lineTo(hz.x + sp, y - hz.r - 18); ctx.stroke();
+    ctx.fillStyle = Math.floor(t / 10) % 2 ? '#ff1744' : '#b71c1c'; ctx.beginPath(); ctx.arc(hz.x, y, 5, 0, 7); ctx.fill();
+  }
+}
+function drawJetpackShape(x, y, s, flame, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  for (const dx of [-7, 7]) { rr(dx - 6, -16, 12, 28, 5); ctx.fillStyle = '#eceff1'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = '#ff3d00'; ctx.fillRect(dx - 6, -6, 12, 4); ctx.fillStyle = '#455a64'; ctx.fillRect(dx - 4, 12, 8, 4); }
+  if (flame) for (const dx of [-7, 7]) { const f = 14 + Math.random() * 12; ctx.fillStyle = 'rgba(255,145,0,0.9)'; ctx.beginPath(); ctx.moveTo(dx - 5, 16); ctx.lineTo(dx, 16 + f); ctx.lineTo(dx + 5, 16); ctx.fill(); ctx.fillStyle = 'rgba(255,235,59,0.95)'; ctx.beginPath(); ctx.moveTo(dx - 3, 16); ctx.lineTo(dx, 16 + f * 0.55); ctx.lineTo(dx + 3, 16); ctx.fill(); }
   ctx.restore();
 }

@@ -1,6 +1,6 @@
-# Game-2 — Trials game (working title)
+# Throttle Bots
 
-A side-view dirtbike trials game starring the Spare Parts Smash robots (placeholders until the kids' characters arrive).
+Throttle Bots is a side-view dirtbike trials game starring the Spare Parts Smash robots (placeholders until the kids' characters arrive).
 
 **Play:** https://sketchyz28.github.io/Game-2/ (once GitHub Pages is on)
 
@@ -19,9 +19,12 @@ In the air: gas spins the rear wheel up and lifts the nose, letting off (engine 
 
 Any controller can be set up from **CONTROLLER SETUP**: press the button you want for each action. It's saved per controller.
 
-## Modes
-- **Palm Valley**, **Coastal Trail**: race the clock. Every rider's best run rides along as a ghost (GHOSTS option on the bike screen).
-- **Wheelie Park**: practice ground with long straights, rollers and three tabletops. Scored on the longest wheelie.
+## Tracks
+First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip · Coastal Trail · Big Air · Jetpack Jungle (secret route) · Wheelie Park (practice, scored on the longest wheelie)
+
+- **Water:** hit ponds fast and the bike skims across with a wake behind it. Too slow and you sink and get thrown off.
+- **Jetpacks:** hidden kickers launch you to a jetpack. Lean back + gas to take off, gas in the air to fly, lean to steer. Fly through rings for fuel; avoid the saw drones.
+- Every rider's best run rides along as a ghost (GHOSTS option on the bike screen).
 
 ## Files
 - `js/physics.js` — bike physics + track builder pieces

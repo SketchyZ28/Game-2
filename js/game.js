@@ -1,5 +1,5 @@
 // =========================================================
-// GAME.JS - menus, the ride, ghosts, the leaderboard, the HUD.
+// GAME.JS - THROTTLE BOTS: menus, the ride, ghosts, the leaderboard, the HUD.
 // Flow: TITLE -> TRACK -> RIDER -> BIKE -> RIDE -> RESULTS
 // Taking turns: after a ride, NEXT RIDER goes back to rider select,
 // and everyone races the best run's ghost.
@@ -71,7 +71,7 @@ function startRide() {
   ghosts = ghostMode === 'off' ? [] : (ghostMode === 'best' ? (ghost ? [ghost] : []) : allGhosts(trackDef.id));
   rec = { frames: [], cpT: [] };
   wh = { on: false, f: 0, x0: 0, grace: 0, best: 0, bestM: 0 };
-  debris = []; popups = []; parts = [];
+  debris = []; popups = []; parts = []; wakes = [];
   state = 'ride';
   if (Input.tilt.on) { Input.tiltCenter(); addPop('TILT CENTRED: HOLD HOW YOU LIKE', '#80deea', 90, 0.7); }
   try { if (navigator.wakeLock && !wakeLock) navigator.wakeLock.request('screen').then(l => { wakeLock = l; l.addEventListener('release', () => { wakeLock = null; }); }).catch(() => {}); } catch (e) {}
@@ -79,7 +79,7 @@ function startRide() {
   addPop('HOLD GAS TO GO!', '#ffffff', 90, 0.8);
 }
 function addPop(text, col, life = 70, size = 1) { popups.push({ text, col, life, max: life, size }); if (popups.length > 4) popups.shift(); }
-const CRASH_LINES = { head: ['FACEPLANT!', 'ARM POPPED OFF!', 'HEAD OVER HEELS!', 'SPARE PARTS EVERYWHERE!', 'OOF!'], water: ['SPLASHDOWN!', 'RUST ALERT!', 'GLUG GLUG!'] };
+const CRASH_LINES = { saw: ['SAWED IN HALF!', 'DRONE STRIKE!', 'BZZZT!'], head: ['FACEPLANT!', 'ARM POPPED OFF!', 'HEAD OVER HEELS!', 'SPARE PARTS EVERYWHERE!', 'OOF!'], water: ['SPLASHDOWN!', 'RUST ALERT!', 'GLUG GLUG!'] };
 
 function medalFor(t, f) {
   const d = trackDef; if (!d.gold) return null;
@@ -139,13 +139,17 @@ function rideUpdate(inp) {
   for (const e of sim.events) {
     if (e.k === 'crash') { const l = CRASH_LINES[e.why] || CRASH_LINES.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
     if (e.k === 'respawn') { debris = []; addPop('REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
+    if (e.k === 'splash') { const pd = sim.pondAt(e.x); if (pd) for (let k = 0; k < (e.big ? 30 : 16); k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * (e.big ? 7 : 4), life: 40, max: 40, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); Sound.noise(0.25, 0.1, 2500); }
+    if (e.k === 'sink') { addPop('TOO SLOW! SINKING!', '#40c4ff', 70, 0.9); Sound.blip(160, 0.3, 'sine', 0.08); }
+    if (e.k === 'jetpack') { addPop(e.had ? 'JETPACK REFUELLED!' : 'JETPACK!', '#00e5ff', 90, 1.3); if (!e.had) addPop('LEAN BACK + GAS TO FLY', '#ffffff', 120, 0.8); Sound.blip(660, 0.1, 'triangle'); setTimeout(() => Sound.blip(990, 0.2, 'triangle'), 100); }
+    if (e.k === 'ring') { addPop('+ FUEL', '#ffd740', 45, 0.9); Sound.blip(1200, 0.08, 'triangle'); }
     if (e.k === 'flip') { addPop(`${e.n > 1 ? e.n + 'x ' : ''}${e.back ? 'BACKFLIP' : 'FRONTFLIP'}!`, '#ea80fc', 70, 1); Sound.blip(520, 0.12, 'triangle'); setTimeout(() => Sound.blip(780, 0.15, 'triangle'), 90); }
     if (e.k === 'air') addPop(`BIG AIR ${(e.f / 60).toFixed(1)}s`, '#40c4ff', 55, 0.8);
     if (e.k === 'cp') {
-      rec.cpT[e.n - 1] = sim.t;
-      const gt = ghost && ghost.cpT && ghost.cpT[e.n - 1];
+      if (e.n !== 'SKY') rec.cpT[e.n - 1] = sim.t;
+      const gt = e.n !== 'SKY' && ghost && ghost.cpT && ghost.cpT[e.n - 1];
       if (gt) { const d = (sim.t - gt) / 60; addPop(`CHECKPOINT ${e.n}  ${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`, d <= 0 ? '#76ff03' : '#ff8a65', 70, 0.9); }
-      else addPop(`CHECKPOINT ${e.n}`, '#76ff03', 55, 0.9);
+      else addPop(e.n === 'SKY' ? 'SKY CHECKPOINT' : `CHECKPOINT ${e.n}`, e.n === 'SKY' ? '#00e5ff' : '#76ff03', 55, 0.9);
       Sound.blip(990, 0.1, 'square', 0.05);
     }
     if (e.k === 'finish') { addPop('FINISH!', '#ffd740', 120, 1.5); Sound.blip(523, 0.15); setTimeout(() => Sound.blip(659, 0.15), 140); setTimeout(() => Sound.blip(784, 0.3), 280); finishAt = frame + 90; }
@@ -156,10 +160,16 @@ function rideUpdate(inp) {
   if (sim.contact[0] && sim.speed > 3 && Math.random() < 0.5) puff(R.x - 10, R.y + 16, dustCol, 1, 1, 0.8, 30, 5);
   if (sim.contact[0] && sim.gas && sim.speed < 2.5 && Math.random() < 0.6) puff(R.x - 8, R.y + 14, dustCol, 2, 2, 2, 25, 4);
   if (sim.inWind && Math.random() < 0.6) parts.push({ x: cam.x + W / SC + 20, y: cam.y + Math.random() * H / SC, vx: -9 - Math.random() * 6, vy: 0.3, life: 80, max: 80, col: 'rgba(255,255,255,0.35)', sz: 0, streak: 1, g: 0 });
+  for (let i = 0; i < 2; i++) if (sim.skim[i] && sim.contact[i]) {   // skimming: spray rooster-tail + a wake on the water
+    const q = sim.p[i], pd = sim.pondAt(q.x);
+    if (pd) { if (frame % 3 === 0) wakes.push({ x: q.x, y: pd.y, life: 70, max: 70 }); if (i === 0) for (let k = 0; k < 3; k++) parts.push({ x: q.x - 12, y: pd.y - 2, vx: -2 - Math.random() * 4, vy: -1.5 - Math.random() * 3.5, life: 30, max: 30, col: 'rgba(230,248,255,0.85)', sz: 3, g: 0.2 }); if (frame % 8 === 0) Sound.noise(0.12, 0.035, 3200); }
+  }
+  if (sim.jetOn) { const f = sim.frame(); for (let k = 0; k < 2; k++) parts.push({ x: f.ox - f.ux * 18 + f.nx * 30, y: f.oy - f.uy * 18 + f.ny * 30 - 40, vx: f.nx * 4 + (Math.random() - 0.5), vy: f.ny * 4 + Math.random(), life: 22, max: 22, col: Math.random() < 0.5 ? '#ff9100' : '#ffd740', sz: 3.5, g: 0 }); if (frame % 5 === 0) Sound.noise(0.1, 0.05, 900); }
+  wakes.forEach(w => w.life--); wakes = wakes.filter(w => w.life > 0);
   if (sim.crashed) updateDebris(debris, groundY);
   Sound.engine(sim.speed, sim.crashed || sim.finished ? 0 : sim.gas, sim.airF > 0, BIKES[bikeIdx].style === 'electric', true);
 }
-let finishAt = 0, airTipShown = false, wakeLock = null;
+let finishAt = 0, airTipShown = false, wakeLock = null, wakes = [];
 
 // ---------------- menus ----------------
 // a screen = rows the stick / arrows move between. Every row can be tapped too.
@@ -169,7 +179,7 @@ function openScreen(name) {
   if (name !== 'ride') Sound.engine(0, 0, false, false, false);
 }
 const SCREENS = {
-  title: () => ({ title: 'TRIALS GAME', sub: 'working title · BUILD ' + BUILD, rows: [
+  title: () => ({ title: 'THROTTLE BOTS', sub: 'BETA · BUILD ' + BUILD, rows: [
     { label: 'RIDE', ok: () => openScreen('track') },
     { label: 'CONTROLLER SETUP', ok: () => openScreen('setup') },
     { label: 'TOUCH & TILT (iPad / phone)', ok: () => openScreen('tilt') },
@@ -315,7 +325,10 @@ function drawWorld(followSim) {
   theme.sky(frame); theme.far(frame); theme.mid(frame);
   ctx.save(); ctx.scale(SC, SC); ctx.translate(-cam.x, -cam.y);
   for (const g of M.gaps) if (g.x2 > cam.x - 300 && g.x1 < cam.x + W / SC + 300) drawWaterfall(g, frame);
+  drawPonds(frame);
   drawTerrain(frame); drawLandmarks(frame, sim && followSim ? sim.cpIdx : 0);
+  drawSkyRoute(frame, sim && followSim ? sim.t : frame, sim && followSim ? sim.ringsGot : null);
+  drawWakes(wakes);
   for (const p of parts) { if (p.streak) { ctx.strokeStyle = p.col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 30, p.y); ctx.stroke(); continue; } ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.sz * (1.6 - p.life / p.max * 0.6), 0, 7); ctx.fill(); }
   ctx.globalAlpha = 1;
   if (followSim) {
@@ -327,6 +340,7 @@ function drawWorld(followSim) {
     drawRig(simView(sim), RIDERS[riderIdx], BIKES[bikeIdx], frame, { groundY, tag: RIDERS[riderIdx].name + (assist ? ' ★' : '') });
     if (sim.crashed) drawDebris(debris, RIDERS[riderIdx]);
   }
+  drawPondFront(frame);
   ctx.restore();
 }
 function updateFx() {
@@ -356,7 +370,7 @@ function drawMenu() {
   // title strip
   text(screen.title, w / 2, 52, 30, '#ffd740');
   if (screen.sub) text(typeof screen.sub === 'function' ? screen.sub() : screen.sub, w / 2, 74, 11, '#ff9100');
-  if (state === 'title') text('a Trials game starring the Spare Parts Smash robots', w / 2, 92, 12, '#e0e0e0', 'center', false);
+  if (state === 'title') text('dirtbike trials starring the Spare Parts Smash robots', w / 2, 92, 12, '#e0e0e0', 'center', false);
   const pw = Math.min(640, w - 30), px = (w - pw) / 2;
   let y = state === 'title' ? 118 : (state === 'results' ? 282 : 96);
   // big preview area for picker screens
@@ -408,7 +422,7 @@ function drawCarousel(kind, x, y, w, h) {
     if (kind === 'track') {
       if (d.mode === 'wheelie') text(b.length ? `LONGEST WHEELIE: ${(b[0].wh || 0).toFixed(1)}s · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'PRACTISE WHEELIES AND TABLETOPS', cx, y + h - 30, 13, '#e0e0e0');
       else       text(b.length ? `BEST: ${fmt(b[0].t)} · ${b[0].f} faults · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'NO RECORD YET — BE THE FIRST!', cx, y + h - 30, 13, '#e0e0e0');
-      text(d.mode === 'wheelie' ? 'long straights · rollers · 3 tabletops' : M.checkpoints.length + ' checkpoints · ' + M.gaps.length + ' waterfall jump' + (M.gaps.length === 1 ? '' : 's'), cx, y + h - 12, 11, '#8a8fa8', 'center', false);
+      text(d.mode === 'wheelie' ? 'long straights · rollers · 3 tabletops' : [M.checkpoints.length + ' checkpoints', M.gaps.length ? M.gaps.length + ' waterfall jump' + (M.gaps.length === 1 ? '' : 's') : '', M.ponds.length ? M.ponds.length + ' water skim' + (M.ponds.length === 1 ? '' : 's') : '', M.jetpacks.length ? 'secret jetpacks' : ''].filter(Boolean).join(' · '), cx, y + h - 12, 11, '#8a8fa8', 'center', false);
     } else {
       if (!b.length) text('NO RECORDS YET', cx, y + 130, 14, '#8a8fa8');
       b.slice(0, 6).forEach((e, i) => {
@@ -523,6 +537,11 @@ function drawHUD() {
   ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 98, 110, 24, 5); ctx.fill();
   text('F', 18, 114, 9, '#8a8fa8', 'left'); text('R', 64, 114, 9, '#8a8fa8', 'left');
   [[1, 27], [0, 73]].forEach(([k, xx]) => { ctx.fillStyle = '#2a2140'; ctx.fillRect(xx, 105, 38, 9); ctx.fillStyle = sim.comp[k] > 0.97 ? '#ff5252' : '#76ff03'; ctx.fillRect(xx, 105, 38 * sim.comp[k], 9); });
+  if (sim.jet > 0) {
+    ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 154, 250, 24, 5); ctx.fill();
+    text('JET FUEL', 18, 170, 11, '#00e5ff', 'left'); ctx.fillStyle = '#2a2140'; ctx.fillRect(90, 161, 160, 10);
+    const fu = sim.jet / sim.JET_MAX; ctx.fillStyle = fu < 0.25 ? '#ff5252' : '#00e5ff'; ctx.fillRect(90, 161, 160 * fu, 10);
+  }
   if (wh && (wh.on && wh.f > 20 || trackDef.mode === 'wheelie')) {
     const live = wh.on ? wh.f : 0, bestS = Math.max(wh.best, 0) / 60, rec2 = Store.get('wh_' + trackDef.id, 0);
     ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 126, 250, 24, 5); ctx.fill();

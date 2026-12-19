@@ -36,6 +36,7 @@ function buildCoastalTrail() {
   b.ramp(170, -50, 'dirt').gap(220, 300, 60, false).slope(340, 120, 'dirt').flat(140, 'dirt');
   b.cp();
   b.bumps(420).flat(60, 'dirt');
+  b.slope(200, 60, 'dirt').pond(320, 90).flat(80, 'sand');   // a tide pool
   b.bridge(380).flat(100, 'dirt');
   b.cp();
   b.slope(460, -280, 'dirt').flat(90, 'dirt');
@@ -67,8 +68,140 @@ function buildWheeliePark() {
   return b.finish(900, 'sand');
 }
 
+function buildFirstRide() {
+  // for little kids: gentle rolling ground, tiny bumps, a flat bridge. No gaps, no water.
+  const b = makeTrackBuilder();
+  b.flat(480, 'road').sign('FIRST RIDE', 'GO GO GO ➜').flat(300, 'dirt');
+  b.hills(600, 10, 1.5, 'grass').cp();
+  b.slope(260, -40, 'dirt').flat(160, 'dirt').slope(260, 40, 'dirt');
+  b.log(8).flat(120, 'dirt').log(8).flat(160, 'dirt').cp();
+  b.bridge(260).flat(140, 'dirt');
+  b.hills(500, 14, 2, 'grass').cp();
+  b.slope(240, -50, 'dirt').flat(200, 'grass').slope(300, 60, 'dirt');
+  return b.finish(900, 'sand');
+}
+
+function buildTerraceClimb() {
+  // climbing: steep rice-terrace steps up a hillside, with flooded paddies to skim, then a fast way down
+  const b = makeTrackBuilder();
+  b.flat(480, 'road').sign('TERRACE CLIMB', 'UP UP UP ➜').slope(240, 30, 'dirt');
+  b.cp();
+  for (let i = 0; i < 4; i++) { b.slope(80, -42, 'grass'); b.flat(120, 'terrace'); }
+  b.slope(160, 40, 'dirt').pond(260, 70).flat(60, 'terrace');   // a flooded paddy: keep your speed up!
+  b.cp();
+  for (let i = 0; i < 5; i++) { b.slope(80 + i * 4, -42 - i * 3, 'grass'); b.flat(120, 'terrace'); }
+  b.cp();
+  b.slope(220, -120, 'dirt').flat(140, 'terrace');
+  for (let i = 0; i < 3; i++) { b.slope(70, -48, 'rock'); b.flat(110, 'terrace'); }   // the steep rocky top
+  b.cp();
+  b.flat(120, 'grass').slope(500, 300, 'dirt').pond(360, 90).flat(160, 'grass');
+  b.slope(400, 160, 'dirt');
+  return b.finish(900, 'sand');
+}
+
+function buildRockGarden() {
+  // technical and bumpy: rocks, logs, a river crossing, narrow bridges, short steep pinches
+  const b = makeTrackBuilder();
+  b.flat(480, 'road').sign('ROCK GARDEN', 'SLOW IS FAST ➜').flat(200, 'dirt');
+  b.bumps(360).flat(80, 'dirt').log(14).flat(90, 'dirt').log(18).flat(110, 'dirt');
+  b.cp();
+  b.slope(150, -55, 'rock').bumps(240).slope(160, 60, 'dirt').log(18).flat(80, 'dirt');
+  b.bridge(240).log(12).bridge(220).flat(120, 'dirt');
+  b.cp();
+  b.slope(300, 110, 'dirt').flat(120, 'dirt').pond(420, 110).flat(80, 'sand');   // the river: hit it fast
+  b.bumps(200).slope(90, -60, 'rock').flat(70, 'rock').slope(90, -60, 'rock').flat(120, 'dirt');
+  b.cp();
+  for (const h of [14, 18, 22, 18]) b.log(h).flat(80, 'dirt');
+  b.slope(140, -40, 'rock').bumps(300).slope(260, 120, 'dirt');
+  return b.finish(900, 'dirt');
+}
+
+function buildWaterSkip() {
+  // lakes and lagoons: build speed downhill, then skim! Slow down and you sink.
+  const b = makeTrackBuilder();
+  b.flat(480, 'road').sign('WATER SKIP', 'DON\'T SLOW DOWN ➜').slope(300, 90, 'dirt').flat(160, 'sand');
+  b.pond(420).flat(200, 'sand');
+  b.cp();
+  b.slope(260, -80, 'dirt').flat(80, 'dirt').slope(360, 150, 'dirt').flat(100, 'sand');
+  b.pond(700).flat(160, 'sand');
+  b.cp();
+  b.ramp(120, -40, 'sand').gap(120, 240, 50, false).flat(80, 'sand').pond(520).flat(120, 'sand');   // hop the falls and land straight onto the lake
+  b.cp();
+  b.slope(240, -70, 'dirt').hills(400, 20, 1, 'grass').slope(400, 170, 'dirt').flat(80, 'sand');
+  b.pond(300).flat(140, 'sand').pond(300).flat(140, 'sand').pond(400);   // three lagoons in a row
+  return b.finish(900, 'sand');
+}
+
+function buildBigAir() {
+  // huge kickers, a gap over a lake, drop-offs and tabletops
+  const b = makeTrackBuilder();
+  b.flat(480, 'road').sign('BIG AIR', 'SEND IT ➜').slope(400, 160, 'dirt').flat(160, 'dirt');
+  b.ramp(180, -80, 'dirt').flat(420, 'grass').slope(260, 80, 'dirt').flat(200, 'dirt');   // giant tabletop
+  b.cp();
+  b.slope(420, 160, 'dirt').flat(120, 'dirt').ramp(190, -70, 'dirt').gap(240, 340, 90, false).slope(380, 140, 'dirt').flat(160, 'dirt');
+  b.cp();
+  b.slope(500, -250, 'dirt').flat(100, 'dirt').drop(140).flat(140, 'dirt');   // cliff drop
+  b.slope(320, 120, 'dirt').ramp(200, -90, 'dirt').flat(60, 'dirt');
+  b.drop(60).flat(40, 'sand').pond(600, 160).flat(160, 'sand');   // fly off the lip into the lake: land fast and skim out
+  b.cp();
+  b.slope(360, 140, 'dirt').flat(140, 'dirt').ramp(170, -64, 'dirt').gap(220, 300, 110, true).slope(400, 160, 'dirt');   // windy gap
+  return b.finish(900, 'dirt');
+}
+
+function buildJetpackJungle() {
+  // The long way: a tough ground route. The secret: a hidden kicker near the start (and another halfway)
+  // launches you to a jetpack, and a sky route of floating platforms skips most of the level.
+  const b = makeTrackBuilder();
+  b.flat(480, 'road').sign('JETPACK JUNGLE', 'LOOK UP ➜').flat(200, 'dirt');
+  b.slope(320, 130, 'dirt').flat(40, 'dirt');
+  b.ramp(165, -112, 'dirt');                       // the hidden kicker (looks like a dirt mound)
+  const lip1 = { x: b.x, y: b.y };
+  b.slope(240, 150, 'dirt').flat(160, 'dirt');
+  b.cp();
+  b.bumps(300).log(18).flat(80, 'dirt').log(22).flat(120, 'dirt');
+  b.slope(140, -70, 'rock').flat(90, 'rock').slope(140, -70, 'rock').flat(160, 'grass');
+  b.slope(260, 120, 'dirt').pond(420, 110).flat(120, 'sand');
+  b.cp();
+  for (let i = 0; i < 4; i++) { b.slope(80, -44, 'grass'); b.flat(110, 'terrace'); }
+  b.flat(60, 'terrace').slope(300, 120, 'dirt').flat(40, 'dirt').ramp(120, -110, 'dirt');   // hidden kicker #2
+  const lip2 = { x: b.x, y: b.y };
+  b.slope(260, 170, 'dirt').flat(140, 'dirt');
+  b.cp();
+  b.bumps(360).bridge(300).log(16).flat(100, 'dirt');
+  b.slope(200, 90, 'dirt').pond(500, 120).flat(140, 'sand');
+  b.slope(160, -80, 'rock').bumps(240).slope(160, -60, 'rock').flat(120, 'dirt');
+  b.cp();
+  b.hills(600, 30, 1.5, 'dirt').log(20).flat(100, 'dirt').bumps(300).slope(300, 120, 'dirt').flat(300, 'dirt');
+  const T = b.finish(900, 'sand');
+
+  // ---- the sky route ----
+  const top = lip1.y - 430;
+  b.jetpack(lip1.x + 150, lip1.y - 80);
+  let px = lip1.x + 420, py = top;
+  const P = [[420, 0], [360, -60], [520, -120], [380, -40], [520, 20], [420, 60], [560, 130]];
+  P.forEach(([len, dy], i) => {
+    py = top + dy; b.platform(px, py, len);
+    if (i === 2 || i === 4) b.skyCp(px + 40, py);
+    const gap = 360 + (i % 3) * 90, gx = px + len + gap / 2;
+    if (i < P.length - 1) {
+      b.ring(gx, py - 70);
+      if (i % 2 === 1) b.hazard(gx + 10, py - 150, 70, 0.035);                  // saw drone above the gap
+      if (i === 2 || i === 4) b.hazard(px + len * 0.6, py - 46, 30, 0.05);     // one bobbing over the platform
+    }
+    px += len + gap;
+  });
+  b.jetpack(lip2.x + 140, lip2.y - 75);                                         // second chance, halfway
+  return T;
+}
+
 const TRACKS = [
+  { id: 'first', name: 'FIRST RIDE', sub: 'SUPER EASY · KIDS', theme: 'tropic', build: buildFirstRide, gold: 420, silver: 600 },
   { id: 'palm', name: 'PALM VALLEY', sub: 'EASY · TROPICAL MORNING', theme: 'tropic', build: buildPalmValley, gold: 900, silver: 1260 },
-  { id: 'coast', name: 'COASTAL TRAIL', sub: 'MEDIUM · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440 },
+  { id: 'terrace', name: 'TERRACE CLIMB', sub: 'MEDIUM · CLIMBING + PADDIES', theme: 'tropic', build: buildTerraceClimb, gold: 900, silver: 1260 },
+  { id: 'rock', name: 'ROCK GARDEN', sub: 'MEDIUM · TECHNICAL + RIVER', theme: 'tropic', build: buildRockGarden, gold: 780, silver: 1080 },
+  { id: 'water', name: 'WATER SKIP', sub: 'MEDIUM · SKIM THE LAKES', theme: 'tropic', build: buildWaterSkip, gold: 660, silver: 900 },
+  { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440 },
+  { id: 'bigair', name: 'BIG AIR', sub: 'HARD · HUGE JUMPS', theme: 'sunset', build: buildBigAir, gold: 720, silver: 1020 },
+  { id: 'jet', name: 'JETPACK JUNGLE', sub: 'SECRET · FIND THE JETPACK', theme: 'tropic', build: buildJetpackJungle, gold: 1050, silver: 1380 },
   { id: 'wheelie', name: 'WHEELIE PARK', sub: 'PRACTICE · WHEELIES & TABLETOPS', theme: 'tropic', build: buildWheeliePark, gold: 0, silver: 0, mode: 'wheelie' }
 ];

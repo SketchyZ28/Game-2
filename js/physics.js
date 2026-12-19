@@ -10,7 +10,8 @@
 // ---- track builder: tracks.js describes a course with these pieces ----
 function makeTrackBuilder() {
   const pts = [[-600, 0], [0, 0]], surf = ['road'];
-  const M = { checkpoints: [], gaps: [], wind: [], bridges: [], finish: 0, drop: null, start: 120, signs: [] };
+  const M = { checkpoints: [], gaps: [], wind: [], bridges: [], ponds: [], finish: 0, drop: null, start: 120, signs: [],
+    platforms: [], extraSegs: [], jetpacks: [], rings: [], hazards: [], skyCps: [] };
   let x = 0, y = 0;
   const push = (nx, ny, t) => { pts.push([nx, ny]); surf.push(t); };
   const B = {
@@ -33,6 +34,22 @@ function makeTrackBuilder() {
     },
     bridge(len) { M.bridges.push({ x1: x, x2: x + len }); B.hills(len, -14, 0.5, 'bridge'); return B; },
     cp() { M.checkpoints.push({ x: x - 40, y }); return B; },
+    // ---- sky route pieces (absolute positions; up = negative y) ----
+    // a floating platform you can ride on (with sloped ends so you can't snag the corners)
+    platform(px, py, len, t = 'sky') {
+      M.platforms.push({ x1: px, x2: px + len, y: py, t });
+      const e = (x1, y1, x2, y2, tt) => M.extraSegs.push({ x1, y1, x2, y2, t: tt });
+      e(px, py + 22, px + 10, py, t); e(px + 10, py, px + len - 10, py, t); e(px + len - 10, py, px + len, py + 22, t); e(px + len, py + 22, px, py + 22, 'under');
+      return B;
+    },
+    jetpack(px, py) { M.jetpacks.push({ x: px, y: py }); return B; },
+    ring(px, py) { M.rings.push({ x: px, y: py, r: 46 }); return B; },
+    hazard(px, py, amp = 60, spd = 0.03) { M.hazards.push({ x: px, y: py, amp, spd, r: 26 }); return B; },
+    skyCp(px, py) { M.skyCps.push({ x: px, y: py, sky: true }); return B; },
+    // water you can skim across at speed (sink if you're too slow)
+    pond(len, depth = 140) { M.ponds.push({ x1: x, x2: x + len, y, bottom: y + depth }); B.flat(len, 'pond'); return B; },
+    // a log / rock to ride over: a short rounded bump
+    log(h = 16, t = 'log') { const w = h * 2.4, n = 8, y0 = y; for (let i = 1; i <= n; i++) { const k = i / n; push(x + w * k, y0 - h * Math.sin(Math.PI * k), t); } x += w; return B; },
     sign(text, sub) { M.signs.push({ x, text, sub }); return B; },
     drop(h, t) { M.drop = { x, top: y }; push(x + 2, y + h, 'cliff'); x += 2; y += h; return B; },
     finish(runout = 900, t = 'dirt') { M.finish = x; B.flat(runout, t); M.end = x; return { pts, surf, M }; }
@@ -50,12 +67,13 @@ function createSim(track, bike) {
     const [x1, y1] = T.pts[i], [x2, y2] = T.pts[i + 1];
     segs.push({ x1, y1, x2, y2, t: T.surf[i], minX: Math.min(x1, x2), maxX: Math.max(x1, x2) });
   }
+  for (const e of (T.M.extraSegs || [])) segs.push({ x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, t: e.t, sky: true, minX: Math.min(e.x1, e.x2), maxX: Math.max(e.x1, e.x2) });
   const BUCKET = 60, grid = new Map();
   segs.forEach((s, i) => { for (let b = Math.floor((s.minX - 30) / BUCKET); b <= Math.floor((s.maxX + 30) / BUCKET); b++) { if (!grid.has(b)) grid.set(b, []); grid.get(b).push(i); } });
   const near = x => grid.get(Math.floor(x / BUCKET)) || [];
   function groundY(x) {
     let best = Infinity;
-    for (const i of near(x)) { const s = segs[i]; if (s.x2 - s.x1 < 0.5) continue; if (x >= s.x1 && x <= s.x2) { const k = (x - s.x1) / (s.x2 - s.x1); best = Math.min(best, s.y1 + (s.y2 - s.y1) * k); } }
+    for (const i of near(x)) { const s = segs[i]; if (s.sky || s.x2 - s.x1 < 0.5) continue; if (x >= s.x1 && x <= s.x2) { const k = (x - s.x1) / (s.x2 - s.x1); best = Math.min(best, s.y1 + (s.y2 - s.y1) * k); } }
     return best;
   }
   function closest(px, py) {
@@ -120,7 +138,8 @@ function createSim(track, bike) {
     t: 0, started: false, finished: false, faults: 0, flips: 0, bestAir: 0, cpIdx: 0,
     contact: [false, false], normals: [null, null], spin: [0, 0], spinV: [0, 0], wind: 0, inWind: false,
     events: [], speed: 0, gas: 0, lean: 0, body: 0, drive: 0, accS: 0, onSurf: ['dirt', 'dirt'],
-    comp: [0.3, 0.3], bottomed: 0, rev: 0
+    comp: [0.3, 0.3], bottomed: 0, rev: 0, skim: [false, false], wet: false, sunkF: 0,
+    jet: 0, jetOn: false, lastCp: null, skyIdx: 0, ringsGot: new Set()
   };
   // the bike frame's position + direction
   function frame() {
@@ -130,14 +149,14 @@ function createSim(track, bike) {
     const ox = (Cr.x + Cf.x) / 2 - nx * CY, oy = (Cr.y + Cf.y) / 2 - ny * CY;
     return { ox, oy, ux, uy, nx, ny, toW: (lx, ly) => [ox + ux * lx + nx * ly, oy + uy * lx + ny * ly], toL: (wx, wy) => [(wx - ox) * ux + (wy - oy) * uy, (wx - ox) * nx + (wy - oy) * ny] };
   }
-  function place(x) {
-    const yR = groundY(x - WB / 2), yF = groundY(x + WB / 2);
+  function place(x, onY) {
+    const yR = onY != null ? onY : groundY(x - WB / 2), yF = onY != null ? onY : groundY(x + WB / 2);
     const a = Math.atan2(yF - yR, WB), c = Math.cos(a), s = Math.sin(a);
     const mx = x, my = (yR + yF) / 2 - WR - 1;
     const loc = [[AXR.x, AXR.y, WR, MW], [AXF.x, AXF.y, WR, MW], [HEAD.x, HEAD.y, 13, MH], [-AC, CY, 0, MC], [AC, CY, 0, MC]];
     S.p = loc.map(([lx, ly, r, m]) => { const wx = mx + lx * c - ly * s, wy = my + lx * s + ly * c; return { x: wx, y: wy, px: wx, py: wy, r, m }; });
     S.sticks = [[3, 4], [3, 2], [4, 2]].map(([a, b]) => [a, b, Math.hypot(S.p[a].x - S.p[b].x, S.p[a].y - S.p[b].y)]);
-    S.lastAng = angle(); S.flipAcc = 0; S.airF = 0; S.crashed = 0; S.spinV = [0, 0];
+    S.lastAng = angle(); S.flipAcc = 0; S.airF = 0; S.crashed = 0; S.spinV = [0, 0]; S.skim = [false, false]; S.sunkF = 0;
   }
   function angle() { const Cr = S.p[3], Cf = S.p[4]; return Math.atan2(Cf.y - Cr.y, Cf.x - Cr.x); }
   function mid() { const [R, F] = S.p; return { x: (R.x + F.x) / 2, y: (R.y + F.y) / 2 }; }
@@ -149,8 +168,9 @@ function createSim(track, bike) {
     return 0;
   }
   function respawn() {
-    const c = T.M.checkpoints[S.cpIdx - 1];
-    place(c ? c.x + 30 : T.M.start);
+    const c = S.lastCp;
+    if (c && c.sky) { place(c.x + 40, c.y); S.jet = Math.max(S.jet, JET_MAX * 0.5); }
+    else { place(c ? c.x + 30 : T.M.start); S.jet = 0; }
     S.events.push({ k: 'respawn' });
   }
   function crash(why) {
@@ -204,6 +224,37 @@ function createSim(track, bike) {
     S.comp[0] = Math.max(0, Math.min(1, (R_EXT - Math.max(R_COMP, Math.min(R_EXT, ly))) / TRAVEL_R));
   }
 
+  // ---------- JETPACK ----------
+  // Grab one and hold GAS in the air to fly. Thrust pushes "up" out of the bike's seat (and a bit
+  // forward), so leaning steers where you fly. Fuel runs out; rings top it up.
+  const JET_MAX = 300, JET_THRUST = G * 1.5;
+  function jetThrust(gas) {
+    S.jetOn = false;
+    const onGround = S.contact[0] || S.contact[1];
+    if (!(S.jet > 0 && gas > 0.1 && !S.crashed && !S.finished && (!onGround || S.lean < -0.5))) return;   // on the ground: lean back + gas to take off
+    const f = frame(); let dx = -f.nx * 0.9 + f.ux * 0.45, dy = -f.ny * 0.9 + f.uy * 0.45; const L = Math.hypot(dx, dy); dx /= L; dy /= L;
+    for (const q of S.p) { q.x += dx * JET_THRUST * gas; q.y += dy * JET_THRUST * gas; q.px += (q.x - q.px) * 0.004; q.py += (q.y - q.py) * 0.004; }   // (+ a little air drag)
+    S.jet = Math.max(0, S.jet - 0.5 * gas); S.jetOn = true;
+  }
+
+  // ---------- WATER ----------
+  // Ponds: fast enough and the wheels skim on top (hydroplaning), too slow and they sink in.
+  const SKIM_ON = 3.4, SKIM_OFF = 2.8;
+  function pondAt(x) { for (const p of T.M.ponds) if (x > p.x1 && x < p.x2) return p; return null; }
+  function waterForces() {
+    S.wet = false;
+    for (let i = 0; i < S.p.length; i++) {
+      const q = S.p[i], pd = pondAt(q.x); if (!pd) continue;
+      const depth = q.y + (i < 2 ? q.r * 0.4 : 0) - pd.y; if (depth <= 0) continue;
+      if (i < 2 && S.skim[i] && depth < q.r * 0.6) continue;   // skimming wheels ride on the surface
+      S.wet = true;
+      const k = Math.min(1, depth / 24), vx = q.x - q.px, vy = q.y - q.py;
+      q.px = q.x - vx * (1 - 0.06 * k); q.py = q.y - vy * (1 - 0.1 * k);       // water drag
+      q.y -= G * k * (i === 2 ? 1.15 : (i < 2 ? 0.75 : 0.85));                 // floats a bit, but sinks overall
+      const fl = pd.bottom - (q.r || 4); if (q.y > fl) { q.y = fl; q.py = q.y; }   // the bottom of the pond
+    }
+  }
+
   function substep(inp) {
     const [R, F, H, Cr, Cf] = S.p;
     const md = mid();
@@ -214,6 +265,8 @@ function createSim(track, bike) {
       q.px = q.x; q.py = q.y;
       q.x += vx + S.wind * (q === H ? 1.6 : 1); q.y += vy + G;
     }
+    waterForces();
+    jetThrust(S.crashed || S.finished ? 0 : inp.gas);
     const alive = !S.crashed && !S.finished;
     const gas = alive ? inp.gas : 0, brake = alive ? inp.brake : 0, lean = alive ? inp.lean : 0;
     const air = !S.contact[0] && !S.contact[1];
@@ -292,6 +345,12 @@ function createSim(track, bike) {
     for (let i = 0; i < 2; i++) {
       const q = S.p[i], c = closest(q.x, q.y);
       S.contact[i] = false;
+      if (c.s && c.s.t === 'pond') {
+        const vh = Math.abs(q.x - q.px);
+        const was = S.skim[i]; S.skim[i] = vh > (S.skim[i] ? SKIM_OFF : SKIM_ON);
+        if (!S.skim[i] && was && !S.sinkEv) { S.sinkEv = 1; S.events.push({ k: 'sink', x: q.x }); }
+        if (!S.skim[i]) { S.spin[i] += S.spinV[i]; continue; }   // too slow: the water doesn't hold you up
+      } else S.skim[i] = false;
       if (c.s && c.d < q.r + 1.5) {
         let nx = (q.x - c.x) / (c.d || 1), ny = (q.y - c.y) / (c.d || 1);
         if (c.d < 1e-3) { nx = 0; ny = -1; }
@@ -301,7 +360,8 @@ function createSim(track, bike) {
         const vn = vx * nx + vy * ny, tx = -ny, ty = nx;
         let vt = vx * tx + vy * ty;
         const vnOut = vn < 0 ? -vn * 0.05 : vn;
-        if (i === 0 && gas) { if (vt < MAXV) { const v0 = vt; vt = Math.min(MAXV, vt + ACC * gas * (c.s.t === 'rock' ? 0.55 + 0.25 * GRIP : (c.s.t === 'mud' ? 0.4 + 0.3 * GRIP : 1))); S.drive += vt - v0; } }
+        if (i === 0 && gas) { if (vt < MAXV) { const v0 = vt; vt = Math.min(MAXV, vt + ACC * gas * (c.s.t === 'rock' ? 0.55 + 0.25 * GRIP : (c.s.t === 'mud' ? 0.4 + 0.3 * GRIP : (c.s.t === 'pond' ? 0.35 : 1)))); S.drive += vt - v0; } }
+        if (c.s.t === 'pond') { vt *= i === 1 ? 0.993 : 0.996; if (!S.splashF) { S.splashF = 1; S.events.push({ k: 'splash', x: q.x, big: Math.abs(vn) > 1.5 }); } }
         if (brake) vt *= 1 - 0.12 * brake * GRIP;
         else if (!(i === 0 && gas)) vt *= c.s.t === 'road' ? 0.9992 : 0.998;
         if (i === 0 && !gas && !brake && vt > 0.5) vt -= ENG_BRAKE * 0.5;   // engine braking on the ground (a little)
@@ -319,7 +379,7 @@ function createSim(track, bike) {
       const c = closest(H.x, H.y);
       if (c.s && c.d < H.r) {
         if (S.kid || !alive) { const nx = (H.x - c.x) / (c.d || 1), ny = (H.y - c.y) / (c.d || 1); H.x = c.x + nx * H.r; H.y = c.y + ny * H.r; H.px = H.x; H.py = H.y; }
-        else crash('head');
+        else crash(c.s.t === 'pond' ? 'water' : 'head');
       }
     }
   }
@@ -340,6 +400,12 @@ function createSim(track, bike) {
     S.speed = Math.hypot(md.x - (R.px + F.px) / 2, md.y - (R.py + F.py) / 2) * SUB;
     // water
     for (const g of T.M.gaps) if (md.x > g.x1 - 20 && md.x < g.x2 + 20 && Math.min(R.y, F.y) > g.water - 70) { crash('water'); break; }
+    if (!S.crashed && !S.finished) {
+      const ph = pondAt(H.x); if (ph && H.y > ph.y + 2) crash('water');   // head went under
+      const pr = pondAt(R.x); S.sunkF = pr && R.y > pr.y + 26 && S.speed < 2 ? S.sunkF + 1 : 0;
+      if (S.sunkF > 50) crash('water');   // stuck at the bottom
+    }
+    if (!pondAt(R.x) && !pondAt(F.x)) { S.splashF = 0; S.sinkEv = 0; }
     // air time + flips
     const a = angle(); let da = a - S.lastAng; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; S.lastAng = a;
     const air = !S.contact[0] && !S.contact[1];
@@ -352,15 +418,28 @@ function createSim(track, bike) {
       }
       S.airF = 0; S.flipAcc = 0;
     }
+    // jetpack pickups, fuel rings, saw drones
+    if (!S.crashed && !S.finished) {
+      const near2 = (p, r) => S.p.some(q => (q.x - p.x) ** 2 + (q.y - p.y) ** 2 < r * r);
+      for (const j of T.M.jetpacks) if (S.jet < JET_MAX - 20 && near2(j, 70)) { const had = S.jet > 0; S.jet = JET_MAX; S.events.push({ k: 'jetpack', had }); }
+      T.M.rings.forEach((r, i) => { if (!S.ringsGot.has(i) && near2(r, r.r)) { S.ringsGot.add(i); S.jet = Math.min(JET_MAX, S.jet + 130); S.events.push({ k: 'ring' }); } });
+      for (const hz of T.M.hazards) { const hy = hz.y + Math.sin(S.t * hz.spd) * hz.amp; if (S.p.some((q, i) => (q.x - hz.x) ** 2 + (q.y - hy) ** 2 < (hz.r + (i < 2 ? q.r * 0.8 : 10)) ** 2)) { crash('saw'); break; } }
+    }
     // checkpoints / finish
     const cps = T.M.checkpoints;
-    while (S.cpIdx < cps.length && md.x > cps[S.cpIdx].x && !S.crashed) { S.cpIdx++; S.events.push({ k: 'cp', n: S.cpIdx }); }
+    while (S.cpIdx < cps.length && md.x > cps[S.cpIdx].x && !S.crashed) {
+      S.cpIdx++; S.events.push({ k: 'cp', n: S.cpIdx });
+      if (md.y > groundY(md.x) - 220) S.lastCp = cps[S.cpIdx - 1];   // flying high over it doesn't move your restart point down
+    }
+    const sk = T.M.skyCps;
+    while (S.skyIdx < sk.length && md.x > sk[S.skyIdx].x + 120) S.skyIdx++;   // skipped
+    if (S.skyIdx < sk.length && !S.crashed) { const c = sk[S.skyIdx]; if (md.x > c.x && md.y < c.y + 30 && md.y > c.y - 200) { S.skyIdx++; S.lastCp = c; S.events.push({ k: 'cp', n: 'SKY' }); } }
     if (!S.finished && !S.crashed && md.x > T.M.finish) { S.finished = true; S.events.push({ k: 'finish' }); }
     if (S.bottomed > 0) S.bottomed--;
     if (S.crashed) { S.crashed++; if (S.crashed > 80) respawn(); }
     return S;
   }
-  S.wb = WB; S.wr = WR; S.SY = SY; S.frame = frame; S.geo = { HEADF, PIV, FD, CY, F_EXT, F_COMP, TRAVEL_F, TRAVEL_R }; S.place = place; S.step = step; S.angle = angle; S.mid = mid; S.respawn = respawn;
+  S.wb = WB; S.wr = WR; S.SY = SY; S.frame = frame; S.geo = { HEADF, PIV, FD, CY, F_EXT, F_COMP, TRAVEL_F, TRAVEL_R }; S.pondAt = pondAt; S.JET_MAX = JET_MAX; S.place = place; S.step = step; S.angle = angle; S.mid = mid; S.respawn = respawn;
   S.restart = () => { S.t = 0; S.started = false; S.finished = false; S.faults = 0; S.flips = 0; S.bestAir = 0; S.cpIdx = 0; place(T.M.start); };
   place(T.M.start);
   return S;
