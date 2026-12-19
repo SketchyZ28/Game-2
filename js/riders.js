@@ -1,0 +1,208 @@
+// =========================================================
+// RIDERS.JS - who rides (the Spare Parts Smash robots, as
+// placeholders until the kids' characters arrive) and what they
+// ride (bikes with different stats), plus how both are drawn.
+// To add a rider or bike: add an entry to RIDERS / BIKES.
+// =========================================================
+
+const RIDERS = [
+  { id: 'hound', name: 'HOUND', head: 'hound', color: '#00e5ff', accent: '#ffd740', line: 'Loyal, fast and always sniffing out the shortcut.' },
+  { id: 'beanie', name: 'BEANIE', head: 'beanie', color: '#ff4081', accent: '#00e5ff', line: 'Pom-pom hat, zero fear. Loves big air.' },
+  { id: 'cube', name: 'CUBE', head: 'cube', color: '#00e676', accent: '#ffd740', line: 'Crystal brain. Calm, careful, rarely crashes.' },
+  { id: 'visor', name: 'VISOR', head: 'visor', color: '#ffd740', accent: '#ff4081', line: 'Cool shades, cooler wheelies.' }
+];
+
+// stats are 1-5 stars. 3 = normal.
+const BIKES = [
+  { id: 'scrapper', name: 'SCRAPPER 125', plastic: '#ff6d00', style: 'std', wb: 94, wr: 19, line: 'The all-rounder. A great first bike.', power: 3, speed: 3, grip: 3, handling: 3, suspension: 3 },
+  { id: 'rocket', name: 'ROCKET 450', plastic: '#e53935', style: 'rocket', wb: 98, wr: 19, line: 'Huge speed and power. Hard to keep the front down!', power: 5, speed: 5, grip: 2, handling: 2, suspension: 2 },
+  { id: 'goat', name: 'MOUNTAIN GOAT', plastic: '#7cb342', style: 'goat', wb: 92, wr: 20, line: 'Fat tyres and grip for days. Climbs anything, slow on the flat.', power: 4, speed: 2, grip: 5, handling: 3, suspension: 4 },
+  { id: 'trailking', name: 'TRAIL KING 250', plastic: '#fdd835', style: 'std', wb: 96, wr: 19, line: 'Long-travel suspension soaks up big landings. Smooth and steady.', power: 3, speed: 3, grip: 4, handling: 4, suspension: 5 },
+  { id: 'zip', name: 'ZIP MX', plastic: '#29b6f6', style: 'electric', wb: 72, wr: 16, line: 'Little electric mini-bike. Quiet, light and super flippy.', power: 2, speed: 2, grip: 3, handling: 5, suspension: 3 }
+];
+const STAT_NAMES = [['power', 'POWER'], ['speed', 'TOP SPEED'], ['grip', 'GRIP'], ['handling', 'AIR SPIN'], ['suspension', 'LANDINGS']];
+
+// a "view" of a bike for drawing: works for the live rider and for ghosts
+function simView(sim) {
+  const [R, F] = sim.p;
+  return { R: { x: R.x, y: R.y }, F: { x: F.x, y: F.y }, a: sim.angle(), spin: [sim.spin[0], sim.spin[1]], body: sim.body, speed: sim.speed,
+    air: !sim.contact[0] && !sim.contact[1], airF: sim.airF, gas: sim.gas && !sim.crashed ? 1 : 0, crashed: !!sim.crashed };
+}
+
+function drawWheel(x, y, r, spin, fat) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(spin);
+  ctx.fillStyle = '#121316';
+  const knob = fat ? 3.4 : 2.4;
+  ctx.beginPath(); for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2, r2 = r + (k % 2 ? 0 : knob); ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); } ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2b2e35'; ctx.beginPath(); ctx.arc(0, 0, r - 3, 0, 7); ctx.fill();
+  ctx.fillStyle = '#0d0e11'; ctx.beginPath(); ctx.arc(0, 0, r - (fat ? 8 : 6), 0, 7); ctx.fill();
+  ctx.strokeStyle = '#90a4ae'; ctx.lineWidth = 1.2;
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 3, Math.sin(a) * 3); ctx.lineTo(Math.cos(a + 0.3) * (r - 6), Math.sin(a + 0.3) * (r - 6)); ctx.stroke(); }
+  ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, r - (fat ? 8 : 6), 0, 7); ctx.stroke();
+  servo(0, 0, 4, '#ff9100');
+  ctx.restore();
+}
+
+// heads: the four from Spare Parts Smash. (x forward, y down, centred on the head)
+function drawHead(rider, v, t) {
+  const neon = rider.color, metal = '#b0bec5', edge = '#15171c';
+  const scared = Math.abs(v.a) > 1.2 && v.air, hype = v.air && v.airF > 30;
+  if (rider.head === 'cube') {
+    ctx.fillStyle = metal; ctx.fillRect(-10, -10, 20, 18); ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.strokeRect(-10, -10, 20, 18);
+    ctx.fillStyle = '#4fc3f7'; ctx.beginPath(); ctx.moveTo(1, -6); ctx.lineTo(11, -6); ctx.lineTo(11, 1); ctx.lineTo(4, 1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#80d8ff'; ctx.beginPath(); ctx.moveTo(-3, -10); ctx.lineTo(0, -16); ctx.lineTo(3, -10); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = neon; ctx.shadowColor = neon; ctx.shadowBlur = 6;
+    if (scared) { ctx.beginPath(); ctx.arc(6.5, -2.5, 2.6, 0, 7); ctx.fill(); } else ctx.fillRect(4.5, hype ? -4 : -3.5, 5, hype ? 2 : 3);
+    ctx.shadowBlur = 0;
+    return;
+  }
+  rr(-10, -9, 21, 17, 5); ctx.fillStyle = metal; ctx.fill(); ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#90a4ae'; ctx.fillRect(-10, 2, 21, 3);
+  if (rider.head === 'hound') {
+    ctx.fillStyle = '#90a4ae'; ctx.strokeStyle = edge; ctx.lineWidth = 1.2;
+    const flop = v.air ? -3 : Math.min(4, v.speed * 0.4);   // ears blow back with speed
+    [[-8, -8, -11 - flop, -21, -2, -9], [0, -9, 2 - flop, -22, 8, -8]].forEach(([a, b, c, d, e, f]) => { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.lineTo(e, f); ctx.closePath(); ctx.fill(); ctx.stroke(); });
+    ctx.fillStyle = '#90a4ae'; ctx.fillRect(10, -2, 6, 6); ctx.fillStyle = edge; ctx.beginPath(); ctx.arc(15, -1, 1.4, 0, 7); ctx.fill();
+  } else if (rider.head === 'beanie') {
+    ctx.fillStyle = '#ff4081'; ctx.beginPath(); ctx.arc(0, -7, 11, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#ffd740'; ctx.fillRect(-11.5, -9, 23, 4);
+    const bob = Math.sin(t * 0.3) * (v.speed > 1 ? 1.5 : 0.3);
+    ctx.beginPath(); ctx.arc(-1 - v.speed * 0.3, -20 + bob, 4, 0, 7); ctx.fill();
+  } else {
+    ctx.strokeStyle = edge; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-5, -9); ctx.lineTo(-9 - v.speed * 0.5, -17); ctx.stroke();
+    ctx.fillStyle = neon; ctx.beginPath(); ctx.arc(-9 - v.speed * 0.5, -17, 2, 0, 7); ctx.fill();
+  }
+  rr(0, -5, 10, 8, 2); ctx.fillStyle = '#0b1a22'; ctx.fill();
+  ctx.fillStyle = neon; ctx.shadowColor = neon; ctx.shadowBlur = 6;
+  if (scared) { ctx.beginPath(); ctx.arc(5.5, -1, 3.2, 0, 7); ctx.fill(); ctx.fillStyle = '#0b1a22'; ctx.beginPath(); ctx.arc(5.5, -1, 1.2, 0, 7); ctx.fill(); }
+  else if (hype) { ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(5.5, -4); ctx.lineTo(9, 0); ctx.lineWidth = 2; ctx.strokeStyle = neon; ctx.stroke(); }
+  else if (v.gas) { rr(2.5, -2.5, 6, 2.8, 1); ctx.fill(); }
+  else { rr(2.5, -3.5, 6, 4.2, 1.5); ctx.fill(); }
+  ctx.shadowBlur = 0;
+  servo(-5, 0, 2.6);
+}
+
+// the whole rig: bike + robot. opts: { ghost, tag, groundY }
+function drawRig(v, rider, bike, t, opts = {}) {
+  const { R, F, a } = v, mx = (R.x + F.x) / 2, my = (R.y + F.y) / 2, L = v.body;
+  const plastic = bike.plastic, neon = rider.color, st = bike.style;
+  ctx.save(); if (opts.ghost) ctx.globalAlpha = 0.38;
+  // shadow on the ground (shrinks as you fly higher)
+  if (opts.groundY && !opts.ghost) {
+    const gy = opts.groundY(mx); if (isFinite(gy) && gy - my < 600 && gy > my - 10) { const k = Math.max(0.35, 1 - (gy - my) / 500); ctx.save(); ctx.globalAlpha = 0.25 * k + 0.08; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(mx, gy + 2, 52 * k, 7 * k, 0, 0, 7); ctx.fill(); ctx.restore(); }
+  }
+  const wr = bike.wr || 18, sx = Math.hypot(F.x - R.x, F.y - R.y) / 70, sy = 1 + (sx - 1) * 0.45;
+  drawWheel(R.x, R.y, wr, v.spin[0], st === 'goat'); drawWheel(F.x, F.y, wr, v.spin[1], st === 'goat');
+  ctx.save(); ctx.translate(mx, my); ctx.rotate(a);
+  const comp = Math.sin(t * 0.9) * (v.speed > 1 && !v.air ? 0.6 : 0);
+  ctx.save(); ctx.scale(sx, sy);   // the bike frame stretches to the wheelbase
+  // swingarm + rear shock
+  capsule(-35, 0, -6, -13, st === 'electric' ? 3.5 : 5, '#37474f');
+  capsule(-14, -9, -10, -28, 4, '#cfd8dc'); capsule(-13, -13, -11, -22, 6, st === 'electric' ? '#4fc3f7' : '#ffb300', '#3e2723');
+  // engine
+  const eng = st === 'rocket' ? 1.25 : (st === 'electric' ? 0.7 : 1);
+  ctx.save(); ctx.translate(-3, -16); ctx.scale(eng, eng);
+  rr(-11, -8, 22, 15, 3); ctx.fillStyle = '#263238'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#455a64'; for (let k = 0; k < 4; k++) ctx.fillRect(-8 + k * 5, -6, 3, 11);
+  ctx.restore();
+  servo(-3, -12, 3.5, '#607d8b');
+  // exhaust (rocket: twin pipes with flame; electric: none)
+  if (st !== 'electric') { ctx.strokeStyle = '#15171c'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(4, -18); ctx.quadraticCurveTo(-10, -6, -30, -24); ctx.stroke();
+  ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 4; ctx.stroke(); }
+  else { rr(-16, -26, 26, 16, 3); ctx.fillStyle = '#212121'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = v.gas ? '#76ff03' : '#33691e'; ctx.fillRect(-12, -21, 4, 6); ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.moveTo(2, -24); ctx.lineTo(-2, -17); ctx.lineTo(1, -17); ctx.lineTo(-1, -12); ctx.lineTo(4, -19); ctx.lineTo(1, -19); ctx.closePath(); ctx.fill(); }
+  if (st === 'rocket') {
+    ctx.strokeStyle = '#15171c'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(4, -20); ctx.quadraticCurveTo(-10, -10, -32, -30); ctx.stroke(); ctx.strokeStyle = '#ffcc80'; ctx.lineWidth = 4; ctx.stroke();
+    if (v.gas && !opts.ghost) { const f = 6 + Math.random() * 8; ctx.fillStyle = 'rgba(255,145,0,0.85)'; ctx.beginPath(); ctx.moveTo(-31, -33); ctx.lineTo(-31 - f, -31 - f * 0.4); ctx.lineTo(-30, -27); ctx.fill(); ctx.fillStyle = 'rgba(255,235,59,0.9)'; ctx.beginPath(); ctx.moveTo(-31, -31); ctx.lineTo(-31 - f * 0.5, -30 - f * 0.2); ctx.lineTo(-30, -28); ctx.fill(); }
+  }
+  // frame + forks
+  const fw = st === 'electric' ? 3 : 4;
+  capsule(-8, -14, 20, -32 + comp, fw, '#455a64'); capsule(-26, -30, 20, -32 + comp, fw, '#455a64'); capsule(-8, -14, -26, -30, fw - 0.5, '#455a64');
+  capsule(20, -34 + comp, 29, -14, 5, '#cfd8dc'); capsule(28, -16 + comp * 0.3, 35, 0, st === 'goat' ? 8 : 7, st === 'electric' ? '#4fc3f7' : '#ffb300', '#3e2723');
+  // plastics: tank, rear fender, front fender
+  ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-6, -30); ctx.quadraticCurveTo(6, st === 'rocket' ? -45 : -42, 18, -34); ctx.lineTo(12, -24); ctx.lineTo(-6, -24); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-28, -33); ctx.lineTo(-52, -38); ctx.lineTo(-48, -32); ctx.lineTo(-24, -27); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(28, -24); ctx.quadraticCurveTo(40, -28, 50, -20); ctx.lineTo(46, -17); ctx.quadraticCurveTo(38, -22, 30, -19); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // racing stripe on the tank in the rider's colour
+  ctx.strokeStyle = neon; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-3, -29); ctx.quadraticCurveTo(6, -37, 15, -32); ctx.stroke();
+  if (st === 'goat') { ctx.fillStyle = '#5d4037'; ctx.fillRect(-50, -44, 20, 4); ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.5; ctx.strokeRect(-50, -44, 20, 4); }   // luggage rack
+  ctx.fillStyle = '#1b1c20'; rr(-30, -37, 28, 6, 3); ctx.fill();
+  // number plate
+  ctx.fillStyle = '#eceff1'; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; rr(19, -46, 11, 11, 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#263238'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.fillText(rider.name[0], 24.5, -37.5);
+  capsule(17, -36 + comp, 15, -46, 3, '#90a4ae');
+  ctx.fillStyle = '#15171c'; ctx.fillRect(11, -49, 8, 4);
+  ctx.restore();
+  if (!v.crashed) {
+    const crouch = v.air ? 3 : (v.speed > 6 ? 2 : 0);
+    const hip = [-13 * sx + L * 12, -38 * sy + crouch + Math.abs(L) * 2], sh = [-2 * sx + L * 21, -58 * sy + Math.abs(L) * 7 + crouch], grip = [15 * sx, -47 * sy], peg = [-5 * sx, -13 * sy];
+    const k2 = ik(hip[0], hip[1], peg[0] + 2, peg[1], 16, 17, -1); capsule(hip[0], hip[1], k2[0], k2[1], 6, '#37474f'); capsule(k2[0], k2[1], peg[0] + 2, peg[1], 5, '#37474f');
+    const e2 = ik(sh[0], sh[1], grip[0] - 2, grip[1], 15, 15, 1); capsule(sh[0], sh[1], e2[0], e2[1], 5, '#37474f'); capsule(e2[0], e2[1], grip[0] - 2, grip[1], 4.5, '#37474f');
+    const tx = sh[0] - hip[0], ty = sh[1] - hip[1], ta = Math.atan2(ty, tx), tl = Math.hypot(tx, ty);
+    ctx.save(); ctx.translate(hip[0], hip[1]); ctx.rotate(ta);
+    rr(-2, -8, tl + 4, 16, 4); ctx.fillStyle = '#78909c'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#546e7a'; rr(4, -6, tl - 8, 6, 2); ctx.fill();
+    ctx.fillStyle = neon; ctx.fillRect(5, 3.5, tl - 10, 1.6);
+    ctx.fillStyle = '#cfd8dc'; [[4, -4], [tl - 4, -4], [4, 5], [tl - 4, 5]].forEach(([bx, by]) => { ctx.beginPath(); ctx.arc(bx, by, 1.2, 0, 7); ctx.fill(); });
+    ctx.restore();
+    servo(hip[0], hip[1], 4.5);
+    const k1 = ik(hip[0], hip[1], peg[0], peg[1], 16, 17, -1);
+    capsule(hip[0], hip[1], k1[0], k1[1], 7, '#90a4ae'); capsule(k1[0], k1[1], peg[0], peg[1], 6, '#90a4ae');
+    capsule(k1[0] - 1, k1[1] + 2, peg[0] - 1, peg[1] - 3, 2.5, '#ffb300', '#3e2723');
+    servo(k1[0], k1[1], 3.6);
+    ctx.fillStyle = '#263238'; rr(peg[0] - 5, peg[1] - 2, 11, 5, 2); ctx.fill();
+    const hd = [sh[0] + 4 + L * 4, sh[1] - 13];
+    capsule(sh[0], sh[1], hd[0] - 1, hd[1] + 6, 4, '#546e7a');
+    ctx.save(); ctx.translate(hd[0], hd[1]); ctx.rotate(L * 0.15 - (v.air ? 0.08 : 0));
+    drawHead(rider, v, t);
+    ctx.restore();
+    const e1 = ik(sh[0], sh[1], grip[0], grip[1], 15, 15, 1);
+    servo(sh[0], sh[1], 4.5);
+    capsule(sh[0], sh[1], e1[0], e1[1], 6, '#90a4ae'); capsule(e1[0], e1[1], grip[0], grip[1], 5.5, '#90a4ae');
+    capsule(e1[0] + 1, e1[1] + 1.5, grip[0] - 1, grip[1] + 1.5, 1.2, neon, 'rgba(0,0,0,0)');
+    servo(e1[0], e1[1], 3.4);
+    ctx.fillStyle = '#263238'; ctx.beginPath(); ctx.arc(grip[0], grip[1], 3.4, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+  if (opts.tag && !v.crashed) {
+    ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#05030d';
+    ctx.strokeText(opts.tag, mx, my - 96); ctx.fillStyle = neon; ctx.fillText(opts.tag, mx, my - 96);
+  }
+  ctx.restore();
+}
+
+// ---- crash debris: the robot comes apart! ----
+function makeDebris(sim, rider, why) {
+  const Hd = sim.p[2], vx = (Hd.x - Hd.px) * 2, vy = (Hd.y - Hd.py) * 2;
+  const d = [
+    { kind: 'head', x: Hd.x, y: Hd.y, vx: vx + 1, vy: vy - 5, a: 0, va: 0.3 },
+    { kind: 'torso', x: Hd.x - 4, y: Hd.y + 18, vx: vx * 0.7, vy: vy - 3, a: 0, va: -0.12 },
+    { kind: 'arm', x: Hd.x + 8, y: Hd.y + 20, vx: vx + 3, vy: vy - 6, a: 0, va: 0.45 },
+    { kind: 'leg', x: Hd.x - 2, y: Hd.y + 36, vx: vx * 0.5 - 1, vy: vy - 2, a: 0, va: -0.3 }
+  ];
+  for (let k = 0; k < 6; k++) d.push({ kind: 'bolt', x: Hd.x, y: Hd.y + 20, vx: (Math.random() - 0.5) * 8, vy: -Math.random() * 7, a: 0, va: Math.random() });
+  for (let k = 0; k < 20; k++) parts.push({ x: Hd.x, y: Hd.y, vx: (Math.random() - 0.5) * 7, vy: -Math.random() * 6, life: 30, max: 30, col: Math.random() < 0.5 ? '#ffd740' : '#ff6d00', sz: 2.5, g: 0.25 });
+  if (why === 'water') for (let k = 0; k < 30; k++) parts.push({ x: Hd.x, y: Hd.y, vx: (Math.random() - 0.5) * 6, vy: -Math.random() * 8, life: 45, max: 45, col: 'rgba(200,235,255,0.9)', sz: 4, g: 0.25 });
+  return d;
+}
+function updateDebris(debris, groundY) {
+  for (const d of debris) {
+    d.vy += 0.3; d.x += d.vx; d.y += d.vy; d.a += d.va;
+    const gy = groundY(d.x);
+    if (isFinite(gy) && d.y > gy - 4 && d.y < gy + 40) { d.y = gy - 4; d.vy *= -0.4; d.vx *= 0.75; d.va *= 0.7; }
+  }
+}
+function drawDebris(debris, rider) {
+  const neon = rider.color;
+  for (const d of debris) {
+    ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.a);
+    if (d.kind === 'head') {
+      drawHead(rider, { a: 0, air: false, airF: 0, gas: 0, speed: 0 }, 0);
+      ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(2.5, -3); ctx.lineTo(8, 2); ctx.moveTo(8, -3); ctx.lineTo(2.5, 2); ctx.stroke();   // X_X
+    } else if (d.kind === 'torso') { rr(-7, -14, 14, 28, 4); ctx.fillStyle = '#78909c'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = neon; ctx.fillRect(3, -10, 1.6, 20); }
+    else if (d.kind === 'arm') { capsule(0, -12, 0, 0, 6, '#90a4ae'); capsule(0, 0, 4, 12, 5.5, '#90a4ae'); servo(0, 0, 3.4); servo(0, -12, 4); }
+    else if (d.kind === 'leg') { capsule(0, -14, 0, 0, 7, '#90a4ae'); capsule(0, 0, 0, 14, 6, '#90a4ae'); servo(0, 0, 3.6); ctx.fillStyle = '#263238'; rr(-5, 12, 11, 5, 2); ctx.fill(); }
+    else { ctx.fillStyle = '#cfd8dc'; ctx.fillRect(-2, -2, 4, 4); }
+    ctx.restore();
+  }
+}

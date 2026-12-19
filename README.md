@@ -1,1 +1,24 @@
-# Game-2
+# Game-2 — Trials game (working title)
+
+A side-view dirtbike trials game starring the Spare Parts Smash robots (placeholders until the kids' characters arrive).
+
+**Play:** https://sketchyz28.github.io/Game-2/ (once GitHub Pages is on)
+
+## Controls (only 5 buttons)
+| Action | Controller (default) | Keyboard | Touch |
+|---|---|---|---|
+| Gas | RT / ZR or A | ↑ / W | ▶ GAS |
+| Brake | LT / ZL or B | ↓ / S | ■ BRAKE |
+| Lean forward / back | Left stick or d-pad | → ← / D A | ↻ ↺ |
+| Back to checkpoint | X / Y / bumpers | R | ⟲ CHECKPOINT |
+| Pause | Start / + | Esc / P | II |
+
+Any controller can be set up from **CONTROLLER SETUP**: press the button you want for each action. It's saved per controller.
+
+## Files
+- `js/physics.js` — bike physics + track builder pieces
+- `js/tracks.js` — the courses (add new ones here)
+- `js/riders.js` — riders and bikes (stats 1–5) and how they're drawn
+- `js/scenery.js` — background themes and the ground
+- `js/input.js` — keyboard, touch, controllers, button setup
+- `js/game.js` — menus, ghosts, leaderboard, HUD, main loop

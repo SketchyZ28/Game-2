@@ -1,0 +1,443 @@
+// =========================================================
+// GAME.JS - menus, the ride, ghosts, the leaderboard, the HUD.
+// Flow: TITLE -> TRACK -> RIDER -> BIKE -> RIDE -> RESULTS
+// Taking turns: after a ride, NEXT RIDER goes back to rider select,
+// and everyone races the best run's ghost.
+// =========================================================
+
+// ---------------- world state ----------------
+let trackIdx = Store.get('track', 0) % TRACKS.length, riderIdx = Store.get('rider', 0) % RIDERS.length, bikeIdx = Store.get('bike', 0) % BIKES.length;
+let assist = Store.get('assist', false);
+let trackDef, track, M, theme, world, groundY;
+let sim = null, debris = [], popups = [], ghost = null, rec = null, lastResult = null;
+const cam = { x: 0, y: -200 };
+let state = 'title', frame = 0;
+
+function loadTrack(i) {
+  trackIdx = i; trackDef = TRACKS[i];
+  track = trackDef.built || (trackDef.built = trackDef.build());
+  M = track.M; theme = THEMES[trackDef.theme];
+  world = createSim(track); groundY = x => world.groundY(x);
+  buildTerrainPath();
+}
+
+// ---------------- leaderboard + ghosts ----------------
+const score = r => r.t + r.f * 300;   // every fault costs 5 seconds
+function board(id) { return Store.get('lb_' + id, []); }
+function addToBoard(id, entry) {
+  const b = board(id); b.push(entry); b.sort((a, c) => score(a) - score(c));
+  const top = b.slice(0, 10); Store.set('lb_' + id, top);
+  return top.indexOf(entry);
+}
+function loadGhost(id) { const g = Store.get('ghost_' + id, null); return g && g.frames && g.frames.length ? g : null; }
+function ghostView(g, tFrame) {
+  const n = g.frames.length / 6, k = Math.min(n - 1, tFrame / 2), i = Math.floor(k), j = Math.min(n - 1, i + 1), u = k - i;
+  const at = (ix, o) => g.frames[ix * 6 + o];
+  const L = o => (at(i, o) + (at(j, o) - at(i, o)) * u) / 2;
+  const R = { x: L(0), y: L(1) }, F = { x: L(2), y: L(3) }, fl = at(i, 5), bk = BIKES.find(b => b.id === g.bike) || BIKES[0];
+  const dist = R.x / (bk.wr || 18);
+  return { R, F, a: Math.atan2(F.y - R.y, F.x - R.x), spin: [dist, dist], body: at(i, 4) / 100, speed: 3, air: !!(fl & 2), airF: 0, gas: fl & 1, crashed: !!(fl & 4), done: k >= n - 1 };
+}
+
+// ---------------- ride ----------------
+function startRide() {
+  Sound.init();
+  Store.set('track', trackIdx); Store.set('rider', riderIdx); Store.set('bike', bikeIdx); Store.set('assist', assist);
+  sim = createSim(track, BIKES[bikeIdx]); sim.kid = assist;
+  ghost = loadGhost(trackDef.id);
+  rec = { frames: [], cpT: [] };
+  debris = []; popups = []; parts = [];
+  state = 'ride';
+  addPop(trackDef.name, '#ffd740', 90, 1.3);
+  addPop('HOLD GAS TO GO!', '#ffffff', 90, 0.8);
+}
+function addPop(text, col, life = 70, size = 1) { popups.push({ text, col, life, max: life, size }); if (popups.length > 4) popups.shift(); }
+const CRASH_LINES = { head: ['FACEPLANT!', 'ARM POPPED OFF!', 'HEAD OVER HEELS!', 'SPARE PARTS EVERYWHERE!', 'OOF!'], water: ['SPLASHDOWN!', 'RUST ALERT!', 'GLUG GLUG!'] };
+
+function medalFor(t, f) {
+  const d = trackDef; if (!d.gold) return null;
+  if (f === 0 && t <= d.gold) return ['GOLD', '#ffd740'];
+  if (t <= d.silver && f <= 3) return ['SILVER', '#cfd8dc'];
+  return ['BRONZE', '#d4884a'];
+}
+function finishRide() {
+  const entry = { rider: RIDERS[riderIdx].id, bike: BIKES[bikeIdx].id, t: sim.t, f: sim.faults, kid: assist, flips: sim.flips };
+  const prevBest = board(trackDef.id)[0];
+  const place = addToBoard(trackDef.id, entry);
+  const isRecord = !prevBest || score(entry) < score(prevBest);
+  if (isRecord) Store.set('ghost_' + trackDef.id, { rider: entry.rider, bike: entry.bike, t: entry.t, f: entry.f, frames: rec.frames, cpT: rec.cpT });
+  lastResult = { entry, place, isRecord, medal: medalFor(entry.t, entry.f) };
+  openScreen('results');
+}
+
+function rideUpdate(inp) {
+  if (inp.ride.pause) { openScreen('pause'); return; }
+  const r = inp.ride;
+  sim.step({ gas: r.gas, brake: r.brake, lean: r.lean, reset: r.cp });
+  // record the run for the ghost (every 2nd frame once the clock is running)
+  if (sim.started && !sim.finished && sim.t % 2 === 0) {
+    const [R, F] = sim.p, air = !sim.contact[0] && !sim.contact[1];
+    rec.frames.push(Math.round(R.x * 2), Math.round(R.y * 2), Math.round(F.x * 2), Math.round(F.y * 2), Math.round(sim.body * 100), (sim.gas && !sim.crashed ? 1 : 0) | (air ? 2 : 0) | (sim.crashed ? 4 : 0));
+  }
+  for (const e of sim.events) {
+    if (e.k === 'crash') { const l = CRASH_LINES[e.why] || CRASH_LINES.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
+    if (e.k === 'respawn') { debris = []; addPop('REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
+    if (e.k === 'flip') { addPop(`${e.n > 1 ? e.n + 'x ' : ''}${e.back ? 'BACKFLIP' : 'FRONTFLIP'}!`, '#ea80fc', 70, 1); Sound.blip(520, 0.12, 'triangle'); setTimeout(() => Sound.blip(780, 0.15, 'triangle'), 90); }
+    if (e.k === 'air') addPop(`BIG AIR ${(e.f / 60).toFixed(1)}s`, '#40c4ff', 55, 0.8);
+    if (e.k === 'cp') {
+      rec.cpT[e.n - 1] = sim.t;
+      const gt = ghost && ghost.cpT && ghost.cpT[e.n - 1];
+      if (gt) { const d = (sim.t - gt) / 60; addPop(`CHECKPOINT ${e.n}  ${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`, d <= 0 ? '#76ff03' : '#ff8a65', 70, 0.9); }
+      else addPop(`CHECKPOINT ${e.n}`, '#76ff03', 55, 0.9);
+      Sound.blip(990, 0.1, 'square', 0.05);
+    }
+    if (e.k === 'finish') { addPop('FINISH!', '#ffd740', 120, 1.5); Sound.blip(523, 0.15); setTimeout(() => Sound.blip(659, 0.15), 140); setTimeout(() => Sound.blip(784, 0.3), 280); finishAt = frame + 90; }
+  }
+  if (finishAt && frame >= finishAt) { finishAt = 0; finishRide(); return; }
+  // dust, roost, wind streaks
+  const [R] = sim.p, dustCol = { road: 'rgba(160,160,170,0.5)', grave: 'rgba(150,110,200,0.5)', sand: 'rgba(235,215,170,0.6)', grass: 'rgba(120,170,80,0.5)', terrace: 'rgba(160,220,255,0.6)' }[sim.onSurf[0]] || 'rgba(170,110,70,0.55)';
+  if (sim.contact[0] && sim.speed > 3 && Math.random() < 0.5) puff(R.x - 10, R.y + 16, dustCol, 1, 1, 0.8, 30, 5);
+  if (sim.contact[0] && sim.gas && sim.speed < 2.5 && Math.random() < 0.6) puff(R.x - 8, R.y + 14, dustCol, 2, 2, 2, 25, 4);
+  if (sim.inWind && Math.random() < 0.6) parts.push({ x: cam.x + W / SC + 20, y: cam.y + Math.random() * H / SC, vx: -9 - Math.random() * 6, vy: 0.3, life: 80, max: 80, col: 'rgba(255,255,255,0.35)', sz: 0, streak: 1, g: 0 });
+  if (sim.crashed) updateDebris(debris, groundY);
+  Sound.engine(sim.speed, sim.crashed || sim.finished ? 0 : sim.gas, sim.airF > 0, BIKES[bikeIdx].style === 'electric', true);
+}
+let finishAt = 0;
+
+// ---------------- menus ----------------
+// a screen = rows the stick / arrows move between. Every row can be tapped too.
+let screen = null, focus = 0, hits = [], setup = null;
+function openScreen(name) {
+  state = name; focus = 0; screen = SCREENS[name](); setup = null;
+  if (name !== 'ride') Sound.engine(0, 0, false, false, false);
+}
+const SCREENS = {
+  title: () => ({ title: 'TRIALS GAME', sub: 'working title · BUILD ' + BUILD, rows: [
+    { label: 'RIDE', ok: () => openScreen('track') },
+    { label: 'CONTROLLER SETUP', ok: () => openScreen('setup') },
+    { label: 'RECORDS', ok: () => openScreen('records') },
+    { label: () => 'SOUND: ' + (Sound.muted ? 'OFF' : 'ON'), ok: () => Sound.toggle() }
+  ] }),
+  track: () => ({ title: 'PICK A TRACK', back: () => openScreen('title'), rows: [
+    { carousel: 'track', label: () => TRACKS[trackIdx].name, left: () => { loadTrack((trackIdx + TRACKS.length - 1) % TRACKS.length); }, right: () => { loadTrack((trackIdx + 1) % TRACKS.length); }, ok: () => openScreen('rider') },
+    { label: 'NEXT ➜', ok: () => openScreen('rider') }
+  ] }),
+  rider: () => ({ title: 'WHO\'S RIDING?', back: () => openScreen('track'), rows: [
+    { carousel: 'rider', label: () => RIDERS[riderIdx].name, left: () => { riderIdx = (riderIdx + RIDERS.length - 1) % RIDERS.length; }, right: () => { riderIdx = (riderIdx + 1) % RIDERS.length; }, ok: () => openScreen('bike') },
+    { label: 'NEXT ➜', ok: () => openScreen('bike') }
+  ] }),
+  bike: () => ({ title: 'PICK A BIKE', back: () => openScreen('rider'), rows: [
+    { carousel: 'bike', label: () => BIKES[bikeIdx].name, left: () => { bikeIdx = (bikeIdx + BIKES.length - 1) % BIKES.length; }, right: () => { bikeIdx = (bikeIdx + 1) % BIKES.length; }, ok: () => startRide() },
+    { label: () => 'KID ASSIST: ' + (assist ? 'ON (stays upright)' : 'OFF'), ok: () => { assist = !assist; }, left: () => { assist = !assist; }, right: () => { assist = !assist; } },
+    { label: 'RIDE! ➜', ok: () => startRide() }
+  ] }),
+  pause: () => ({ title: 'PAUSED', back: () => { state = 'ride'; }, rows: [
+    { label: 'RESUME', ok: () => { state = 'ride'; } },
+    { label: 'RESTART', ok: () => startRide() },
+    { label: 'CHANGE RIDER', ok: () => openScreen('rider') },
+    { label: 'QUIT TO MENU', ok: () => openScreen('title') }
+  ] }),
+  results: () => ({ title: 'RESULTS', back: () => openScreen('title'), rows: [
+    { label: 'NEXT RIDER ➜', ok: () => openScreen('rider') },
+    { label: 'RIDE AGAIN', ok: () => startRide() },
+    { label: 'CHANGE TRACK', ok: () => openScreen('track') },
+    { label: 'MENU', ok: () => openScreen('title') }
+  ] }),
+  records: () => ({ title: 'RECORDS', back: () => openScreen('title'), rows: [
+    { carousel: 'records', label: () => TRACKS[trackIdx].name, left: () => loadTrack((trackIdx + TRACKS.length - 1) % TRACKS.length), right: () => loadTrack((trackIdx + 1) % TRACKS.length) },
+    { label: 'BACK', ok: () => openScreen('title') }
+  ] }),
+  setup: () => ({ title: 'CONTROLLER SETUP', back: () => openScreen('title'), rows: [
+    { label: 'START SETUP', ok: () => beginSetup() },
+    { label: 'RESET TO DEFAULT', ok: () => { const p = Input.pads()[0]; if (p) { Input.clearMap(p.id); addPop('CONTROLLER RESET', '#80deea', 60, 0.8); } } },
+    { label: 'BACK', ok: () => openScreen('title') }
+  ] })
+};
+
+// ---- controller setup: press the button you want for each action ----
+const SETUP_STEPS = [['gas', 'GAS'], ['brake', 'BRAKE'], ['fwd', 'LEAN FORWARD'], ['back', 'LEAN BACK'], ['cp', 'BACK TO CHECKPOINT'], ['pause', 'PAUSE']];
+function beginSetup() {
+  const p = Input.pads()[0];
+  if (!p) { addPop('NO CONTROLLER FOUND', '#ff5252', 90, 0.8); addPop('PRESS A BUTTON ON IT FIRST', '#ffffff', 90, 0.7); return; }
+  setup = { pad: p.index, id: p.id, step: 0, map: {}, wait: 20 }; Input.resetCapture(p);
+}
+function setupUpdate() {
+  const gp = Input.pads().find(g => g.index === setup.pad);
+  if (!gp) { setup = null; addPop('CONTROLLER DISCONNECTED', '#ff5252', 90, 0.8); return; }
+  if (setup.wait > 0) { setup.wait--; if (setup.wait === 0) Input.resetCapture(gp); return; }
+  if (setup.release) { if (!Input.anyHeld(gp)) { setup.release = false; Input.resetCapture(gp); } return; }
+  const got = Input.captureFrom(gp);
+  if (!got) return;
+  const [key] = SETUP_STEPS[setup.step];
+  setup.map[key] = [got];
+  Sound.blip(880, 0.08);
+  setup.step++; setup.release = true;
+  if (setup.step >= SETUP_STEPS.length) {
+    // keep the d-pad as a backup for leaning, and the stick as a backup if they picked buttons
+    const m = setup.map;
+    m.fwd.push({ t: 'b', i: 15 }); m.back.push({ t: 'b', i: 14 });
+    Input.saveMap(setup.id, m); setup.done = 90;
+  }
+}
+
+function menuUpdate(inp) {
+  if (setup && !setup.done) { setupUpdate(); if (inp.nav.back && Input.isTouch) setup = null; return; }
+  if (setup && setup.done) { if (--setup.done <= 0) { setup = null; addPop('CONTROLLER SAVED!', '#76ff03', 80, 1); } return; }
+  const rows = screen.rows, n = inp.nav;
+  if (n.up) { focus = (focus + rows.length - 1) % rows.length; Sound.blip(440, 0.04); }
+  if (n.down) { focus = (focus + 1) % rows.length; Sound.blip(440, 0.04); }
+  const row = rows[focus];
+  if (n.left && row.left) { row.left(); Sound.blip(520, 0.05); }
+  if (n.right && row.right) { row.right(); Sound.blip(620, 0.05); }
+  if (n.ok && row.ok && frame > menuLock) { menuLock = frame + 12; Sound.init(); Sound.blip(780, 0.07); row.ok(); }
+  if (n.back && screen.back) { Sound.blip(300, 0.06); screen.back(); }
+  for (const tp of inp.taps) {
+    for (const h of hits) if (tp.x >= h.x && tp.x <= h.x + h.w && tp.y >= h.y && tp.y <= h.y + h.h) { Sound.init(); Sound.blip(700, 0.05); h.fn(); break; }
+  }
+}
+let menuLock = 0;
+
+// ---------------- drawing ----------------
+function drawWorld(followSim) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (followSim) {
+    const m = sim.mid(), vx = sim.p[0].x - sim.p[0].px;
+    const tx = m.x - W / SC * 0.36 + Math.max(-60, Math.min(160, vx * 22)), ty = m.y - H / SC * 0.56;
+    cam.x += (tx - cam.x) * 0.1; cam.y += (ty - cam.y) * 0.08;
+  } else {
+    // menus: slow scenic pan along the track
+    const span = M.finish + 400, x = (frame * 0.7) % span - 300, gy = groundY(x + W / SC * 0.4);
+    cam.x = x; cam.y += ((isFinite(gy) ? gy : 0) - H / SC * 0.6 - cam.y) * 0.03;
+  }
+  theme.sky(frame); theme.far(frame); theme.mid(frame);
+  ctx.save(); ctx.scale(SC, SC); ctx.translate(-cam.x, -cam.y);
+  for (const g of M.gaps) if (g.x2 > cam.x - 300 && g.x1 < cam.x + W / SC + 300) drawWaterfall(g, frame);
+  drawTerrain(frame); drawLandmarks(frame, sim && followSim ? sim.cpIdx : 0);
+  for (const p of parts) { if (p.streak) { ctx.strokeStyle = p.col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 30, p.y); ctx.stroke(); continue; } ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.sz * (1.6 - p.life / p.max * 0.6), 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  if (followSim) {
+    if (ghost) {
+      const gv = ghostView(ghost, sim.t), gr = RIDERS.find(r => r.id === ghost.rider) || RIDERS[0], gb = BIKES.find(b => b.id === ghost.bike) || BIKES[0];
+      if (!gv.crashed && !gv.done) drawRig(gv, gr, gb, frame, { ghost: true, tag: 'BEST · ' + gr.name });
+    }
+    drawRig(simView(sim), RIDERS[riderIdx], BIKES[bikeIdx], frame, { groundY, tag: RIDERS[riderIdx].name + (assist ? ' ★' : '') });
+    if (sim.crashed) drawDebris(debris, RIDERS[riderIdx]);
+  }
+  ctx.restore();
+}
+function updateFx() {
+  for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += p.g; p.life--; }
+  parts = parts.filter(p => p.life > 0); if (parts.length > 500) parts.splice(0, parts.length - 500);
+  popups.forEach(p => p.life--); popups = popups.filter(p => p.life > 0);
+}
+
+function uiScale() { return clamp(Math.min(H / 560, W / 700), 0.7, 1.5); }
+function panel(x, y, w, h, col = '#ff9100') { ctx.fillStyle = 'rgba(10,6,20,0.9)'; rr(x, y, w, h, 10); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); }
+function text(s, x, y, size, col, align = 'center', bold = true) { ctx.font = `${bold ? 'bold ' : ''}${size}px monospace`; ctx.textAlign = align; ctx.fillStyle = col; ctx.fillText(s, x, y); }
+function stars(x, y, n, col) { for (let i = 0; i < 5; i++) { ctx.fillStyle = i < n ? col : '#2a2140'; rr(x + i * 22, y, 18, 9, 3); ctx.fill(); } }
+
+function drawPreviewRig(cx, cy, s, rider, bike) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+  const wb = bike.wb || 70, wr = bike.wr || 18;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, wr + 1, wb * 0.8, 6, 0, 0, 7); ctx.fill();
+  drawRig({ R: { x: -wb / 2, y: 0 }, F: { x: wb / 2, y: 0 }, a: 0, spin: [frame * 0.05, frame * 0.05], body: Math.sin(frame * 0.03) * 0.15, speed: 2, air: false, airF: 0, gas: 1, crashed: false }, rider, bike, frame, {});
+  ctx.restore();
+}
+
+function drawMenu() {
+  hits = [];
+  const s = uiScale(), w = W / s, h = H / s;
+  ctx.save(); ctx.scale(s, s);
+  const addHit = (x, y, ww, hh, fn) => hits.push({ x: x * s, y: y * s, w: ww * s, h: hh * s, fn });
+  // title strip
+  text(screen.title, w / 2, 52, 30, '#ffd740');
+  if (screen.sub) text(screen.sub, w / 2, 74, 11, '#ff9100');
+  if (state === 'title') text('a Trials game starring the Spare Parts Smash robots', w / 2, 92, 12, '#e0e0e0', 'center', false);
+  const pw = Math.min(640, w - 30), px = (w - pw) / 2;
+  let y = state === 'title' ? 118 : (state === 'results' ? 282 : 96);
+  // big preview area for picker screens
+  const car = screen.rows.find(r => r.carousel);
+  if (car) {
+    const ph = Math.min(250, h - y - 64 * (screen.rows.length - 1) - 40);
+    panel(px, y, pw, ph, focus === 0 ? '#ffd740' : '#5a4a7a');
+    drawCarousel(car.carousel, px, y, pw, ph);
+    // arrows
+    for (const [dir, ax] of [[-1, px + 6], [1, px + pw - 46]]) {
+      text(dir < 0 ? '◀' : '▶', ax + 20, y + ph / 2 + 10, 28, '#ffd740');
+      addHit(ax, y, 40, ph, () => { focus = 0; dir < 0 ? car.left() : car.right(); });
+    }
+    addHit(px + 46, y, pw - 92, ph, () => { if (car.ok) car.ok(); });
+    y += ph + 12;
+  }
+  screen.rows.forEach((row, i) => {
+    if (row.carousel) return;
+    const bw = Math.min(380, pw), bx = (w - bw) / 2, bh = 44, on = focus === i;
+    ctx.fillStyle = on ? '#ff9100' : 'rgba(20,12,36,0.85)'; rr(bx, y, bw, bh, 8); ctx.fill();
+    ctx.strokeStyle = on ? '#ffd740' : '#5a4a7a'; ctx.lineWidth = 2; ctx.stroke();
+    const label = typeof row.label === 'function' ? row.label() : row.label;
+    text(label, w / 2, y + 28, 17, on ? '#120a00' : '#e0e0e0');
+    addHit(bx, y, bw, bh, () => { focus = i; row.ok && row.ok(); });
+    y += bh + 10;
+  });
+  // hints
+  const hint = Input.isTouch && Input.usedTouch ? 'TAP to choose' : '◀ ▶ change · ▲ ▼ move · A / GAS ok · B / BRAKE back';
+  text(hint, w / 2, h - 14, 11, '#b0a8c8', 'center', false);
+  if (screen.back && Input.usedTouch) { text('◀ BACK', 56, 30, 14, '#80deea'); addHit(0, 0, 120, 50, () => screen.back()); }
+  if (state === 'results') drawResultsCard(w, h);
+  if (state === 'setup') drawSetupCard(w, h);
+  ctx.restore();
+}
+
+function drawCarousel(kind, x, y, w, h) {
+  const cx = x + w / 2;
+  if (kind === 'track' || kind === 'records') {
+    const d = TRACKS[trackIdx];
+    text(d.name, cx, y + 40, 26, '#ffd740'); text(d.sub, cx, y + 62, 12, '#80deea');
+    text(`${trackIdx + 1} / ${TRACKS.length}`, cx, y + 82, 11, '#8a8fa8');
+    const b = board(d.id);
+    if (kind === 'track') {
+      text(b.length ? `BEST: ${fmt(b[0].t)} · ${b[0].f} faults · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'NO RECORD YET — BE THE FIRST!', cx, y + h - 30, 13, '#e0e0e0');
+      text(M.checkpoints.length + ' checkpoints · ' + M.gaps.length + ' waterfall jump' + (M.gaps.length === 1 ? '' : 's'), cx, y + h - 12, 11, '#8a8fa8', 'center', false);
+    } else {
+      if (!b.length) text('NO RECORDS YET', cx, y + 130, 14, '#8a8fa8');
+      b.slice(0, 6).forEach((e, i) => {
+        const r = RIDERS.find(q => q.id === e.rider) || RIDERS[0], bk = BIKES.find(q => q.id === e.bike) || BIKES[0];
+        const ly = y + 108 + i * 22;
+        text(`${i + 1}.`, x + 60, ly, 13, '#ffd740', 'left'); text(r.name, x + 90, ly, 13, r.color, 'left');
+        text(bk.name, x + 190, ly, 11, '#b0bec5', 'left', false);
+        text(`${fmt(e.t)}  ${e.f}F${e.kid ? ' ★' : ''}`, x + w - 60, ly, 13, '#e0e0e0', 'right');
+      });
+    }
+  } else if (kind === 'rider') {
+    const r = RIDERS[riderIdx];
+    text(r.name, cx, y + 38, 26, r.color); text(r.line, cx, y + 58, 12, '#e0e0e0', 'center', false);
+    drawPreviewRig(cx, y + h - 40, Math.min(1.5, (h - 80) / 125), r, BIKES[bikeIdx]);
+    text(`${riderIdx + 1} / ${RIDERS.length}`, cx, y + h - 8, 11, '#8a8fa8');
+  } else if (kind === 'bike') {
+    const b = BIKES[bikeIdx];
+    text(b.name, cx, y + 36, 24, b.plastic); text(b.line, cx, y + 56, 11, '#e0e0e0', 'center', false);
+    const wide = w > 520;
+    drawPreviewRig(wide ? x + w * 0.3 : cx, y + h - (wide ? 40 : 108), wide ? Math.min(1.4, (h - 80) / 125) : Math.min(1, (h - 200) / 90), RIDERS[riderIdx], b);
+    const sx = wide ? x + w * 0.56 : cx - 110, sy = wide ? y + 84 : y + h - 92;
+    STAT_NAMES.forEach(([k, n], i) => { text(n, sx, sy + i * 17 + 8, 11, '#80deea', 'left'); stars(sx + 92, sy + i * 17, b[k], b.plastic); });
+  }
+}
+
+function drawResultsCard(w, h) {
+  const R = lastResult; if (!R) return;
+  const r = RIDERS.find(q => q.id === R.entry.rider), cw = Math.min(380, w - 30), cx = (w - cw) / 2, cy = 96, ch = 170;
+  // shift the buttons down: results sit above them
+  panel(cx, cy - 4, cw, ch, R.isRecord ? '#76ff03' : '#ff9100');
+  text(R.isRecord ? '★ NEW TRACK RECORD ★' : (R.place >= 0 ? `#${R.place + 1} ON THE BOARD` : 'FINISHED!'), w / 2, cy + 22, 16, R.isRecord ? '#76ff03' : '#ffd740');
+  text(r.name, w / 2, cy + 46, 20, r.color);
+  text(`TIME ${fmt(R.entry.t)}   FAULTS ${R.entry.f}`, w / 2, cy + 74, 16, '#e0e0e0');
+  text(`FLIPS ${R.entry.flips}${R.entry.kid ? '   ★ KID ASSIST' : ''}`, w / 2, cy + 96, 12, '#ea80fc');
+  if (R.medal) text(R.medal[0] + ' MEDAL', w / 2, cy + 126, 20, R.medal[1]);
+  else text('(every fault adds 5 seconds on the board)', w / 2, cy + 126, 11, '#8a8fa8', 'center', false);
+  text('the best run becomes the ghost to beat', w / 2, cy + 150, 11, '#8a8fa8', 'center', false);
+}
+function drawSetupCard(w, h) {
+  const cw = Math.min(460, w - 30), cx = (w - cw) / 2, cy = 300, pads = Input.pads();
+  if (!setup) {
+    panel(cx, Math.min(cy, h - 130), cw, 96, '#5a4a7a');
+    const yy = Math.min(cy, h - 130);
+    text(pads.length ? '🎮 ' + pads[0].id.slice(0, 44) : 'No controller yet: press any button on it to wake it up', w / 2, yy + 26, 12, pads.length ? '#76ff03' : '#ff8a65', 'center', false);
+    text(pads.length ? (Input.hasCustom(pads[0].id) ? 'Using your saved buttons' : 'Using standard buttons') : 'Then choose START SETUP', w / 2, yy + 48, 12, '#e0e0e0', 'center', false);
+    text('Setup asks you to press the button you want for each action,', w / 2, yy + 70, 11, '#8a8fa8', 'center', false);
+    text('so any controller works, whatever mode it is in.', w / 2, yy + 86, 11, '#8a8fa8', 'center', false);
+    return;
+  }
+  ctx.fillStyle = 'rgba(5,3,13,0.9)'; ctx.fillRect(0, 0, w, h);
+  panel(cx, h / 2 - 90, cw, 180, '#ffd740');
+  if (setup.done) { text('ALL SET!', w / 2, h / 2, 30, '#76ff03'); return; }
+  const [, name] = SETUP_STEPS[setup.step];
+  text(`STEP ${setup.step + 1} OF ${SETUP_STEPS.length}`, w / 2, h / 2 - 56, 12, '#80deea');
+  text('PRESS THE BUTTON FOR', w / 2, h / 2 - 22, 16, '#e0e0e0');
+  text(name, w / 2, h / 2 + 18, 30, '#ffd740');
+  text(setup.release ? '(let go…)' : (name.startsWith('LEAN') ? 'a stick direction or a button' : 'a button, trigger or stick'), w / 2, h / 2 + 50, 12, '#8a8fa8', 'center', false);
+  SETUP_STEPS.forEach(([k], i) => { ctx.fillStyle = i < setup.step ? '#76ff03' : (i === setup.step ? '#ffd740' : '#2a2140'); ctx.beginPath(); ctx.arc(w / 2 - 50 + i * 20, h / 2 + 72, 5, 0, 7); ctx.fill(); });
+}
+
+function drawHUD() {
+  const s = clamp(H / 560, 0.75, 1.25), w = W / s;
+  ctx.save(); ctx.scale(s, s);
+  panel(10, 10, 250, 54);
+  text(fmt(sim.t), 20, 36, 20, '#ffd740', 'left');
+  text(`FAULTS ${sim.faults}`, 150, 30, 12, sim.faults ? '#ff5252' : '#80deea', 'left');
+  text(`FLIPS ${sim.flips}`, 150, 48, 12, '#ea80fc', 'left');
+  text(RIDERS[riderIdx].name + (assist ? ' ★' : ''), 20, 56, 12, RIDERS[riderIdx].color, 'left');
+  // progress bar
+  const bw = Math.min(360, w - 300), bx = w - bw - 16, by = 20;
+  if (bw > 80) {
+    ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(bx - 8, by - 8, bw + 16, 30, 6); ctx.fill();
+    ctx.fillStyle = '#2a2140'; ctx.fillRect(bx, by + 4, bw, 6);
+    const P = x => Math.max(0, Math.min(1, (x - M.start) / (M.finish - M.start)));
+    ctx.fillStyle = '#ff9100'; ctx.fillRect(bx, by + 4, bw * P(sim.mid().x), 6);
+    if (ghost) { const gv = ghostView(ghost, sim.t); ctx.fillStyle = '#ffffff'; ctx.fillRect(bx + bw * P((gv.R.x + gv.F.x) / 2) - 1.5, by - 1, 3, 16); }
+    M.checkpoints.forEach((c, i) => { const cx = bx + bw * P(c.x); ctx.fillStyle = sim.cpIdx > i ? '#76ff03' : '#5a4a7a'; ctx.fillRect(cx - 1.5, by, 3, 14); });
+    M.gaps.forEach(g => { ctx.fillStyle = '#40c4ff'; ctx.fillRect(bx + bw * P(g.x1), by + 11, 6, 3); });
+    ctx.fillStyle = '#ffd740'; ctx.fillRect(bx + bw - 2, by - 2, 4, 18);
+  }
+  // lean meter + speed
+  ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(126, 70, 134, 24, 5); ctx.fill();
+  ctx.fillStyle = '#2a2140'; ctx.fillRect(136, 81, 114, 3); ctx.fillStyle = '#5a4a7a'; ctx.fillRect(192, 76, 2, 13);
+  ctx.fillStyle = Math.abs(sim.lean) > 0.05 ? '#ffd740' : '#80deea'; ctx.beginPath(); ctx.arc(193 + sim.lean * 54, 82.5, 5, 0, 7); ctx.fill();
+  text('BACK', 136, 92, 8, '#8a8fa8', 'left'); text('FWD', 250, 92, 8, '#8a8fa8', 'right');
+  ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 70, 110, 24, 5); ctx.fill();
+  text(`${Math.round(sim.speed * 6)} KM/H`, 20, 87, 12, '#80deea', 'left');
+  if (sim.inWind && windStrength(frame) > 0.55 && !sim.crashed) text('⟵ GUST! LEAN INTO IT', w / 2, 92, 16, `rgba(255,255,255,${0.6 + 0.4 * Math.sin(frame * 0.3)})`);
+  popups.forEach((p, i) => {
+    const k = p.life / p.max; ctx.globalAlpha = Math.min(1, k * 2.5);
+    text(p.text, w / 2 + 2, 140 + i * 34 - (1 - k) * 20 + 2, Math.round(26 * p.size), '#000');
+    text(p.text, w / 2, 140 + i * 34 - (1 - k) * 20, Math.round(26 * p.size), p.col);
+  });
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  // touch buttons (only once someone has touched the screen)
+  if (Input.usedTouch) {
+    for (const b of Input.touchButtons()) {
+      const on = Input.touch[b.id];
+      ctx.fillStyle = on ? 'rgba(255,145,0,0.55)' : 'rgba(20,12,36,0.45)'; rr(b.x, b.y, b.w, b.h, 12); ctx.fill();
+      ctx.strokeStyle = b.id === 'gas' ? '#76ff03' : (b.id === 'brake' ? '#ff5252' : '#80deea'); ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = `bold ${b.id === 'cp' ? 11 : (b.id === 'pause' ? 16 : Math.round(b.h * 0.38))}px monospace`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+      ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h * (b.sub ? 0.55 : 0.66));
+      if (b.sub) { ctx.font = 'bold 9px monospace'; ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText(b.sub, b.x + b.w / 2, b.y + b.h - 8); }
+    }
+  }
+}
+function drawPopupsOnly() {
+  const s = uiScale(), w = W / s; ctx.save(); ctx.scale(s, s);
+  popups.forEach((p, i) => { const k = p.life / p.max; ctx.globalAlpha = Math.min(1, k * 2.5); text(p.text, w / 2, H / s - 60 - i * 26, Math.round(20 * p.size), p.col); });
+  ctx.globalAlpha = 1; ctx.restore();
+}
+
+// ---------------- main loop ----------------
+let last = performance.now(), acc = 0;
+function update() {
+  frame++;
+  const inp = Input.poll();
+  if (state === 'ride') rideUpdate(inp);
+  else menuUpdate(inp);
+  updateFx();
+}
+function render() {
+  const riding = state === 'ride' || state === 'pause';
+  drawWorld(riding && sim);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (riding) drawHUD();
+  if (state !== 'ride') {
+    ctx.fillStyle = state === 'pause' ? 'rgba(5,3,13,0.55)' : 'rgba(5,3,13,0.25)'; ctx.fillRect(0, 0, W, H);
+    drawMenu(); drawPopupsOnly();
+  }
+}
+function tick(now) {
+  acc += Math.min(100, now - last); last = now;
+  while (acc >= 1000 / 60) { acc -= 1000 / 60; update(); }
+  render();
+  requestAnimationFrame(tick);
+}
+Input.wakeHooks.push(() => Sound.init());
+resize();
+loadTrack(trackIdx);
+openScreen('title');
+requestAnimationFrame(tick);
