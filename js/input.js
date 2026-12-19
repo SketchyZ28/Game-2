@@ -15,6 +15,44 @@ const Input = (function () {
   addEventListener('keyup', e => { keys[e.code] = false; });
   const wakeHooks = []; function wake() { wakeHooks.forEach(f => f()); }
 
+  // ---- tilt: lean by turning the tablet/phone like a steering wheel ----
+  // Uses the direction of gravity across the screen, so it works however the device is held
+  // (flat-ish or upright, either landscape way). It's measured from a "centre" angle that's
+  // set when a ride starts, so whatever angle you hold it at is "no lean".
+  const tilt = Object.assign({ on: false, sens: 25, invert: false }, Store.get('tilt', {}));
+  let tiltRaw = null, tiltZero = null, tiltVal = 0, tiltOK = false, tiltStrength = 0;
+  function screenAngle() { const o = window.screen && window.screen.orientation; return o && typeof o.angle === 'number' ? o.angle : (window.orientation || 0); }
+  addEventListener('devicemotion', e => {
+    const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+    const a = screenAngle() * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const sx = g.x * ca - g.y * sa, sy = g.x * sa + g.y * ca;   // gravity in screen directions
+    tiltStrength = Math.hypot(sx, sy);
+    if (tiltStrength < 2.5) return;   // lying almost flat: no reliable steering angle
+    tiltRaw = Math.atan2(sy, sx); tiltOK = true;
+    if (tiltZero == null) tiltZero = tiltRaw;
+  });
+  function tiltLean() {
+    if (!tilt.on || tiltRaw == null || tiltZero == null) return 0;
+    let d = tiltRaw - tiltZero; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    let deg = d * 180 / Math.PI * (tilt.invert ? -1 : 1);
+    const dead = 2.5; deg = Math.abs(deg) < dead ? 0 : deg - Math.sign(deg) * dead;
+    const target = clamp(deg / (tilt.sens - dead), -1, 1);
+    tiltVal += (target - tiltVal) * 0.35;   // a little smoothing
+    return tiltVal;
+  }
+  function tiltCenter() { tiltZero = tiltRaw; tiltVal = 0; }
+  // iPhone / iPad need permission, asked from a tap
+  async function tiltEnable() {
+    try {
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        const r = await DeviceMotionEvent.requestPermission(); if (r !== 'granted') return 'denied';
+      }
+    } catch (e) { return 'denied'; }
+    tilt.on = true; Store.set('tilt', tilt); tiltZero = null;
+    return 'ok';
+  }
+  function tiltSet(k, v) { tilt[k] = v; Store.set('tilt', tilt); }
+
   // ---- touch (ride buttons are laid out by touchButtons) ----
   const touch = { gas: 0, brake: 0, back: 0, fwd: 0, cp: 0, pause: 0 }, touchPrev = {};
   let touchList = [];
@@ -22,6 +60,15 @@ const Input = (function () {
   let usedTouch = false;
   function touchButtons() {
     const s = Math.min(92, Math.max(64, H * 0.17)), pad = 14, y = H - s - pad;
+    if (tilt.on) {   // tilt steers, so the thumbs only need big GAS and BRAKE
+      const bw = Math.min(170, W * 0.2), bh = Math.min(150, H * 0.3), by = H - bh - pad;
+      return [
+        { id: 'brake', x: pad, y: by, w: bw, h: bh, label: '■', sub: 'BRAKE' },
+        { id: 'gas', x: W - pad - bw, y: by, w: bw, h: bh, label: '▶', sub: 'GAS' },
+        { id: 'cp', x: W / 2 - 46, y: H - 46, w: 92, h: 34, label: '⟲ CHECKPOINT', sub: '' },
+        { id: 'pause', x: W - 58, y: 112, w: 44, h: 36, label: 'II', sub: '' }
+      ];
+    }
     return [
       { id: 'back', x: pad, y, w: s, h: s, label: '↺', sub: 'LEAN BACK' },
       { id: 'fwd', x: pad * 2 + s, y, w: s, h: s, label: '↻', sub: 'LEAN FWD' },
@@ -102,6 +149,7 @@ const Input = (function () {
     const nav = { up: k('ArrowUp') || k('KeyW'), down: k('ArrowDown') || k('KeyS'), left: k('ArrowLeft') || k('KeyA'), right: k('ArrowRight') || k('KeyD'),
       ok: k('Enter') || k('Space'), back: k('Escape') || k('Backspace'), pause: k('Escape') || k('KeyP'), cp: k('KeyR') };
     ride.gas = Math.max(ride.gas, touch.gas); ride.brake = Math.max(ride.brake, touch.brake); ride.lean += touch.fwd - touch.back;
+    ride.lean += tiltLean();
     nav.cp = nav.cp || !!touch.cp; nav.pause = nav.pause || !!touch.pause;
     for (const gp of pads()) {
       const s = ps(gp), b = i => btnVal(gp, s, i) > 0.5;
@@ -131,6 +179,7 @@ const Input = (function () {
 
   return {
     poll, pads, captureFrom, resetCapture, anyHeld, saveMap, clearMap, touchButtons, wakeHooks,
+    tilt, tiltEnable, tiltSet, tiltCenter, tiltLean, get tiltOK() { return tiltOK; }, get tiltStrength() { return tiltStrength; },
     get touch() { return touch; }, get isTouch() { return isTouch; }, get usedTouch() { return usedTouch; },
     hasCustom: id => !!maps[id], get padName() { return lastPadName; },
     describe(bd) { return !bd ? '—' : bd.t === 'b' ? 'button ' + bd.i : 'stick ' + bd.i + (bd.s > 0 ? '+' : '−'); }

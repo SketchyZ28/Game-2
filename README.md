@@ -15,6 +15,8 @@ In the air: gas spins the rear wheel up and lifts the nose, letting off (engine 
 | Back to checkpoint | X / Y / bumpers | R | ⟲ CHECKPOINT |
 | Pause | Start / + | Esc / P | II |
 
+**iPad / phone tilt:** turn on TILT TO LEAN under **TOUCH & TILT** on the title screen, then turn the device like a steering wheel to lean. It centres itself at the start of every ride. With tilt on, the screen shows just big BRAKE (left) and GAS (right) buttons.
+
 Any controller can be set up from **CONTROLLER SETUP**: press the button you want for each action. It's saved per controller.
 
 ## Modes

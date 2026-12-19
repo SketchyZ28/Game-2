@@ -73,6 +73,8 @@ function startRide() {
   wh = { on: false, f: 0, x0: 0, grace: 0, best: 0, bestM: 0 };
   debris = []; popups = []; parts = [];
   state = 'ride';
+  if (Input.tilt.on) { Input.tiltCenter(); addPop('TILT CENTRED: HOLD HOW YOU LIKE', '#80deea', 90, 0.7); }
+  try { if (navigator.wakeLock && !wakeLock) navigator.wakeLock.request('screen').then(l => { wakeLock = l; l.addEventListener('release', () => { wakeLock = null; }); }).catch(() => {}); } catch (e) {}
   addPop(trackDef.name, '#ffd740', 90, 1.3);
   addPop('HOLD GAS TO GO!', '#ffffff', 90, 0.8);
 }
@@ -157,7 +159,7 @@ function rideUpdate(inp) {
   if (sim.crashed) updateDebris(debris, groundY);
   Sound.engine(sim.speed, sim.crashed || sim.finished ? 0 : sim.gas, sim.airF > 0, BIKES[bikeIdx].style === 'electric', true);
 }
-let finishAt = 0, airTipShown = false;
+let finishAt = 0, airTipShown = false, wakeLock = null;
 
 // ---------------- menus ----------------
 // a screen = rows the stick / arrows move between. Every row can be tapped too.
@@ -170,6 +172,7 @@ const SCREENS = {
   title: () => ({ title: 'TRIALS GAME', sub: 'working title · BUILD ' + BUILD, rows: [
     { label: 'RIDE', ok: () => openScreen('track') },
     { label: 'CONTROLLER SETUP', ok: () => openScreen('setup') },
+    { label: 'TOUCH & TILT (iPad / phone)', ok: () => openScreen('tilt') },
     { label: 'RECORDS', ok: () => openScreen('records') },
     { label: () => 'SOUND: ' + (Sound.muted ? 'OFF' : 'ON'), ok: () => Sound.toggle() }
   ] }),
@@ -211,12 +214,39 @@ const SCREENS = {
     { carousel: 'records', label: () => TRACKS[trackIdx].name, left: () => loadTrack((trackIdx + TRACKS.length - 1) % TRACKS.length), right: () => loadTrack((trackIdx + 1) % TRACKS.length) },
     { label: 'BACK', ok: () => openScreen('title') }
   ] }),
+  tilt: () => ({ title: 'TOUCH & TILT', sub: 'turn the iPad like a steering wheel to lean', back: () => openScreen('title'), compact: true, preview: drawTiltPreview, rows: [
+    { label: () => 'TILT TO LEAN: ' + (Input.tilt.on ? 'ON' : 'OFF'), ok: () => toggleTilt(), left: () => toggleTilt(), right: () => toggleTilt() },
+    { label: () => `FULL LEAN AT ${Input.tilt.sens}°  ◀ ▶`, left: () => Input.tiltSet('sens', clamp(Input.tilt.sens - 5, 10, 45)), right: () => Input.tiltSet('sens', clamp(Input.tilt.sens + 5, 10, 45)), ok: () => Input.tiltSet('sens', Input.tilt.sens >= 45 ? 10 : Input.tilt.sens + 5), lo: 'twitchy', hi: 'gentle' },
+    { label: () => 'DIRECTION: ' + (Input.tilt.invert ? 'FLIPPED' : 'NORMAL'), ok: () => Input.tiltSet('invert', !Input.tilt.invert), left: () => Input.tiltSet('invert', !Input.tilt.invert), right: () => Input.tiltSet('invert', !Input.tilt.invert) },
+    { label: 'CENTRE HERE', ok: () => { Input.tiltCenter(); addPop('CENTRED', '#76ff03', 40, 0.8); } },
+    { label: 'TEST RIDE: WHEELIE PARK ➜', ok: () => { loadTrack(TRACKS.findIndex(t => t.mode === 'wheelie')); startRide(); } }
+  ] }),
   setup: () => ({ title: 'CONTROLLER SETUP', back: () => openScreen('title'), rows: [
     { label: 'START SETUP', ok: () => beginSetup() },
     { label: 'RESET TO DEFAULT', ok: () => { const p = Input.pads()[0]; if (p) { Input.clearMap(p.id); addPop('CONTROLLER RESET', '#80deea', 60, 0.8); } } },
     { label: 'BACK', ok: () => openScreen('title') }
   ] })
 };
+
+async function toggleTilt() {
+  if (Input.tilt.on) { Input.tiltSet('on', false); return; }
+  const r = await Input.tiltEnable();
+  if (r !== 'ok') addPop('TILT NOT ALLOWED: CHECK SAFARI MOTION SETTINGS', '#ff5252', 140, 0.7);
+  else setTimeout(() => { if (!Input.tiltOK) addPop('NO TILT SENSOR FOUND ON THIS DEVICE', '#ff8a65', 140, 0.7); }, 1500);
+}
+function drawTiltPreview(x, y, w, h) {
+  const cx = x + w / 2, cy = y + h / 2 + 6, on = Input.tilt.on, v = on ? Input.tiltLean() : 0;
+  // a little iPad that turns with the lean
+  ctx.save(); ctx.translate(cx - w * 0.22, cy); ctx.rotate(v * Input.tilt.sens * Math.PI / 180);
+  ctx.fillStyle = '#263238'; rr(-52, -34, 104, 68, 9); ctx.fill(); ctx.strokeStyle = '#80deea'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#4fb3d9'; rr(-44, -27, 88, 54, 4); ctx.fill();
+  ctx.restore();
+  text('BACK', cx + 20, cy - 26, 11, '#8a8fa8', 'left'); text('FWD', cx + w * 0.42, cy - 26, 11, '#8a8fa8', 'right');
+  const bx = cx + 20, bw = w * 0.42 - 20;
+  ctx.fillStyle = '#2a2140'; ctx.fillRect(bx, cy - 6, bw, 10); ctx.fillStyle = '#5a4a7a'; ctx.fillRect(bx + bw / 2 - 1, cy - 12, 2, 22);
+  ctx.fillStyle = Math.abs(v) > 0.98 ? '#ffd740' : '#76ff03'; ctx.beginPath(); ctx.arc(bx + bw / 2 + v * bw / 2, cy - 1, 8, 0, 7); ctx.fill();
+  text(!on ? 'tilt is off: tap TILT TO LEAN' : (Input.tiltOK ? 'turn it: the dot should follow. Wrong way? flip DIRECTION' : 'waiting for the motion sensor...'), cx, y + h - 12, 11, on && Input.tiltOK ? '#e0e0e0' : '#ff8a65', 'center', false);
+}
 
 // ---- controller setup: press the button you want for each action ----
 const SETUP_STEPS = [['gas', 'GAS'], ['brake', 'BRAKE'], ['fwd', 'LEAN FORWARD'], ['back', 'LEAN BACK'], ['cp', 'BACK TO CHECKPOINT'], ['pause', 'PAUSE']];
@@ -496,7 +526,7 @@ function drawHUD() {
   ctx.globalAlpha = 1;
   ctx.restore();
   // touch buttons (only once someone has touched the screen)
-  if (Input.usedTouch) {
+  if (Input.usedTouch || Input.tilt.on) {
     for (const b of Input.touchButtons()) {
       const on = Input.touch[b.id];
       ctx.fillStyle = on ? 'rgba(255,145,0,0.55)' : 'rgba(20,12,36,0.45)'; rr(b.x, b.y, b.w, b.h, 12); ctx.fill();
