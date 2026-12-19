@@ -47,7 +47,7 @@ function buildCoastalTrail() {
   b.cp();
   b.hills(520, 42, 1.5, 'dirt').flat(80, 'dirt');
   b.slope(320, -130, 'dirt').ramp(90, -30, 'dirt');
-  b.drop(200);
+  b.drop(200, null, true);
   b.slope(460, 150, 'grave').flat(260, 'grave');
   return b.finish(900, 'grave');
 }
@@ -195,6 +195,55 @@ function buildJetpackJungle() {
   return T;
 }
 
+function buildFlipSchool() {
+  // five kickers, each bigger than the last, landing on long downslopes (forgiving). Scored on tricks.
+  const b = makeTrackBuilder();
+  b.flat(480, 'road').sign('FLIP SCHOOL', 'LEAN TO FLIP ➜').flat(200, 'dirt');
+  for (let i = 0; i < 5; i++) {
+    const h = 80 + i * 12, cliff = 160 + i * 90;
+    b.slope(320, 90, 'dirt').flat(100, 'dirt');
+    b.ramp(170 + i * 10, -h, 'dirt').flat(30, 'dirt');      // kicker
+    b.drop(cliff).slope(900 + i * 100, 260 + i * 40, 'dirt').flat(260, 'dirt');   // step-down: the ground drops away, land on the long slope
+    b.cp();
+    if (i < 4) b.slope(900 + i * 80, -(cliff + 240 + i * 40), 'grass').flat(140, 'grass');   // climb back up
+  }
+  return b.finish(900, 'sand');
+}
+
+function buildMegaRamp() {
+  // drop in, hit the giant kicker, fly forever, land on the long ramp. Then a smaller hip to finish.
+  const b = makeTrackBuilder();
+  b.flat(480, 'road').sign('MEGA RAMP', 'DROP IN ➜').flat(120, 'road');
+  b.ramp(80, 30, 'road').slope(900, 620, 'road').flat(240, 'road');   // the drop-in
+  b.ramp(260, -170, 'road');                                          // the mega kicker
+  b.slope(500, 60, 'road').slope(1300, 520, 'road').flat(300, 'road'); // the landing ramp
+  b.cp();
+  b.slope(300, 90, 'dirt').ramp(200, -100, 'dirt').slope(300, 40, 'dirt').slope(700, 300, 'dirt').flat(200, 'dirt');
+  b.cp();
+  b.slope(400, 160, 'dirt').ramp(220, -120, 'dirt').gap(260, 320, 140, false).slope(600, 240, 'dirt');
+  return b.finish(900, 'dirt');
+}
+
+function buildCanyonDoubles() {
+  // motocross doubles and triples: clear the trough and land on the back of the next mound
+  const b = makeTrackBuilder();
+  b.flat(480, 'road').sign('CANYON DOUBLES', 'CLEAR THE GAPS ➜').slope(300, 100, 'dirt').flat(160, 'dirt');
+  const dbl = (h, trough) => { b.ramp(150, -h, 'dirt').slope(70, h + 20, 'dirt').flat(trough, 'dirt').slope(70, -(h + 20), 'dirt').slope(240, h, 'dirt').flat(160, 'dirt'); };
+  dbl(55, 10); dbl(60, 30);
+  b.cp();
+  b.slope(260, 80, 'dirt').flat(100, 'dirt');
+  dbl(62, 30);
+  // a triple: three mounds, clear the middle one
+  b.slope(240, 80, 'dirt').flat(80, 'dirt');
+  b.ramp(170, -80, 'dirt').slope(50, 55, 'dirt').slope(50, -55, 'dirt').slope(50, 55, 'dirt').slope(50, -55, 'dirt').slope(280, 80, 'dirt').flat(160, 'dirt');
+  b.cp();
+  b.slope(300, 120, 'dirt').flat(120, 'dirt');
+  dbl(60, 30); b.slope(260, 80, 'dirt').flat(60, 'dirt'); dbl(65, 30);
+  b.cp();
+  b.slope(360, 120, 'dirt').flat(100, 'dirt').ramp(180, -90, 'dirt').gap(220, 300, 110, false).slope(500, 200, 'dirt');   // canyon gap to finish
+  return b.finish(900, 'dirt');
+}
+
 const TRACKS = [
   { id: 'first', name: 'FIRST RIDE', sub: 'SUPER EASY · KIDS', theme: 'tropic', build: buildFirstRide, gold: 420, silver: 600 },
   { id: 'palm', name: 'PALM VALLEY', sub: 'EASY · TROPICAL MORNING', theme: 'tropic', build: buildPalmValley, gold: 900, silver: 1260 },
@@ -203,6 +252,9 @@ const TRACKS = [
   { id: 'water', name: 'WATER SKIP', sub: 'MEDIUM · SKIM THE LAKES', theme: 'tropic', build: buildWaterSkip, gold: 660, silver: 900 },
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · HUGE JUMPS', theme: 'sunset', build: buildBigAir, gold: 720, silver: 1020 },
+  { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · MOTOCROSS JUMPS', theme: 'sunset', build: buildCanyonDoubles, gold: 840, silver: 1140 },
+  { id: 'mega', name: 'MEGA RAMP', sub: 'HARD · ONE GIANT JUMP', theme: 'sunset', build: buildMegaRamp, gold: 840, silver: 1140 },
   { id: 'jet', name: 'JETPACK JUNGLE', sub: 'SECRET · FIND THE JETPACK', theme: 'tropic', build: buildJetpackJungle, gold: 1050, silver: 1380 },
+  { id: 'flips', name: 'FLIP SCHOOL', sub: 'PRACTICE · FLIPS & LANDINGS', theme: 'tropic', build: buildFlipSchool, gold: 0, silver: 0, mode: 'flips' },
   { id: 'wheelie', name: 'WHEELIE PARK', sub: 'PRACTICE · WHEELIES & TABLETOPS', theme: 'tropic', build: buildWheeliePark, gold: 0, silver: 0, mode: 'wheelie' }
 ];

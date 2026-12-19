@@ -51,7 +51,8 @@ function makeTrackBuilder() {
     // a log / rock to ride over: a short rounded bump
     log(h = 16, t = 'log') { const w = h * 2.4, n = 8, y0 = y; for (let i = 1; i <= n; i++) { const k = i / n; push(x + w * k, y0 - h * Math.sin(Math.PI * k), t); } x += w; return B; },
     sign(text, sub) { M.signs.push({ x, text, sub }); return B; },
-    drop(h, t) { M.drop = { x, top: y }; push(x + 2, y + h, 'cliff'); x += 2; y += h; return B; },
+    drop(h, t, grave) { if (grave) M.drop = { x, top: y };   // (grave: the coastal trail's arcade-graveyard ending)
+      push(x + 2, y + h, 'cliff'); x += 2; y += h; return B; },
     finish(runout = 900, t = 'dirt') { M.finish = x; B.flat(runout, t); M.end = x; return { pts, surf, M }; }
   };
   return B;
@@ -91,7 +92,8 @@ function createSim(track, bike) {
   const SUB = 2, G = 0.105 * (track.M.grav || 1), MAXV = 5.4 * TOP, WB = bike.wb || 70, WR = bike.wr || 18;
   const SY = 1 + (WB / 70 - 1) * 0.45, SX = WB / 70;   // a longer bike also sits the rider a little higher
   const FADE = 0.75, F0 = 0.05, FB = 0.5, FA = 0.42, FA2 = 0.3, KP = 0.01, KW = 0.09;
-  const BS = 0.045, SHIFT = 18, GL = 0.006;   // how far the rider's weight slides fore/aft, and how much direct ground lean torque is left
+  const BS = 0.045, SHIFT = 18, GL = 0.006;
+  const FLIP_BUILD = 1.0;   // holding a lean in the air speeds the spin up to +70% (tune this for flips)   // how far the rider's weight slides fore/aft, and how much direct ground lean torque is left
   const HEAD = { x: -2, y: -62 * SY };   // the rider's weight: a little high, and it slides fore/aft with the lean (the head itself is checked separately)
 
   // ---------- SUSPENSION ----------
@@ -138,7 +140,7 @@ function createSim(track, bike) {
     t: 0, started: false, finished: false, faults: 0, flips: 0, bestAir: 0, cpIdx: 0,
     contact: [false, false], normals: [null, null], spin: [0, 0], spinV: [0, 0], wind: 0, inWind: false,
     events: [], speed: 0, gas: 0, lean: 0, body: 0, drive: 0, accS: 0, onSurf: ['dirt', 'dirt'],
-    comp: [0.3, 0.3], bottomed: 0, rev: 0, skim: [false, false], wet: false, sunkF: 0,
+    comp: [0.3, 0.3], bottomed: 0, rev: 0, leanHold: 0, leanDir: 0, skim: [false, false], wet: false, sunkF: 0,
     jet: 0, jetOn: false, lastCp: null, skyIdx: 0, ringsGot: new Set()
   };
   // the bike frame's position + direction
@@ -275,6 +277,7 @@ function createSim(track, bike) {
       let mt = 0, cx = 0, cy = 0; for (const q of S.p) { mt += q.m; cx += q.x * q.m; cy += q.y * q.m; } cx /= mt; cy /= mt;
       const ax = Cf.x - Cr.x, ay = Cf.y - Cr.y, L = Math.hypot(ax, ay);
       const w = (ax * ((Cf.y - Cf.py) - (Cr.y - Cr.py)) - ay * ((Cf.x - Cf.px) - (Cr.x - Cr.px))) / (L * L);
+      S.leanHold = air && Math.abs(lean) > 0.6 && Math.sign(lean) === Math.sign(S.leanDir || lean) ? S.leanHold + 1 : 0; S.leanDir = lean;   // holding a lean in the air builds spin
       let target = null, gain = 0;
       // body english: on the ground the robot shifts its own weight against a wheelie or a nose-dive, like a real rider
       let body = lean;
@@ -287,7 +290,7 @@ function createSim(track, bike) {
         }
       }
       S.body += (body - S.body) * BS;
-      if (Math.abs(body) > 0.05) { target = body * (air ? 0.042 * HAND : GL); gain = air ? 0.036 * HAND : 0.026; }   // in the air lean is a softer push, so throttle / brake effects still show
+      if (Math.abs(body) > 0.05) { target = body * (air ? 0.042 * HAND * (1 + FLIP_BUILD * Math.min(1, S.leanHold / 45)) : GL); gain = air ? 0.036 * HAND : 0.026; }   // in the air lean is a softer push, so throttle / brake effects still show
       else if (S.kid && alive) {
         // kid mode: gently line the bike up with the ground below
         const gx = md.x, sl = Math.atan2(groundY(gx + 30) - groundY(gx - 30), 60);
@@ -414,6 +417,13 @@ function createSim(track, bike) {
       if (S.airF > 0 && !S.crashed) {
         const n = Math.floor((Math.abs(S.flipAcc) + 0.9) / (Math.PI * 2));
         if (n > 0) { S.flips += n; S.events.push({ k: 'flip', n, back: S.flipAcc < 0 }); }
+        // landing grade: how well the bike matched the slope it landed on
+        if (S.airF > 30) {
+          const wi = S.contact[0] ? 0 : 1, wq = S.p[wi], nn = S.normals[wi];
+          const g1 = groundY(wq.x - 25), g2 = groundY(wq.x + 25), onMain = isFinite(g1) && isFinite(g2) && Math.abs((g1 + g2) / 2 - wq.y) < 70;
+          if (nn || onMain) { const slopeA = onMain ? Math.atan2(g2 - g1, 50) : Math.atan2(nn[0], -nn[1]); let d = a - slopeA;   // the ground's slope around the wheel (corners give odd normals) while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+            S.events.push({ k: 'land', d: Math.abs(d), nose: d > 0, f: S.airF, both: S.contact[0] && S.contact[1] }); }
+        }
         if (S.airF > 36) { S.bestAir = Math.max(S.bestAir, S.airF); S.events.push({ k: 'air', f: S.airF }); }
       }
       S.airF = 0; S.flipAcc = 0;

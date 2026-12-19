@@ -26,7 +26,7 @@ const score = r => r.t + r.f * 300;   // every fault costs 5 seconds
 function board(id) { const d = TRACKS.find(t => t.id === id), rv = (d && d.rev) || 1; return Store.get('lb_' + id, []).filter(e => (e.rev || 1) === rv); }
 function addToBoard(id, entry) {
   entry.rev = trackRev();
-  const b = board(id); b.push(entry); b.sort((a, c) => (id === 'wheelie' ? (c.wh || 0) - (a.wh || 0) : 0) || score(a) - score(c));
+  const b = board(id); b.push(entry); b.sort((a, c) => (id === 'wheelie' ? (c.wh || 0) - (a.wh || 0) : 0) || (id === 'flips' ? (c.pts || 0) - (a.pts || 0) : 0) || score(a) - score(c));
   const top = b.slice(0, 10); Store.set('lb_' + id, top);
   return top.indexOf(entry);
 }
@@ -73,6 +73,7 @@ function startRide() {
   ghosts = ghostMode === 'off' ? [] : (ghostMode === 'best' ? (ghost ? [ghost] : []) : allGhosts(trackDef.id));
   rec = { frames: [], cpT: [] };
   wh = { on: false, f: 0, x0: 0, grace: 0, best: 0, bestM: 0 };
+  tricks = { pts: 0, perfect: 0, pending: 0 };
   debris = []; popups = []; parts = []; wakes = [];
   state = 'ride';
   if (Input.tilt.on) { Input.tiltCenter(); addPop('TILT CENTRED: HOLD HOW YOU LIKE', '#80deea', 90, 0.7); }
@@ -92,16 +93,17 @@ function medalFor(t, f) {
 function finishRide() {
   const wm = trackDef.mode === 'wheelie';
   endWheelie();
-  const entry = { rider: RIDERS[riderIdx].id, bike: BIKES[bikeIdx].id, t: sim.t, f: sim.faults, kid: assist, flips: sim.flips, wh: +(wh.best / 60).toFixed(2), whm: Math.round(wh.bestM) };
+  const entry = { rider: RIDERS[riderIdx].id, bike: BIKES[bikeIdx].id, t: sim.t, f: sim.faults, kid: assist, flips: sim.flips, wh: +(wh.best / 60).toFixed(2), whm: Math.round(wh.bestM), perf: tricks.perfect, pts: tricks.pts };
   const prevBest = board(trackDef.id)[0];
   const place = addToBoard(trackDef.id, entry);
-  const isRecord = !prevBest || (wm ? entry.wh > prevBest.wh : score(entry) < score(prevBest));
+  const fm = trackDef.mode === 'flips';
+  const isRecord = !prevBest || (wm ? entry.wh > prevBest.wh : fm ? entry.pts > (prevBest.pts || 0) : score(entry) < score(prevBest));
   const ghostData = { v: 2, rev: trackRev(), rider: entry.rider, bike: entry.bike, t: entry.t, f: entry.f, frames: rec.frames, cpT: rec.cpT };
   // every rider keeps their own best run as a ghost (checked before the record is overwritten)
   const pb = okGhost(Store.get('ghost_' + trackDef.id + '_' + entry.rider, null)), isPB = !pb || score(entry) < score(pb);
   if (isRecord) Store.set('ghost_' + trackDef.id, ghostData);
   if (isPB) Store.set('ghost_' + trackDef.id + '_' + entry.rider, ghostData);
-  lastResult = { entry, place, isRecord, isPB: isPB && !isRecord, medal: wm ? null : medalFor(entry.t, entry.f), wm };
+  lastResult = { entry, place, isRecord, isPB: isPB && !isRecord, medal: wm || fm ? null : medalFor(entry.t, entry.f), wm, fm };
   openScreen('results');
 }
 
@@ -139,14 +141,21 @@ function rideUpdate(inp) {
   if (!airTipShown && sim.airF === 12 && !sim.crashed) { airTipShown = true; addPop('TIP: GAS IN THE AIR = NOSE UP', '#80deea', 150, 0.75); addPop('LET OFF / BRAKE = NOSE DOWN', '#80deea', 150, 0.75); }
   wheelieUpdate();
   for (const e of sim.events) {
-    if (e.k === 'crash') { const l = CRASH_LINES[e.why] || CRASH_LINES.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
+    if (e.k === 'crash') { tricks.pending = 0; const l = CRASH_LINES[e.why] || CRASH_LINES.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
     if (e.k === 'respawn') { debris = []; addPop('REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
     if (e.k === 'splash') { const pd = sim.pondAt(e.x); if (pd) for (let k = 0; k < (e.big ? 30 : 16); k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * (e.big ? 7 : 4), life: 40, max: 40, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); Sound.noise(0.25, 0.1, 2500); }
     if (e.k === 'sink') { addPop('TOO SLOW! SINKING!', '#40c4ff', 70, 0.9); Sound.blip(160, 0.3, 'sine', 0.08); }
     if (e.k === 'jetpack') { addPop(e.had ? 'JETPACK REFUELLED!' : 'JETPACK!', '#00e5ff', 90, 1.3); if (!e.had) addPop('LEAN BACK + GAS TO FLY', '#ffffff', 120, 0.8); Sound.blip(660, 0.1, 'triangle'); setTimeout(() => Sound.blip(990, 0.2, 'triangle'), 100); }
     if (e.k === 'ring') { addPop('+ FUEL', '#ffd740', 45, 0.9); Sound.blip(1200, 0.08, 'triangle'); }
-    if (e.k === 'flip') { addPop(`${e.n > 1 ? e.n + 'x ' : ''}${e.back ? 'BACKFLIP' : 'FRONTFLIP'}!`, '#ea80fc', 70, 1); Sound.blip(520, 0.12, 'triangle'); setTimeout(() => Sound.blip(780, 0.15, 'triangle'), 90); }
-    if (e.k === 'air') addPop(`BIG AIR ${(e.f / 60).toFixed(1)}s`, '#40c4ff', 55, 0.8);
+    if (e.k === 'flip') { tricks.pending += e.n * 100 * (e.n > 1 ? e.n : 1); addPop(`${e.n > 1 ? e.n + 'x ' : ''}${e.back ? 'BACKFLIP' : 'FRONTFLIP'}!`, '#ea80fc', 70, 1); Sound.blip(520, 0.12, 'triangle'); setTimeout(() => Sound.blip(780, 0.15, 'triangle'), 90); }
+    if (e.k === 'air') { tricks.pts += Math.round(e.f / 6); addPop(`BIG AIR ${(e.f / 60).toFixed(1)}s`, '#40c4ff', 55, 0.8); }
+    if (e.k === 'land') {
+      // how well you matched the landing slope (degrees off)
+      const deg = Math.round(e.d * 180 / Math.PI);
+      if (e.d < 0.14) { tricks.perfect++; tricks.pts += 50 + tricks.pending; tricks.pending = 0; addPop(`PERFECT LANDING · ${deg}°`, '#76ff03', 70, 0.85); Sound.blip(1320, 0.1, 'triangle'); }
+      else if (e.d < 0.38) { tricks.pts += tricks.pending; tricks.pending = 0; addPop(`NICE LANDING · ${deg}° ${e.nose ? 'nose low' : 'nose high'}`, '#ffd740', 60, 0.75); }
+      else { tricks.pts += Math.round(tricks.pending / 2); tricks.pending = 0; addPop(`SKETCHY! ${deg}° ${e.nose ? 'NOSE DOWN' : 'NOSE UP'}`, '#ff8a65', 60, 0.75); }
+    }
     if (e.k === 'cp') {
       if (e.n !== 'SKY') rec.cpT[e.n - 1] = sim.t;
       const gt = e.n !== 'SKY' && ghost && ghost.cpT && ghost.cpT[e.n - 1];
@@ -171,7 +180,7 @@ function rideUpdate(inp) {
   if (sim.crashed) updateDebris(debris, groundY);
   Sound.engine(sim.speed, sim.crashed || sim.finished ? 0 : sim.gas, sim.airF > 0, BIKES[bikeIdx].style === 'electric', true);
 }
-let finishAt = 0, airTipShown = false, wakeLock = null, wakes = [];
+let finishAt = 0, airTipShown = false, wakeLock = null, wakes = [], tricks = { pts: 0, perfect: 0, pending: 0 };
 
 // ---------------- menus ----------------
 // a screen = rows the stick / arrows move between. Every row can be tapped too.
@@ -422,9 +431,10 @@ function drawCarousel(kind, x, y, w, h) {
     text(`${trackIdx + 1} / ${TRACKS.length}`, cx, y + 82, 11, '#8a8fa8');
     const b = board(d.id);
     if (kind === 'track') {
-      if (d.mode === 'wheelie') text(b.length ? `LONGEST WHEELIE: ${(b[0].wh || 0).toFixed(1)}s · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'PRACTISE WHEELIES AND TABLETOPS', cx, y + h - 30, 13, '#e0e0e0');
+      if (d.mode === 'flips') text(b.length ? `BEST TRICK SCORE: ${b[0].pts || 0} · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'LEAN BACK OR FORWARD IN THE AIR TO FLIP', cx, y + h - 30, 13, '#e0e0e0');
+      else       if (d.mode === 'wheelie') text(b.length ? `LONGEST WHEELIE: ${(b[0].wh || 0).toFixed(1)}s · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'PRACTISE WHEELIES AND TABLETOPS', cx, y + h - 30, 13, '#e0e0e0');
       else       text(b.length ? `BEST: ${fmt(b[0].t)} · ${b[0].f} faults · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'NO RECORD YET — BE THE FIRST!', cx, y + h - 30, 13, '#e0e0e0');
-      text(d.mode === 'wheelie' ? 'long straights · rollers · 3 tabletops' : [M.checkpoints.length + ' checkpoints', M.gaps.length ? M.gaps.length + ' waterfall jump' + (M.gaps.length === 1 ? '' : 's') : '', M.ponds.length ? M.ponds.length + ' water skim' + (M.ponds.length === 1 ? '' : 's') : '', M.jetpacks.length ? 'secret jetpacks' : ''].filter(Boolean).join(' · '), cx, y + h - 12, 11, '#8a8fa8', 'center', false);
+      text(d.mode === 'flips' ? '5 kickers, each bigger · land on the downslope' : d.mode === 'wheelie' ? 'long straights · rollers · 3 tabletops' : [M.checkpoints.length + ' checkpoints', M.gaps.length ? M.gaps.length + ' waterfall jump' + (M.gaps.length === 1 ? '' : 's') : '', M.ponds.length ? M.ponds.length + ' water skim' + (M.ponds.length === 1 ? '' : 's') : '', M.jetpacks.length ? 'secret jetpacks' : ''].filter(Boolean).join(' · '), cx, y + h - 12, 11, '#8a8fa8', 'center', false);
     } else {
       if (!b.length) text('NO RECORDS YET', cx, y + 130, 14, '#8a8fa8');
       b.slice(0, 6).forEach((e, i) => {
@@ -432,7 +442,7 @@ function drawCarousel(kind, x, y, w, h) {
         const ly = y + 108 + i * 22;
         text(`${i + 1}.`, x + 60, ly, 13, '#ffd740', 'left'); text(r.name, x + 90, ly, 13, r.color, 'left');
         text(bk.name, x + 190, ly, 11, '#b0bec5', 'left', false);
-        text(d.mode === 'wheelie' ? `${(e.wh || 0).toFixed(1)}s · ${e.whm || 0}m` : `${fmt(e.t)}  ${e.f}F${e.kid ? ' ★' : ''}`, x + w - 60, ly, 13, '#e0e0e0', 'right');
+        text(d.mode === 'flips' ? `${e.pts || 0} pts · ${e.flips || 0} flips` : d.mode === 'wheelie' ? `${(e.wh || 0).toFixed(1)}s · ${e.whm || 0}m` : `${fmt(e.t)}  ${e.f}F${e.kid ? ' ★' : ''}`, x + w - 60, ly, 13, '#e0e0e0', 'right');
       });
     }
   } else if (kind === 'rider') {
@@ -480,6 +490,7 @@ function drawResultsCard(w, h) {
   text(`TIME ${fmt(R.entry.t)}   FAULTS ${R.entry.f}`, w / 2, cy + 74, 16, '#e0e0e0');
   text(`FLIPS ${R.entry.flips}${R.entry.kid ? '   ★ KID ASSIST' : ''}`, w / 2, cy + 96, 12, '#ea80fc');
   if (R.wm) text(`LONGEST WHEELIE ${R.entry.wh.toFixed(1)}s · ${R.entry.whm} m`, w / 2, cy + 126, 17, '#76ff03');
+  else if (R.fm) text(`TRICK SCORE ${R.entry.pts} · ${R.entry.perf} PERFECT LANDINGS`, w / 2, cy + 126, 15, '#ea80fc');
   else if (R.medal) text(R.medal[0] + ' MEDAL', w / 2, cy + 126, 20, R.medal[1]);
   else text('(every fault adds 5 seconds on the board)', w / 2, cy + 126, 11, '#8a8fa8', 'center', false);
   text(R.isPB ? '★ NEW PERSONAL BEST: your new ghost is saved' : 'every rider\'s best run rides along as a ghost', w / 2, cy + 150, 11, R.isPB ? '#76ff03' : '#8a8fa8', 'center', false);
@@ -539,6 +550,15 @@ function drawHUD() {
   ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 98, 110, 24, 5); ctx.fill();
   text('F', 18, 114, 9, '#8a8fa8', 'left'); text('R', 64, 114, 9, '#8a8fa8', 'left');
   [[1, 27], [0, 73]].forEach(([k, xx]) => { ctx.fillStyle = '#2a2140'; ctx.fillRect(xx, 105, 38, 9); ctx.fillStyle = sim.comp[k] > 0.97 ? '#ff5252' : '#76ff03'; ctx.fillRect(xx, 105, 38 * sim.comp[k], 9); });
+  if (sim.airF > 15 && !sim.crashed) {   // live spin counter (for dialling in flips)
+    const deg = Math.round(-sim.flipAcc * 180 / Math.PI), sgn = deg > 0 ? '↺' : '↻';
+    ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(5,3,13,0.85)';
+    const lbl = `${sgn} ${Math.abs(deg)}°  ·  AIR ${(sim.airF / 60).toFixed(1)}s`; ctx.strokeText(lbl, w / 2, 290); ctx.fillStyle = Math.abs(deg) >= 300 ? '#ea80fc' : '#e0e0e0'; ctx.fillText(lbl, w / 2, 290);
+  }
+  if (trackDef.mode === 'flips') {
+    ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 126, 250, 24, 5); ctx.fill();
+    text(`TRICKS ${tricks.pts}${tricks.pending ? ' +' + tricks.pending + '?' : ''}`, 18, 142, 12, '#ea80fc', 'left'); text(`PERFECT ${tricks.perfect}`, 252, 142, 11, '#76ff03', 'right');
+  }
   if (sim.jet > 0) {
     ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 154, 250, 24, 5); ctx.fill();
     text('JET FUEL', 18, 170, 11, '#00e5ff', 'left'); ctx.fillStyle = '#2a2140'; ctx.fillRect(90, 161, 160, 10);
