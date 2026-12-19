@@ -4,6 +4,13 @@ Throttle Bots is a side-view dirtbike trials game starring the Spare Parts Smash
 
 **Play:** https://sketchyz28.github.io/Game-2/ (once GitHub Pages is on)
 
+## Install it as an app
+- **iPhone / iPad (Safari):** open the link, tap **Share → Add to Home Screen**.
+- **Android (Chrome):** open the link, tap **⋮ → Install app** (or Add to Home screen).
+- **Computer (Chrome / Edge):** click the install icon in the address bar.
+
+It opens full-screen like an app and works offline once it's been opened. When online it always loads the newest build.
+
 ## Controls (only 5 buttons)
 | Action | Controller (default) | Keyboard | Touch |
 |---|---|---|---|
