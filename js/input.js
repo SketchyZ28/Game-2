@@ -19,16 +19,21 @@ const Input = (function () {
   // Uses the direction of gravity across the screen, so it works however the device is held
   // (flat-ish or upright, either landscape way). It's measured from a "centre" angle that's
   // set when a ride starts, so whatever angle you hold it at is "no lean".
-  const tilt = Object.assign({ on: false, sens: 25, invert: false }, Store.get('tilt', {}));
-  let tiltRaw = null, tiltZero = null, tiltVal = 0, tiltOK = false, tiltStrength = 0;
+  const tilt = Object.assign({ on: false, sens: 25, invert: false, mode: 'pitch' }, Store.get('tilt', {}));
+  if (!Store.get('tilt', {}).mode) tilt.mode = 'pitch';   // front/back is the default now
+  let tiltRaw = null, tiltZero = null, tiltVal = 0, tiltOK = false, tiltStrength = 0, wheelA = null, pitchA = null;
   function screenAngle() { const o = window.screen && window.screen.orientation; return o && typeof o.angle === 'number' ? o.angle : (window.orientation || 0); }
   addEventListener('devicemotion', e => {
     const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
     const a = screenAngle() * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
-    const sx = g.x * ca - g.y * sa, sy = g.x * sa + g.y * ca;   // gravity in screen directions
-    tiltStrength = Math.hypot(sx, sy);
-    if (tiltStrength < 2.5) return;   // lying almost flat: no reliable steering angle
-    tiltRaw = Math.atan2(sy, sx); tiltOK = true;
+    const sx = g.x * ca - g.y * sa, sy = g.x * sa + g.y * ca, sz = g.z || 0;   // gravity in screen directions (z = out of the screen)
+    // steering wheel: gravity's direction across the screen.  front/back: how far the top edge tips toward / away from you
+    wheelA = Math.hypot(sx, sy) > 2.5 ? Math.atan2(sy, sx) : null;
+    pitchA = Math.hypot(sy, sz) > 2.5 ? Math.atan2(sz, sy) : null;
+    const v = tilt.mode === 'wheel' ? wheelA : pitchA;
+    tiltStrength = tilt.mode === 'wheel' ? Math.hypot(sx, sy) : Math.hypot(sy, sz);
+    if (v == null) return;
+    tiltRaw = v; tiltOK = true;
     if (tiltZero == null) tiltZero = tiltRaw;
   });
   function tiltLean() {
@@ -51,14 +56,15 @@ const Input = (function () {
     tilt.on = true; Store.set('tilt', tilt); tiltZero = null;
     return 'ok';
   }
-  function tiltSet(k, v) { tilt[k] = v; Store.set('tilt', tilt); }
+  function tiltSet(k, v) { tilt[k] = v; Store.set('tilt', tilt); if (k === 'mode') { tiltRaw = (v === 'wheel' ? wheelA : pitchA); tiltZero = tiltRaw; tiltVal = 0; } }
 
   // ---- touch (ride buttons are laid out by touchButtons) ----
   const touch = { gas: 0, brake: 0, back: 0, fwd: 0, cp: 0, pause: 0 }, touchPrev = {};
   let touchList = [];
   const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   let usedTouch = false;
-  function touchButtons() {
+  function touchButtons() { return touchButtonsRaw().map(b => Object.assign(b, { x: b.x + (b.x < W / 2 - 60 ? SAFE.l : (b.x > W / 2 + 60 ? -SAFE.r : 0)), y: b.y - SAFE.b * (b.id === 'pause' ? 0 : 1) + (b.id === 'pause' ? SAFE.t : 0) })); }
+  function touchButtonsRaw() {
     const s = Math.min(92, Math.max(64, H * 0.17)), pad = 14, y = H - s - pad;
     if (tilt.on) {   // tilt steers, so the thumbs only need big GAS and BRAKE
       const bw = Math.min(170, W * 0.2), bh = Math.min(150, H * 0.3), by = H - bh - pad;
@@ -84,13 +90,17 @@ const Input = (function () {
     for (const t of touchList) for (const b of bs) if (t.clientX > b.x - 10 && t.clientX < b.x + b.w + 10 && t.clientY > b.y - 10 && t.clientY < b.y + b.h + 10) touch[b.id] = 1;
   }
   const tl = e => { touchList = [...e.touches]; usedTouch = true; readTouches(); };
-  cv.addEventListener('touchstart', e => { e.preventDefault(); tl(e); wake(); for (const t of e.changedTouches) taps.push({ x: t.clientX, y: t.clientY }); }, { passive: false });
+  const downs = {}; let lastTouch = 0;
+  cv.addEventListener('touchstart', e => { e.preventDefault(); tl(e); wake(); lastTouch = Date.now(); for (const t of e.changedTouches) downs[t.identifier] = { x: t.clientX, y: t.clientY }; }, { passive: false });
   cv.addEventListener('touchmove', e => { e.preventDefault(); tl(e); }, { passive: false });
-  cv.addEventListener('touchend', e => { e.preventDefault(); tl(e); }, { passive: false });
+  cv.addEventListener('touchend', e => {
+    e.preventDefault(); tl(e); lastTouch = Date.now();
+    for (const t of e.changedTouches) { const d = downs[t.identifier]; delete downs[t.identifier]; if (d && Math.hypot(t.clientX - d.x, t.clientY - d.y) < 24) taps.push({ x: d.x, y: d.y }); }
+  }, { passive: false });
   cv.addEventListener('touchcancel', e => { tl(e); });
   // mouse clicks work as taps (menus on a computer)
   const taps = [];
-  cv.addEventListener('mousedown', e => { taps.push({ x: e.clientX, y: e.clientY }); wake(); });
+  cv.addEventListener('mousedown', e => { if (Date.now() - lastTouch < 1000) return; taps.push({ x: e.clientX, y: e.clientY }); wake(); });
 
   // ---- controllers ----
   const DEFAULT_MAP = {

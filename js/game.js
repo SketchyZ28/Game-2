@@ -214,8 +214,9 @@ const SCREENS = {
     { carousel: 'records', label: () => TRACKS[trackIdx].name, left: () => loadTrack((trackIdx + TRACKS.length - 1) % TRACKS.length), right: () => loadTrack((trackIdx + 1) % TRACKS.length) },
     { label: 'BACK', ok: () => openScreen('title') }
   ] }),
-  tilt: () => ({ title: 'TOUCH & TILT', sub: 'turn the iPad like a steering wheel to lean', back: () => openScreen('title'), compact: true, preview: drawTiltPreview, rows: [
+  tilt: () => ({ title: 'TOUCH & TILT', sub: () => Input.tilt.mode === 'wheel' ? 'turn the iPad like a steering wheel to lean' : 'tip the top of the iPad away to lean forward, toward you to lean back', back: () => openScreen('title'), compact: true, preview: drawTiltPreview, rows: [
     { label: () => 'TILT TO LEAN: ' + (Input.tilt.on ? 'ON' : 'OFF'), ok: () => toggleTilt(), left: () => toggleTilt(), right: () => toggleTilt() },
+    { label: () => 'STYLE: ' + (Input.tilt.mode === 'wheel' ? 'STEERING WHEEL' : 'TIP FRONT / BACK'), ok: () => Input.tiltSet('mode', Input.tilt.mode === 'wheel' ? 'pitch' : 'wheel'), left: () => Input.tiltSet('mode', Input.tilt.mode === 'wheel' ? 'pitch' : 'wheel'), right: () => Input.tiltSet('mode', Input.tilt.mode === 'wheel' ? 'pitch' : 'wheel') },
     { label: () => `FULL LEAN AT ${Input.tilt.sens}°  ◀ ▶`, left: () => Input.tiltSet('sens', clamp(Input.tilt.sens - 5, 10, 45)), right: () => Input.tiltSet('sens', clamp(Input.tilt.sens + 5, 10, 45)), ok: () => Input.tiltSet('sens', Input.tilt.sens >= 45 ? 10 : Input.tilt.sens + 5), lo: 'twitchy', hi: 'gentle' },
     { label: () => 'DIRECTION: ' + (Input.tilt.invert ? 'FLIPPED' : 'NORMAL'), ok: () => Input.tiltSet('invert', !Input.tilt.invert), left: () => Input.tiltSet('invert', !Input.tilt.invert), right: () => Input.tiltSet('invert', !Input.tilt.invert) },
     { label: 'CENTRE HERE', ok: () => { Input.tiltCenter(); addPop('CENTRED', '#76ff03', 40, 0.8); } },
@@ -237,15 +238,23 @@ async function toggleTilt() {
 function drawTiltPreview(x, y, w, h) {
   const cx = x + w / 2, cy = y + h / 2 + 6, on = Input.tilt.on, v = on ? Input.tiltLean() : 0;
   // a little iPad that turns with the lean
-  ctx.save(); ctx.translate(cx - w * 0.22, cy); ctx.rotate(v * Input.tilt.sens * Math.PI / 180);
-  ctx.fillStyle = '#263238'; rr(-52, -34, 104, 68, 9); ctx.fill(); ctx.strokeStyle = '#80deea'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#4fb3d9'; rr(-44, -27, 88, 54, 4); ctx.fill();
+  ctx.save(); ctx.translate(cx - w * 0.22, cy);
+  if (Input.tilt.mode === 'wheel') {
+    ctx.rotate(v * Input.tilt.sens * Math.PI / 180);
+    ctx.fillStyle = '#263238'; rr(-52, -34, 104, 68, 9); ctx.fill(); ctx.strokeStyle = '#80deea'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#4fb3d9'; rr(-44, -27, 88, 54, 4); ctx.fill();
+  } else {   // side view: the iPad tipping, with you on the left
+    text('YOU', -70, 6, 11, '#8a8fa8');
+    ctx.rotate(v * Input.tilt.sens * Math.PI / 180);
+    ctx.fillStyle = '#263238'; rr(-5, -40, 10, 80, 4); ctx.fill(); ctx.strokeStyle = '#80deea'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#4fb3d9'; ctx.fillRect(-7, -34, 3, 68);
+  }
   ctx.restore();
   text('BACK', cx + 20, cy - 26, 11, '#8a8fa8', 'left'); text('FWD', cx + w * 0.42, cy - 26, 11, '#8a8fa8', 'right');
   const bx = cx + 20, bw = w * 0.42 - 20;
   ctx.fillStyle = '#2a2140'; ctx.fillRect(bx, cy - 6, bw, 10); ctx.fillStyle = '#5a4a7a'; ctx.fillRect(bx + bw / 2 - 1, cy - 12, 2, 22);
   ctx.fillStyle = Math.abs(v) > 0.98 ? '#ffd740' : '#76ff03'; ctx.beginPath(); ctx.arc(bx + bw / 2 + v * bw / 2, cy - 1, 8, 0, 7); ctx.fill();
-  text(!on ? 'tilt is off: tap TILT TO LEAN' : (Input.tiltOK ? 'turn it: the dot should follow. Wrong way? flip DIRECTION' : 'waiting for the motion sensor...'), cx, y + h - 12, 11, on && Input.tiltOK ? '#e0e0e0' : '#ff8a65', 'center', false);
+  text(!on ? 'tilt is off: tap TILT TO LEAN' : (Input.tiltOK ? 'move it: the dot should follow. Wrong way? flip DIRECTION' : 'waiting for the motion sensor...'), cx, y + h - 12, 11, on && Input.tiltOK ? '#e0e0e0' : '#ff8a65', 'center', false);
 }
 
 // ---- controller setup: press the button you want for each action ----
@@ -326,7 +335,7 @@ function updateFx() {
   popups.forEach(p => p.life--); popups = popups.filter(p => p.life > 0);
 }
 
-function uiScale() { return clamp(Math.min(H / 560, W / 700), 0.7, 1.5); }
+function uiScale() { return clamp(Math.min((H - SAFE.t - SAFE.b) / 560, (W - SAFE.l - SAFE.r) / 700), 0.7, 1.5); }
 function panel(x, y, w, h, col = '#ff9100') { ctx.fillStyle = 'rgba(10,6,20,0.96)'; rr(x, y, w, h, 10); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); }
 function text(s, x, y, size, col, align = 'center', bold = true) { ctx.font = `${bold ? 'bold ' : ''}${size}px monospace`; ctx.textAlign = align; ctx.fillStyle = col; ctx.fillText(s, x, y); }
 function stars(x, y, n, col) { for (let i = 0; i < 5; i++) { ctx.fillStyle = i < n ? col : '#2a2140'; rr(x + i * 22, y, 18, 9, 3); ctx.fill(); } }
@@ -341,9 +350,9 @@ function drawPreviewRig(cx, cy, s, rider, bike) {
 
 function drawMenu() {
   hits = [];
-  const s = uiScale(), w = W / s, h = H / s;
-  ctx.save(); ctx.scale(s, s);
-  const addHit = (x, y, ww, hh, fn) => hits.push({ x: x * s, y: y * s, w: ww * s, h: hh * s, fn });
+  const s = uiScale(), w = (W - SAFE.l - SAFE.r) / s, h = (H - SAFE.t - SAFE.b) / s;
+  ctx.save(); ctx.translate(SAFE.l, SAFE.t); ctx.scale(s, s);
+  const addHit = (x, y, ww, hh, fn) => hits.push({ x: x * s + SAFE.l, y: y * s + SAFE.t, w: ww * s, h: hh * s, fn });
   // title strip
   text(screen.title, w / 2, 52, 30, '#ffd740');
   if (screen.sub) text(typeof screen.sub === 'function' ? screen.sub() : screen.sub, w / 2, 74, 11, '#ff9100');
@@ -351,10 +360,10 @@ function drawMenu() {
   const pw = Math.min(640, w - 30), px = (w - pw) / 2;
   let y = state === 'title' ? 118 : (state === 'results' ? 282 : 96);
   // big preview area for picker screens
-  if (screen.preview) { const ph = Math.max(110, Math.min(170, h - y - 50 * screen.rows.length - 30)); panel(px, y, pw, ph, '#5a4a7a'); screen.preview(px, y, pw, ph); y += ph + 10; }
+  if (screen.preview) { const ph = Math.max(110, Math.min(170, h - y - (Input.isTouch ? 64 : 50) * screen.rows.length - 30)); panel(px, y, pw, ph, '#5a4a7a'); screen.preview(px, y, pw, ph); y += ph + 10; }
   const car = screen.rows.find(r => r.carousel);
   if (car) {
-    const ph = Math.min(250, h - y - 64 * (screen.rows.length - 1) - 40);
+    const ph = Math.max(130, Math.min(250, h - y - (Input.isTouch ? 66 : 54) * (screen.rows.length - 1) - 40));
     panel(px, y, pw, ph, focus === 0 ? '#ffd740' : '#5a4a7a');
     drawCarousel(car.carousel, px, y, pw, ph);
     // arrows
@@ -365,17 +374,20 @@ function drawMenu() {
     addHit(px + 46, y, pw - 92, ph, () => { if (car.ok) car.ok(); });
     y += ph + 12;
   }
+  const nRows = screen.rows.filter(r => !r.carousel).length, gap = Input.isTouch ? 12 : (screen.compact ? 8 : 10);
+  const want = Input.isTouch ? (screen.compact ? 52 : 60) : (screen.compact ? 38 : 44);
+  const rowH = clamp(Math.floor((h - y - 30) / Math.max(1, nRows) - gap), 36, want);
   screen.rows.forEach((row, i) => {
     if (row.carousel) return;
-    const bw = Math.min(screen.compact ? 460 : 380, pw), bx = (w - bw) / 2, bh = screen.compact ? 38 : 44, on = focus === i;
+    const bw = Math.min(screen.compact ? 460 : 400, pw), bx = (w - bw) / 2, bh = rowH, on = focus === i;
     ctx.fillStyle = on ? '#ff9100' : 'rgba(20,12,36,0.85)'; rr(bx, y, bw, bh, 8); ctx.fill();
     ctx.strokeStyle = on ? '#ffd740' : '#5a4a7a'; ctx.lineWidth = 2; ctx.stroke();
     const label = typeof row.label === 'function' ? row.label() : row.label;
-    text(label, w / 2, y + (screen.compact ? 25 : 28), screen.compact ? 15 : 17, on ? '#120a00' : '#e0e0e0');
-    if (row.lo) { text(row.lo, bx + 10, y + 24, 10, on ? '#3e2723' : '#8a8fa8', 'left', false); text(row.hi, bx + bw - 10, y + 24, 10, on ? '#3e2723' : '#8a8fa8', 'right', false); }
+    text(label, w / 2, y + bh / 2 + 6, Math.min(20, Math.round(bh * 0.36)), on ? '#120a00' : '#e0e0e0');
+    if (row.lo) { text(row.lo, bx + 10, y + bh / 2 + 4, 10, on ? '#3e2723' : '#8a8fa8', 'left', false); text(row.hi, bx + bw - 10, y + bh / 2 + 4, 10, on ? '#3e2723' : '#8a8fa8', 'right', false); }
     if (row.left && row.lo) { addHit(bx, y, bw / 2, bh, () => { focus = i; row.left(); }); addHit(bx + bw / 2, y, bw / 2, bh, () => { focus = i; row.right(); }); }
     else addHit(bx, y, bw, bh, () => { focus = i; row.ok && row.ok(); });
-    y += bh + (screen.compact ? 8 : 10);
+    y += bh + gap;
   });
   // hints
   const hint = Input.isTouch && Input.usedTouch ? 'TAP to choose' : '◀ ▶ change · ▲ ▼ move · A / GAS ok · B / BRAKE back';
@@ -479,8 +491,8 @@ function drawSetupCard(w, h) {
 }
 
 function drawHUD() {
-  const s = clamp(H / 560, 0.75, 1.25), w = W / s;
-  ctx.save(); ctx.scale(s, s);
+  const s = clamp(H / 560, 0.75, 1.25), w = (W - SAFE.l - SAFE.r) / s;
+  ctx.save(); ctx.translate(SAFE.l, SAFE.t); ctx.scale(s, s);
   panel(10, 10, 250, 54);
   text(fmt(sim.t), 20, 36, 20, '#ffd740', 'left');
   text(`FAULTS ${sim.faults}`, 150, 30, 12, sim.faults ? '#ff5252' : '#80deea', 'left');

@@ -2,17 +2,34 @@
 // CORE.JS - canvas, screen size, shared drawing helpers, storage.
 // Load this first.
 // =========================================================
-const BUILD = '2026-12-19e';
+const BUILD = '2026-12-19f';
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1, SC = 1;
+// the phone's "safe area": space taken by rounded corners, the notch and the home bar
+const SAFE = { l: 0, r: 0, t: 0, b: 0 };
+const safeProbe = document.createElement('div');
+safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+document.body.appendChild(safeProbe);
+function readSafe() {
+  const s = getComputedStyle(safeProbe), n = v => parseFloat(v) || 0;
+  SAFE.t = n(s.paddingTop); SAFE.r = n(s.paddingRight); SAFE.b = n(s.paddingBottom); SAFE.l = n(s.paddingLeft);
+  if (SAFE.b === 0 && /iPhone|iPad|Android/.test(navigator.userAgent) && window.navigator.standalone) SAFE.b = 12;   // a little room for the home bar
+}
 const resizeHooks = [];
 function resize() {
-  DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  // size to the area you can actually see (iPad Safari's 100vh can be taller than the screen,
+  // which stretched the picture so buttons looked lower than where they really were)
+  const vv = window.visualViewport;
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = Math.round(vv ? vv.width : innerWidth); H = Math.round(vv ? vv.height : innerHeight);
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  readSafe();
   SC = Math.max(0.55, Math.min(1.6, H / 560));
   resizeHooks.forEach(f => f());
 }
 addEventListener('resize', resize);
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 250));
 
 // ---- saved data (never crashes if storage is blocked) ----
 const Store = {
