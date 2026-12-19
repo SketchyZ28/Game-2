@@ -24,9 +24,9 @@ const STAT_NAMES = [['power', 'POWER'], ['speed', 'TOP SPEED'], ['grip', 'GRIP']
 
 // a "view" of a bike for drawing: works for the live rider and for ghosts
 function simView(sim) {
-  const [R, F] = sim.p;
-  return { R: { x: R.x, y: R.y }, F: { x: F.x, y: F.y }, a: sim.angle(), spin: [sim.spin[0], sim.spin[1]], body: sim.body, speed: sim.speed,
-    air: !sim.contact[0] && !sim.contact[1], airF: sim.airF, gas: sim.gas && !sim.crashed ? 1 : 0, crashed: !!sim.crashed };
+  const [R, F] = sim.p, f = sim.frame();
+  return { R: { x: R.x, y: R.y }, F: { x: F.x, y: F.y }, O: { x: f.ox, y: f.oy }, a: sim.angle(), spin: [sim.spin[0], sim.spin[1]], body: sim.body, speed: sim.speed,
+    air: !sim.contact[0] && !sim.contact[1], airF: sim.airF, gas: sim.gas && !sim.crashed ? 1 : 0, crashed: !!sim.crashed, comp: sim.comp };
 }
 
 function drawWheel(x, y, r, spin, fat) {
@@ -84,7 +84,7 @@ function drawHead(rider, v, t) {
 
 // the whole rig: bike + robot. opts: { ghost, tag, groundY }
 function drawRig(v, rider, bike, t, opts = {}) {
-  const { R, F, a } = v, mx = (R.x + F.x) / 2, my = (R.y + F.y) / 2, L = v.body;
+  const { R, F, a } = v, O = v.O || { x: (R.x + F.x) / 2, y: (R.y + F.y) / 2 }, mx = O.x, my = O.y, L = v.body;
   const plastic = bike.plastic, neon = rider.color, st = bike.style;
   ctx.save(); if (opts.ghost) ctx.globalAlpha = 0.38;
   // shadow on the ground (shrinks as you fly higher)
@@ -94,11 +94,15 @@ function drawRig(v, rider, bike, t, opts = {}) {
   const wr = bike.wr || 18, sx = Math.hypot(F.x - R.x, F.y - R.y) / 70, sy = 1 + (sx - 1) * 0.45;
   drawWheel(R.x, R.y, wr, v.spin[0], st === 'goat'); drawWheel(F.x, F.y, wr, v.spin[1], st === 'goat');
   ctx.save(); ctx.translate(mx, my); ctx.rotate(a);
-  const comp = Math.sin(t * 0.9) * (v.speed > 1 && !v.air ? 0.6 : 0);
   ctx.save(); ctx.scale(sx, sy);   // the bike frame stretches to the wheelbase
+  // where the wheels really are (in this drawing's coordinates): the suspension moves them
+  const ca = Math.cos(a), sa = Math.sin(a), loc = P => [((P.x - mx) * ca + (P.y - my) * sa) / sx, (-(P.x - mx) * sa + (P.y - my) * ca) / sy];
+  const [arx, ary] = loc(R), [afx, afy] = loc(F);
   // swingarm + rear shock
-  capsule(-35, 0, -6, -13, st === 'electric' ? 3.5 : 5, '#37474f');
-  capsule(-14, -9, -10, -28, 4, '#cfd8dc'); capsule(-13, -13, -11, -22, 6, st === 'electric' ? '#4fc3f7' : '#ffb300', '#3e2723');
+  // swingarm: pivots on the frame
+  capsule(arx, ary, -6, -13, st === 'electric' ? 3.5 : 5.5, '#37474f');
+  servo(-6, -13, 3, '#78909c');
+
   // engine
   const eng = st === 'rocket' ? 1.25 : (st === 'electric' ? 0.7 : 1);
   ctx.save(); ctx.translate(-3, -16); ctx.scale(eng, eng);
@@ -116,13 +120,26 @@ function drawRig(v, rider, bike, t, opts = {}) {
   }
   // frame + forks
   const fw = st === 'electric' ? 3 : 4;
-  capsule(-8, -14, 20, -32 + comp, fw, '#455a64'); capsule(-26, -30, 20, -32 + comp, fw, '#455a64'); capsule(-8, -14, -26, -30, fw - 0.5, '#455a64');
-  capsule(20, -34 + comp, 29, -14, 5, '#cfd8dc'); capsule(28, -16 + comp * 0.3, 35, 0, st === 'goat' ? 8 : 7, st === 'electric' ? '#4fc3f7' : '#ffb300', '#3e2723');
+  capsule(-8, -14, 20, -32, fw, '#455a64'); capsule(-26, -30, 20, -32, fw, '#455a64'); capsule(-8, -14, -26, -30, fw - 0.5, '#455a64');
+  // forks: silver tubes fixed to the frame, the yellow legs (holding the axle) slide up over them
+  { const fdx = 15 / Math.hypot(15, 34), fdy = 34 / Math.hypot(15, 34);
+    capsule(20, -34, 20 + fdx * 30, -34 + fdy * 30, 5, '#cfd8dc');
+    capsule(afx - fdx * 22, afy - fdy * 22, afx, afy, st === 'goat' ? 8 : 7, st === 'electric' ? '#4fc3f7' : '#ffb300', '#3e2723');
+    ctx.fillStyle = '#263238'; ctx.fillRect(afx - fdx * 22 - 3.5, afy - fdy * 22 - 1, 7, 2.5); }   // fork seal
+  // rear shock: from the frame down to the swingarm. The spring squashes as it compresses.
+  const sbx = -6 + (arx + 6) * 0.38, sby = -13 + (ary + 13) * 0.38, stx = -11, sty = -30;
+  const shL = Math.hypot(sbx - stx, sby - sty), shx = (sbx - stx) / shL, shy = (sby - sty) / shL;
+  capsule(stx, sty, stx + shx * shL * 0.55, sty + shy * shL * 0.55, 5, '#cfd8dc');     // shock body
+  capsule(stx + shx * shL * 0.4, sty + shy * shL * 0.4, sbx, sby, 2.5, '#90a4ae');    // shaft
+  { const c0 = 0.2, c1 = 0.9, n = 5, nx = -shy * 3, ny = shx * 3; ctx.beginPath();   // coil spring
+    for (let k = 0; k <= n * 2; k++) { const u = c0 + (c1 - c0) * k / (n * 2), px = stx + shx * shL * u + (k % 2 ? nx : -nx), py = sty + shy * shL * u + (k % 2 ? ny : -ny); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.strokeStyle = '#15171c'; ctx.lineWidth = 3.2; ctx.stroke(); ctx.strokeStyle = st === 'electric' ? '#4fc3f7' : '#ffb300'; ctx.lineWidth = 1.6; ctx.stroke(); }
+  servo(sbx, sby, 2.2, '#607d8b');
   // plastics: tank, rear fender, front fender
   ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(-6, -30); ctx.quadraticCurveTo(6, st === 'rocket' ? -45 : -42, 18, -34); ctx.lineTo(12, -24); ctx.lineTo(-6, -24); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(-28, -33); ctx.lineTo(-52, -38); ctx.lineTo(-48, -32); ctx.lineTo(-24, -27); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(28, -24); ctx.quadraticCurveTo(40, -28, 50, -20); ctx.lineTo(46, -17); ctx.quadraticCurveTo(38, -22, 30, -19); ctx.closePath(); ctx.fill(); ctx.stroke();
+  { const ox = afx - 35, oy = afy; ctx.beginPath(); ctx.moveTo(28 + ox, -24 + oy); ctx.quadraticCurveTo(40 + ox, -28 + oy, 50 + ox, -20 + oy); ctx.lineTo(46 + ox, -17 + oy); ctx.quadraticCurveTo(38 + ox, -22 + oy, 30 + ox, -19 + oy); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // front fender rides on the fork legs
   // racing stripe on the tank in the rider's colour
   ctx.strokeStyle = neon; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-3, -29); ctx.quadraticCurveTo(6, -37, 15, -32); ctx.stroke();
   if (st === 'goat') { ctx.fillStyle = '#5d4037'; ctx.fillRect(-50, -44, 20, 4); ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.5; ctx.strokeRect(-50, -44, 20, 4); }   // luggage rack
@@ -130,7 +147,7 @@ function drawRig(v, rider, bike, t, opts = {}) {
   // number plate
   ctx.fillStyle = '#eceff1'; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; rr(19, -46, 11, 11, 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#263238'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.fillText(rider.name[0], 24.5, -37.5);
-  capsule(17, -36 + comp, 15, -46, 3, '#90a4ae');
+  capsule(17, -36, 15, -46, 3, '#90a4ae');
   ctx.fillStyle = '#15171c'; ctx.fillRect(11, -49, 8, 4);
   ctx.restore();
   if (!v.crashed) {

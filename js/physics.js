@@ -70,28 +70,66 @@ function createSim(track, bike) {
   }
 
   // per-substep units (2 substeps per 60Hz frame)
-  const SUB = 2, G = 0.105 * (track.M.grav || 1), MAXV = 5.4 * TOP, ACC = 0.27 * PWR, WB = bike.wb || 70, WR = bike.wr || 18;
-  const SY = 1 + (WB / 70 - 1) * 0.45;   // a longer bike also sits the rider a little higher
+  const SUB = 2, G = 0.105 * (track.M.grav || 1), MAXV = 5.4 * TOP, WB = bike.wb || 70, WR = bike.wr || 18;
+  const SY = 1 + (WB / 70 - 1) * 0.45, SX = WB / 70;   // a longer bike also sits the rider a little higher
   const FADE = 0.75, F0 = 0.05, FB = 0.5, FA = 0.42, FA2 = 0.3, KP = 0.01, KW = 0.09;
   const BS = 0.045, SHIFT = 18, GL = 0.006;   // how far the rider's weight slides fore/aft, and how much direct ground lean torque is left
   const HEAD = { x: -2, y: -62 * SY };   // the rider's weight: a little high, and it slides fore/aft with the lean (the head itself is checked separately)
+
+  // ---------- SUSPENSION ----------
+  // Bike frame ("chassis") = two frame points + the rider, held rigid. The wheels hang off it:
+  //   rear: a swingarm that pivots on the frame, with a shock (spring + damper)
+  //   front: fork legs that slide up the fork tubes along the rake angle, with spring + damper
+  // Local coordinates: x forward, y down, origin between the axles at normal ride height (sag).
+  const MW = 0.8, MC = 0.8, MH = 1.4;   // wheel, frame point and rider masses
+  const ACC = 0.27 * PWR * 1.7;         // (wheels are a smaller share of the weight now, so they push harder)
+  const SUS = bike.sus || {};
+  const sStar = 0.8 + 0.1 * ((bike.suspension || 3) - 1);
+  const TRAVEL_F = (SUS.travelF || (WB > 80 ? 21 : 10)) * sStar, TRAVEL_R = (SUS.travelR || (WB > 80 ? 22 : 9)) * sStar;
+  const lvl = (v, d) => (v == null ? d : v);
+  const springMul = v => 1 + (v - 5) * 0.12, dampMul = v => 1 + (v - 5) * 0.2;   // tuning levels 1..9, 5 = stock
+  const LOAD = (2 * MC + MH) * G / 2;   // weight each end carries
+  const kF = 0.8 * LOAD / (0.4 * TRAVEL_F) * springMul(lvl(SUS.springF, 5)), kR = 1.3 * LOAD / (0.4 * TRAVEL_R) * springMul(lvl(SUS.springR, 5));   // the front carries a bit less of the weight
+  const dampBase = 0.3 + 0.03 * ((bike.suspension || 3) - 3);
+  const cF = 2 * Math.sqrt(kF * 1.2) * dampBase * dampMul(lvl(SUS.dampF, 5)), cR = 2 * Math.sqrt(kR * 1.2) * dampBase * dampMul(lvl(SUS.dampR, 5));
+  const AC = 0.3 * WB;   // frame points sit at -AC and +AC
+  const CY = -22 * SY;    // ...this high above the axles
+  const HEADF = { x: 20 * SX, y: -34 * SY };           // top of the fork tubes (steering head)
+  const AXF = { x: WB / 2, y: 0 }, AXR = { x: -WB / 2, y: 0 };
+  const PIV = { x: -6 * SX, y: -13 * SY };              // swingarm pivot
+  const FD = (() => { const dx = AXF.x - HEADF.x, dy = AXF.y - HEADF.y, L = Math.hypot(dx, dy); return { x: dx / L, y: dy / L, L }; })();
+  const F_SAG = FD.L, F_EXT = F_SAG + 0.3 * TRAVEL_F, F_COMP = F_SAG - 0.7 * TRAVEL_F;   // fork length: normal, fully out, fully in
+  const SWING = Math.hypot(AXR.x - PIV.x, AXR.y - PIV.y);
+  const R_EXT = 0.3 * TRAVEL_R, R_COMP = -0.7 * TRAVEL_R;   // rear axle height vs normal (+ = drooped)
+  const lever = x => { const wf = Math.max(0, Math.min(1, (x + AC) / (2 * AC))); return [1 - wf, wf]; };
+  const LEV_F = lever(HEADF.x), LEV_R = lever((PIV.x - 10 * SX) / 1);
+
   const S = {
     T, segs, groundY, closest,
     p: [], kid: false, crashed: 0, crashWhy: '', airF: 0, flipAcc: 0, lastAng: 0, airMax: 0,
     t: 0, started: false, finished: false, faults: 0, flips: 0, bestAir: 0, cpIdx: 0,
     contact: [false, false], normals: [null, null], spin: [0, 0], spinV: [0, 0], wind: 0, inWind: false,
-    events: [], speed: 0, gas: 0, lean: 0, body: 0, drive: 0, accS: 0, onSurf: ['dirt', 'dirt']
+    events: [], speed: 0, gas: 0, lean: 0, body: 0, drive: 0, accS: 0, onSurf: ['dirt', 'dirt'],
+    comp: [0.3, 0.3], bottomed: 0
   };
+  // the bike frame's position + direction
+  function frame() {
+    const Cr = S.p[3], Cf = S.p[4];
+    let ux = Cf.x - Cr.x, uy = Cf.y - Cr.y; const L = Math.hypot(ux, uy) || 1; ux /= L; uy /= L;
+    const nx = -uy, ny = ux;   // "down" in bike space
+    const ox = (Cr.x + Cf.x) / 2 - nx * CY, oy = (Cr.y + Cf.y) / 2 - ny * CY;
+    return { ox, oy, ux, uy, nx, ny, toW: (lx, ly) => [ox + ux * lx + nx * ly, oy + uy * lx + ny * ly], toL: (wx, wy) => [(wx - ox) * ux + (wy - oy) * uy, (wx - ox) * nx + (wy - oy) * ny] };
+  }
   function place(x) {
     const yR = groundY(x - WB / 2), yF = groundY(x + WB / 2);
     const a = Math.atan2(yF - yR, WB), c = Math.cos(a), s = Math.sin(a);
     const mx = x, my = (yR + yF) / 2 - WR - 1;
-    const loc = [[-WB / 2, 0, WR, 1], [WB / 2, 0, WR, 1], [HEAD.x, HEAD.y, 13, 1.4]];
+    const loc = [[AXR.x, AXR.y, WR, MW], [AXF.x, AXF.y, WR, MW], [HEAD.x, HEAD.y, 13, MH], [-AC, CY, 0, MC], [AC, CY, 0, MC]];
     S.p = loc.map(([lx, ly, r, m]) => { const wx = mx + lx * c - ly * s, wy = my + lx * s + ly * c; return { x: wx, y: wy, px: wx, py: wy, r, m }; });
-    S.sticks = [[0, 1], [0, 2], [1, 2]].map(([a, b]) => [a, b, Math.hypot(S.p[a].x - S.p[b].x, S.p[a].y - S.p[b].y)]);
+    S.sticks = [[3, 4], [3, 2], [4, 2]].map(([a, b]) => [a, b, Math.hypot(S.p[a].x - S.p[b].x, S.p[a].y - S.p[b].y)]);
     S.lastAng = angle(); S.flipAcc = 0; S.airF = 0; S.crashed = 0; S.spinV = [0, 0];
   }
-  function angle() { const [R, F] = S.p; return Math.atan2(F.y - R.y, F.x - R.x); }
+  function angle() { const Cr = S.p[3], Cf = S.p[4]; return Math.atan2(Cf.y - Cr.y, Cf.x - Cr.x); }
   function mid() { const [R, F] = S.p; return { x: (R.x + F.x) / 2, y: (R.y + F.y) / 2 }; }
   function windAt(x, t) {
     for (const w of T.M.wind) if (x > w.x1 && x < w.x2) {
@@ -110,9 +148,54 @@ function createSim(track, bike) {
     S.crashed = 1; S.crashWhy = why; S.faults++;
     S.events.push({ k: 'crash', why });
   }
+  // push a wheel and the frame apart along a direction (an impulse J: momentum stays correct)
+  function shove(wheel, lev, dx, dy, J) {
+    wheel.x += dx * J / MW; wheel.y += dy * J / MW;
+    const Cr = S.p[3], Cf = S.p[4];
+    Cr.x -= dx * J * lev[0] / MC; Cr.y -= dy * J * lev[0] / MC;
+    Cf.x -= dx * J * lev[1] / MC; Cf.y -= dy * J * lev[1] / MC;
+  }
+  const INV_F = 1 / MW + (LEV_F[0] ** 2 + LEV_F[1] ** 2) / MC, INV_R = 1 / MW + (LEV_R[0] ** 2 + LEV_R[1] ** 2) / MC;
+  // move the wheel so a constraint error C (along dir) becomes zero, sharing it with the frame by mass
+  function fix(wheel, lev, inv, dx, dy, C) { shove(wheel, lev, dx, dy, -C / inv); }
+  function attachVel(lev) { const Cr = S.p[3], Cf = S.p[4]; return [(Cr.x - Cr.px) * lev[0] + (Cf.x - Cf.px) * lev[1], (Cr.y - Cr.py) * lev[0] + (Cf.y - Cf.py) * lev[1]]; }
+
+  function suspensionForces() {
+    const f = frame(), [R, F] = S.p;
+    // front: spring pushes the fork leg out along the fork; damper resists sliding speed
+    const [hx, hy] = f.toW(HEADF.x, HEADF.y), dx = f.ux * FD.x + f.nx * FD.y, dy = f.uy * FD.x + f.ny * FD.y;
+    const sF = (F.x - hx) * dx + (F.y - hy) * dy, av = attachVel(LEV_F);
+    const vF = ((F.x - F.px) - av[0]) * dx + ((F.y - F.py) - av[1]) * dy;
+    const cmF = F_EXT - sF, deepF = Math.max(0, cmF - 0.7 * TRAVEL_F) / (0.3 * TRAVEL_F);   // last 30% of travel ramps up hard (bottoming resistance)
+    const fF = kF * (cmF + 0.1 * TRAVEL_F) * (1 + 3.5 * deepF * deepF) - cF * vF * (1 + 1.5 * deepF);
+    if (fF > 0) shove(F, LEV_F, dx, dy, fF);
+    // rear: spring pushes the axle down (in bike space) away from the frame
+    const [, lyR] = f.toL(R.x, R.y), avR = attachVel(LEV_R);
+    const vR = ((R.x - R.px) - avR[0]) * f.nx + ((R.y - R.py) - avR[1]) * f.ny;
+    const cmR = R_EXT - lyR, deepR = Math.max(0, cmR - 0.7 * TRAVEL_R) / (0.3 * TRAVEL_R);
+    const fR = kR * (cmR + 0.1 * TRAVEL_R) * (1 + 3.5 * deepR * deepR) - cR * vR * (1 + 1.5 * deepR);
+    if (fR > 0) shove(R, LEV_R, f.nx, f.ny, fR);
+  }
+  function suspensionLimits() {
+    const f = frame(), [R, F] = S.p;
+    // front wheel stays on the fork line, between fully in and fully out
+    const [hx, hy] = f.toW(HEADF.x, HEADF.y), dx = f.ux * FD.x + f.nx * FD.y, dy = f.uy * FD.x + f.ny * FD.y, px = -dy, py = dx;
+    const side = (F.x - hx) * px + (F.y - hy) * py; fix(F, LEV_F, INV_F, px, py, side);
+    const sF = (F.x - hx) * dx + (F.y - hy) * dy;
+    if (sF > F_EXT) fix(F, LEV_F, INV_F, dx, dy, sF - F_EXT);
+    else if (sF < F_COMP) { fix(F, LEV_F, INV_F, dx, dy, sF - F_COMP); S.bottomed = 8; S.botF = (S.botF || 0) + 1; }
+    S.comp[1] = Math.max(0, Math.min(1, (F_EXT - Math.max(F_COMP, Math.min(F_EXT, sF))) / TRAVEL_F));
+    // rear wheel stays on the end of the swingarm, which can only swing so far
+    const [pwx, pwy] = f.toW(PIV.x, PIV.y), ex = R.x - pwx, ey = R.y - pwy, d = Math.hypot(ex, ey) || 1;
+    fix(R, LEV_R, INV_R, ex / d, ey / d, d - SWING);
+    const [, ly] = f.toL(R.x, R.y);
+    if (ly > R_EXT) fix(R, LEV_R, INV_R, f.nx, f.ny, ly - R_EXT);
+    else if (ly < R_COMP) { fix(R, LEV_R, INV_R, f.nx, f.ny, ly - R_COMP); S.bottomed = 8; S.botR = (S.botR || 0) + 1; }
+    S.comp[0] = Math.max(0, Math.min(1, (R_EXT - Math.max(R_COMP, Math.min(R_EXT, ly))) / TRAVEL_R));
+  }
 
   function substep(inp) {
-    const [R, F, H] = S.p;
+    const [R, F, H, Cr, Cf] = S.p;
     const md = mid();
     S.wind = windAt(md.x, S.t); S.inWind = S.wind !== 0;
     // integrate
@@ -126,9 +209,9 @@ function createSim(track, bike) {
     const air = !S.contact[0] && !S.contact[1];
     // angular control: lean steers how fast the bike rotates
     {
-      const cx = (R.x * R.m + F.x * F.m + H.x * H.m) / (R.m + F.m + H.m), cy = (R.y * R.m + F.y * F.m + H.y * H.m) / (R.m + F.m + H.m);
-      const ax = F.x - R.x, ay = F.y - R.y, L = Math.hypot(ax, ay);
-      const w = (ax * ((F.y - F.py) - (R.y - R.py)) - ay * ((F.x - F.px) - (R.x - R.px))) / (L * L);
+      let mt = 0, cx = 0, cy = 0; for (const q of S.p) { mt += q.m; cx += q.x * q.m; cy += q.y * q.m; } cx /= mt; cy /= mt;
+      const ax = Cf.x - Cr.x, ay = Cf.y - Cr.y, L = Math.hypot(ax, ay);
+      const w = (ax * ((Cf.y - Cf.py) - (Cr.y - Cr.py)) - ay * ((Cf.x - Cf.px) - (Cr.x - Cr.px))) / (L * L);
       let target = null, gain = 0;
       // body english: on the ground the robot shifts its own weight against a wheelie or a nose-dive, like a real rider
       let body = lean;
@@ -167,15 +250,19 @@ function createSim(track, bike) {
         for (const q of S.p) { const rx = q.x - cx, ry = q.y - cy; q.px -= -ry * dw; q.py -= rx * dw; }
       }
     }
-    // rigid-ish frame
+    // suspension springs, then the rigid frame + suspension geometry
+    suspensionForces();
     {
       const hx = HEAD.x + S.body * SHIFT, hy = HEAD.y + Math.abs(S.body) * 5;   // lean forward/back slides the weight over the bike (and crouches a bit)
-      S.sticks[1][2] = Math.hypot(hx + WB / 2, hy); S.sticks[2][2] = Math.hypot(hx - WB / 2, hy);
+      S.sticks[1][2] = Math.hypot(hx + AC, hy - CY); S.sticks[2][2] = Math.hypot(hx - AC, hy - CY);
     }
-    for (let it = 0; it < 6; it++) for (const [a, b, len] of S.sticks) {
-      const A = S.p[a], B = S.p[b], dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy) || 1e-6;
-      const diff = (d - len) / d * (b === 2 ? 0.55 : 1), wa = B.m / (A.m + B.m), wb = A.m / (A.m + B.m);
-      A.x += dx * diff * wa; A.y += dy * diff * wa; B.x -= dx * diff * wb; B.y -= dy * diff * wb;
+    for (let it = 0; it < 6; it++) {
+      for (const [a, b, len] of S.sticks) {
+        const A = S.p[a], B = S.p[b], dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy) || 1e-6;
+        const diff = (d - len) / d * (b === 2 ? 0.55 : 1), wa = B.m / (A.m + B.m), wb = A.m / (A.m + B.m);
+        A.x += dx * diff * wa; A.y += dy * diff * wa; B.x -= dx * diff * wb; B.y -= dy * diff * wb;
+      }
+      suspensionLimits();
     }
     // wheels vs ground
     for (let i = 0; i < 2; i++) {
@@ -189,9 +276,9 @@ function createSim(track, bike) {
         let vx = q.x - q.px, vy = q.y - q.py;
         const vn = vx * nx + vy * ny, tx = -ny, ty = nx;
         let vt = vx * tx + vy * ty;
-        const vnOut = vn < 0 ? -vn * Math.max(0.02, 0.12 * (2 - SUSP) - 0.02) : vn;
+        const vnOut = vn < 0 ? -vn * 0.05 : vn;
         if (i === 0 && gas) { if (vt < MAXV) { const v0 = vt; vt = Math.min(MAXV, vt + ACC * gas * (c.s.t === 'rock' ? 0.55 + 0.25 * GRIP : (c.s.t === 'mud' ? 0.4 + 0.3 * GRIP : 1))); S.drive += vt - v0; } }
-        if (brake) vt *= 1 - 0.07 * brake * GRIP;
+        if (brake) vt *= 1 - 0.12 * brake * GRIP;
         else if (!(i === 0 && gas)) vt *= c.s.t === 'road' ? 0.9992 : 0.998;
         vx = nx * vnOut + tx * vt; vy = ny * vnOut + ty * vt;
         q.px = q.x - vx; q.py = q.y - vy;
@@ -221,8 +308,7 @@ function createSim(track, bike) {
     const [R, F, H] = S.p, md = mid();
     // the rider's actual head (above the weight point, moving with the body lean) hitting the ground = crash
     if (!S.kid && !S.crashed && !S.finished) {
-      const a = angle(), c = Math.cos(a), s = Math.sin(a), lx = 2 + S.body * 14, ly = -58 * SY - 15;
-      const hx = md.x + lx * c - ly * s, hy = md.y + lx * s + ly * c, ch = closest(hx, hy);
+      const fr = frame(), [hx, hy] = fr.toW(2 + S.body * 14, -58 * SY - 15), ch = closest(hx, hy);
       if (ch.s && ch.d < 10) crash('head');
     }
     S.speed = Math.hypot(md.x - (R.px + F.px) / 2, md.y - (R.py + F.py) / 2) * SUB;
@@ -244,10 +330,11 @@ function createSim(track, bike) {
     const cps = T.M.checkpoints;
     while (S.cpIdx < cps.length && md.x > cps[S.cpIdx].x && !S.crashed) { S.cpIdx++; S.events.push({ k: 'cp', n: S.cpIdx }); }
     if (!S.finished && !S.crashed && md.x > T.M.finish) { S.finished = true; S.events.push({ k: 'finish' }); }
+    if (S.bottomed > 0) S.bottomed--;
     if (S.crashed) { S.crashed++; if (S.crashed > 80) respawn(); }
     return S;
   }
-  S.wb = WB; S.wr = WR; S.place = place; S.step = step; S.angle = angle; S.mid = mid; S.respawn = respawn;
+  S.wb = WB; S.wr = WR; S.SY = SY; S.frame = frame; S.geo = { HEADF, PIV, FD, CY, F_EXT, F_COMP, TRAVEL_F, TRAVEL_R }; S.place = place; S.step = step; S.angle = angle; S.mid = mid; S.respawn = respawn;
   S.restart = () => { S.t = 0; S.started = false; S.finished = false; S.faults = 0; S.flips = 0; S.bestAir = 0; S.cpIdx = 0; place(T.M.start); };
   place(T.M.start);
   return S;
