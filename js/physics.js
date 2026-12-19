@@ -48,6 +48,8 @@ function makeTrackBuilder() {
     skyCp(px, py) { M.skyCps.push({ x: px, y: py, sky: true }); return B; },
     // water you can skim across at speed (sink if you're too slow)
     pond(len, depth = 140) { M.ponds.push({ x1: x, x2: x + len, y, bottom: y + depth }); B.flat(len, 'pond'); return B; },
+    // wooden steps (rise > 0 = going down): a sharp edge then a flat tread, n times
+    stairs(n, rise, run, t = 'stairs') { for (let i = 0; i < n; i++) { push(x + 3, y + rise, t); push(x + run, y + rise, t); x += run; y += rise; } return B; },
     // a log / rock to ride over: a short rounded bump
     log(h = 16, t = 'log') { const w = h * 2.4, n = 8, y0 = y; for (let i = 1; i <= n; i++) { const k = i / n; push(x + w * k, y0 - h * Math.sin(Math.PI * k), t); } x += w; return B; },
     sign(text, sub) { M.signs.push({ x, text, sub }); return B; },

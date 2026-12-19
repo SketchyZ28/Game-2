@@ -244,12 +244,34 @@ function buildCanyonDoubles() {
   return b.finish(900, 'dirt');
 }
 
+function buildKelingking() {
+  // Inspired by Kelingking Beach, Nusa Penida: along the cliff-top path, then the steep
+  // ridge trail down to the beach (wooden steps, roots, rock), finishing through the shallows.
+  const b = makeTrackBuilder();
+  b.flat(480, 'path').sign('KELINGKING', 'CLIFF TRAIL ➜').flat(200, 'path');
+  b.hills(500, 12, 2, 'path').log(10, 'rock').flat(120, 'path').log(12, 'rock').flat(160, 'path');
+  b.slope(260, -70, 'path').flat(220, 'path');                     // the viewpoint
+  b.cp();
+  b.slope(160, 40, 'path').stairs(10, 14, 40);                     // over the edge: down the ridge
+  b.slope(220, 80, 'path').flat(60, 'path').stairs(8, 18, 44);
+  b.slope(140, 50, 'rock').log(14).flat(80, 'path');
+  b.cp();
+  b.ramp(90, -24, 'path').flat(20, 'path').drop(70).slope(160, 60, 'path');   // landslide step-down
+  b.stairs(12, 20, 42).slope(180, 70, 'path').flat(60, 'path');
+  b.slope(120, -40, 'rock').bumps(200).slope(260, 130, 'path').stairs(8, 22, 40);
+  b.cp();
+  b.slope(300, 140, 'path').stairs(6, 16, 46).slope(260, 90, 'path').flat(140, 'sand');   // nearly at the beach
+  b.flat(200, 'sand').pond(480, 70).flat(160, 'sand');             // splash through the turquoise shallows
+  return b.finish(900, 'sand');
+}
+
 const TRACKS = [
   { id: 'first', name: 'FIRST RIDE', sub: 'SUPER EASY · KIDS', theme: 'tropic', build: buildFirstRide, gold: 420, silver: 600 },
   { id: 'palm', name: 'PALM VALLEY', sub: 'EASY · TROPICAL MORNING', theme: 'tropic', build: buildPalmValley, gold: 900, silver: 1260 },
   { id: 'terrace', name: 'TERRACE CLIMB', sub: 'MEDIUM · CLIMBING + PADDIES', theme: 'tropic', build: buildTerraceClimb, gold: 900, silver: 1260 },
   { id: 'rock', name: 'ROCK GARDEN', sub: 'MEDIUM · TECHNICAL + RIVER', theme: 'tropic', build: buildRockGarden, gold: 780, silver: 1080 },
   { id: 'water', name: 'WATER SKIP', sub: 'MEDIUM · SKIM THE LAKES', theme: 'tropic', build: buildWaterSkip, gold: 660, silver: 900 },
+  { id: 'kelingking', name: 'KELINGKING CLIFFS', sub: 'MEDIUM · DOWN THE RIDGE TO THE BEACH', theme: 'cliffs', build: buildKelingking, gold: 690, silver: 960 },
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · HUGE JUMPS', theme: 'sunset', build: buildBigAir, gold: 720, silver: 1020 },
   { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · MOTOCROSS JUMPS', theme: 'sunset', build: buildCanyonDoubles, gold: 840, silver: 1140 },

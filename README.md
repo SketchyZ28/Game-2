@@ -27,7 +27,7 @@ In the air: gas spins the rear wheel up and lifts the nose, letting off (engine 
 Any controller can be set up from **CONTROLLER SETUP**: press the button you want for each action. It's saved per controller.
 
 ## Tracks
-First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip · Coastal Trail · Big Air · Canyon Doubles · Mega Ramp · Jetpack Jungle (secret route) · Flip School (practice, scored on tricks) · Wheelie Park (practice, scored on the longest wheelie)
+First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip · Kelingking Cliffs · Coastal Trail · Big Air · Canyon Doubles · Mega Ramp · Jetpack Jungle (secret route) · Flip School (practice, scored on tricks) · Wheelie Park (practice, scored on the longest wheelie)
 
 - **Water:** hit ponds fast and the bike skims across with a wake behind it. Too slow and you sink and get thrown off.
 - **Jetpacks:** hidden kickers launch you to a jetpack. Lean back + gas to take off, gas in the air to fly, lean to steer. Fly through rings for fuel; avoid the saw drones.

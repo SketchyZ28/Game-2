@@ -12,6 +12,17 @@ for (let i = 0; i < 140; i++) midHills.push({ x: i * 170 + seeded(i + 40) * 80, 
 for (let i = 0; i < 10; i++) clouds.push({ x: seeded(i + 200) * 3000, y: 0.05 + seeded(i + 201) * 0.22, s: 0.35 + seeded(i + 202) * 0.55, v: 0.05 + seeded(i + 203) * 0.12 });
 for (let i = 0; i < 6; i++) birds.push({ x: seeded(i + 300) * 2000, y: 0.15 + seeded(i + 301) * 0.2, ph: seeded(i + 302) * 6 });
 
+// a sea stack: grey limestone pillar with a jungle cap and white surf at its foot
+function drawStack(x, base, w, h, t, a) {
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = '#6f6a60'; ctx.beginPath(); ctx.moveTo(x - w * 0.5, base); ctx.lineTo(x - w * 0.42, base - h * 0.75); ctx.quadraticCurveTo(x - w * 0.1, base - h * 1.05, x + w * 0.35, base - h * 0.8); ctx.lineTo(x + w * 0.5, base); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#3f9a2c'; ctx.beginPath(); ctx.moveTo(x - w * 0.46, base - h * 0.62); ctx.quadraticCurveTo(x - w * 0.15, base - h * 1.12, x + w * 0.38, base - h * 0.74); ctx.quadraticCurveTo(x + w * 0.1, base - h * 0.62, x - w * 0.46, base - h * 0.62); ctx.fill();
+  ctx.strokeStyle = 'rgba(40,36,30,0.35)'; ctx.lineWidth = 1; for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x - w * 0.4, base - h * 0.55 + k * h * 0.13); ctx.lineTo(x + w * 0.42, base - h * 0.5 + k * h * 0.13); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(x, base + 2, w * 0.75, 5 + Math.sin(t * 0.07 + x) * 1.5, 0, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function surfAt(x) { const P = track.pts; let lo = 0, hi = P.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (P[m][0] <= x) lo = m; else hi = m - 1; } return track.surf[lo]; }
+
 const THEMES = {
   // ---------------- tropical morning (Bali-ish) ----------------
   tropic: {
@@ -91,6 +102,91 @@ const THEMES = {
     }
   },
 
+
+  // ---------------- Kelingking cliffs (Nusa Penida, Bali) ----------------
+  cliffs: {
+    surf: {
+      road: { top: '#b89a76', edge: '#d8c09c' }, dirt: { top: '#b98d63', edge: '#d9b48a' }, path: { top: '#c4a27e', edge: '#e2c8a6' },
+      grass: { top: '#4c9a2a', edge: '#7cd145' }, terrace: { top: '#4c9a2a', edge: '#7cd145' }, rock: { top: '#8f8a80', edge: '#b9b3a6' },
+      stairs: { top: '#8d6e63', edge: '#bcaaa4' }, bridge: { top: '#8d6e63', edge: '#a1887f' }, sand: { top: '#f3ead6', edge: '#fffaf0' },
+      log: { top: '#6d4c41', edge: '#a1887f' }, cliff: { top: '#7d776c' }, water: { top: '#1fb3d6' }
+    },
+    body: ['#a59a87', '#4d463c'], grass: '#3f8f22', rail: '#8d6e63',
+    sky(t) {
+      const g = ctx.createLinearGradient(0, 0, 0, H * 0.5);
+      g.addColorStop(0, '#2f8fe0'); g.addColorStop(1, '#bfe6fb');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // a few soft high clouds
+      for (const c of clouds) {
+        const span = W + 600, x = ((c.x + t * c.v * 0.6 - cam.x * 0.02) % span + span) % span - 300, y = H * c.y * 0.6, s = c.s * SC * 0.8;
+        ctx.fillStyle = 'rgba(255,255,255,0.75)'; [[0, 0, 36], [32, -8, 26], [62, 2, 30]].forEach(([dx, dy, r2]) => { ctx.beginPath(); ctx.ellipse(x + dx * s, y + dy * s, r2 * s * 1.6, r2 * s * 0.6, 0, 0, 7); ctx.fill(); });
+      }
+    },
+    far(t) {
+      // the ocean fills most of the view (you're high on a cliff): deep blue far out, turquoise near the coast
+      const hz = H * 0.3 + (-cam.y - 200) * SC * 0.04;
+      const og = ctx.createLinearGradient(0, hz, 0, H); og.addColorStop(0, '#1a6fc4'); og.addColorStop(0.55, '#0d63b8'); og.addColorStop(1, '#0a57a6');
+      ctx.fillStyle = og; ctx.fillRect(0, hz, W, H - hz);
+      ctx.fillStyle = 'rgba(200,235,255,0.5)'; ctx.fillRect(0, hz, W, 2);
+      // sun sparkles on the water
+      for (let k = 0; k < 40; k++) { const sx = ((seeded(k + 500) * W * 1.4 - cam.x * 0.06 + t * 0.15) % W + W) % W, sy = hz + 8 + seeded(k + 600) * (H - hz) * 0.7; ctx.fillStyle = `rgba(255,255,255,${0.25 + 0.5 * Math.abs(Math.sin(t * 0.05 + k))})`; ctx.fillRect(sx, sy, 3, 1); }
+      // distant sea stacks with white surf at their feet
+      for (let i = 0; i < 20; i++) {
+        const x = (i * 900 + 300 - cam.x * 0.08) * SC; if (x < -300 || x > W + 300) continue;
+        const base = hz + (60 + seeded(i + 40) * 50) * SC, h = (80 + seeded(i + 41) * 60) * SC, w = (50 + seeded(i + 42) * 40) * SC;
+        drawStack(x, base, w, h, t, 0.75);
+      }
+    },
+    mid(t) {
+      const hz = H * 0.3 + (-cam.y - 200) * SC * 0.04;
+      // the great headland (the "T-rex"): a green-topped limestone ridge with sheer grey cliffs,
+      // a white crescent beach in the cove and turquoise shallows
+      for (let i = 0; i < 8; i++) {
+        const x0 = (i * 2600 + 900 - cam.x * 0.22) * SC; if (x0 < -900 * SC || x0 > W + 400 * SC) continue;
+        const s = SC * 1.1, sea = hz + 250 * s + (-cam.y - 200) * SC * 0.08;
+        // turquoise shallows + beach + foam
+        const sh = ctx.createRadialGradient(x0 + 230 * s, sea + 10 * s, 10, x0 + 230 * s, sea + 10 * s, 260 * s);
+        sh.addColorStop(0, 'rgba(64,224,230,0.95)'); sh.addColorStop(1, 'rgba(64,224,230,0)'); ctx.fillStyle = sh; ctx.beginPath(); ctx.ellipse(x0 + 230 * s, sea + 10 * s, 300 * s, 90 * s, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#f7f0dc'; ctx.beginPath(); ctx.moveTo(x0 + 80 * s, sea - 30 * s); ctx.quadraticCurveTo(x0 + 170 * s, sea + 10 * s, x0 + 260 * s, sea - 8 * s); ctx.lineTo(x0 + 240 * s, sea - 40 * s); ctx.quadraticCurveTo(x0 + 160 * s, sea - 20 * s, x0 + 100 * s, sea - 55 * s); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
+        for (let k = 0; k < 3; k++) { const o = ((t * 0.4 + k * 20) % 60) * s; ctx.beginPath(); ctx.moveTo(x0 + 90 * s + o, sea - 22 * s + o * 0.3); ctx.quadraticCurveTo(x0 + 170 * s + o, sea + 18 * s + o * 0.3, x0 + 270 * s + o * 0.5, sea + o * 0.2); ctx.stroke(); }
+        // the ridge: a long slope from the left up to a high crest, then the head plunging into the sea
+        const crest = sea - 360 * s;
+        ctx.fillStyle = '#6f6a60';   // cliff faces
+        ctx.beginPath(); ctx.moveTo(x0 - 700 * s, sea + 20 * s); ctx.lineTo(x0 - 250 * s, crest + 120 * s); ctx.quadraticCurveTo(x0 + 120 * s, crest - 30 * s, x0 + 360 * s, crest + 10 * s);
+        ctx.quadraticCurveTo(x0 + 560 * s, crest + 40 * s, x0 + 600 * s, sea - 160 * s); ctx.lineTo(x0 + 590 * s, sea + 25 * s); ctx.lineTo(x0 + 330 * s, sea + 25 * s);
+        ctx.quadraticCurveTo(x0 + 300 * s, sea - 120 * s, x0 + 250 * s, sea - 60 * s); ctx.lineTo(x0 + 120 * s, sea - 60 * s); ctx.lineTo(x0 - 200 * s, sea + 20 * s); ctx.closePath(); ctx.fill();
+        // rock strata on the faces
+        ctx.strokeStyle = 'rgba(40,36,30,0.35)'; ctx.lineWidth = 1.5;
+        for (let k = 1; k < 7; k++) { const yy = crest + 60 * s + k * 34 * s; ctx.beginPath(); ctx.moveTo(x0 + 380 * s, yy); ctx.lineTo(x0 + 590 * s, yy + 6 * s); ctx.stroke(); }
+        // the jungle blanket over the top (bright green, darker in the folds)
+        ctx.fillStyle = '#3f9a2c';
+        ctx.beginPath(); ctx.moveTo(x0 - 640 * s, sea + 10 * s); ctx.lineTo(x0 - 250 * s, crest + 116 * s); ctx.quadraticCurveTo(x0 + 120 * s, crest - 34 * s, x0 + 360 * s, crest + 6 * s);
+        ctx.quadraticCurveTo(x0 + 520 * s, crest + 30 * s, x0 + 545 * s, crest + 150 * s); ctx.quadraticCurveTo(x0 + 430 * s, crest + 90 * s, x0 + 360 * s, crest + 120 * s);
+        ctx.quadraticCurveTo(x0 + 200 * s, crest + 150 * s, x0 + 120 * s, sea - 90 * s); ctx.lineTo(x0 - 180 * s, sea + 10 * s); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(20,70,20,0.35)'; for (let k = 0; k < 14; k++) { const bx = x0 + (-400 + k * 65) * s, by = crest + (100 + Math.abs(k - 7) * 14 + seeded(k + i) * 30) * s; ctx.beginPath(); ctx.arc(bx, by, (10 + seeded(k + 9) * 12) * s, 0, 7); ctx.fill(); }
+        ctx.fillStyle = 'rgba(160,230,110,0.35)'; for (let k = 0; k < 18; k++) { const bx = x0 + (-450 + k * 55) * s, by = crest + (70 + Math.abs(k - 9) * 12 + seeded(k + 3 + i) * 30) * s; ctx.beginPath(); ctx.arc(bx, by, (6 + seeded(k + 19) * 8) * s, 0, 7); ctx.fill(); }
+        // surf at the foot of the head
+        ctx.fillStyle = 'rgba(255,255,255,0.8)'; for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.ellipse(x0 + (360 + k * 45) * s, sea + 24 * s + Math.sin(t * 0.08 + k) * 2, (16 + (k % 3) * 6) * s, 4 * s, 0, 0, 7); ctx.fill(); }
+        drawStack(x0 - 520 * s, sea + 30 * s, 70 * s, 190 * s, t, 1);
+      }
+    },
+    // the bamboo railing along the cliff path, tied with blue cord (drawn in world space)
+    decor(t, viewL, viewR) {
+      ctx.lineCap = 'round';
+      const step = 70, x0 = Math.floor(viewL / step) * step;
+      for (let x = x0; x < viewR; x += step) {
+        const seg = surfAt(x); if (seg !== 'path' && seg !== 'stairs') continue;
+        const y = groundY(x), y2 = groundY(x + step); if (!isFinite(y) || !isFinite(y2)) continue;
+        const lean = (seeded(x) - 0.5) * 4;
+        ctx.strokeStyle = '#6d4c41'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, y + 2); ctx.lineTo(x + lean, y - 46); ctx.stroke();   // post
+        const seg2 = surfAt(x + step); if (seg2 !== 'path' && seg2 !== 'stairs') continue;
+        ctx.strokeStyle = '#a1887f'; ctx.lineWidth = 3;
+        for (const hh of [42, 24]) { ctx.beginPath(); ctx.moveTo(x + lean, y - hh); ctx.lineTo(x + step, y2 - hh); ctx.stroke(); }   // bamboo rails
+        ctx.strokeStyle = '#1e88e5'; ctx.lineWidth = 2.5; for (const hh of [42, 24]) { ctx.beginPath(); ctx.moveTo(x - 3 + lean, y - hh - 3); ctx.lineTo(x + 3 + lean, y - hh + 3); ctx.stroke(); }   // blue cord ties
+      }
+    }
+  },
   // ---------------- sunset coast (from Spare Parts Smash) ----------------
   sunset: {
     surf: {
@@ -248,6 +344,8 @@ function drawTerrain(t) {
   }
 }
 
+function drawDecor(t) { if (theme.decor) theme.decor(t, cam.x - 100, cam.x + W / SC + 100); }
+
 // signs, checkpoint flags, the finish arch (cpDone = how many checkpoints the rider has passed)
 function drawLandmarks(t, cpDone) {
   for (const s of M.signs) {
@@ -297,7 +395,7 @@ function drawLandmarks(t, cpDone) {
 }
 
 // ---------------- ponds (skim them!) ----------------
-function pondColors() { return theme === THEMES.sunset ? ['#3a5fa8', '#13284f', 'rgba(255,170,120,0.5)'] : ['#3fb6e8', '#0f5f8c', 'rgba(255,255,255,0.55)']; }
+function pondColors() { return theme === THEMES.sunset ? ['#3a5fa8', '#13284f', 'rgba(255,170,120,0.5)'] : theme === THEMES.cliffs ? ['#44d7e0', '#0f8fb0', 'rgba(255,255,255,0.7)'] : ['#3fb6e8', '#0f5f8c', 'rgba(255,255,255,0.55)']; }
 function drawPonds(t) {
   const [c1, c2, glint] = pondColors();
   for (const p of M.ponds) {
