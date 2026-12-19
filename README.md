@@ -17,6 +17,10 @@ In the air: gas spins the rear wheel up and lifts the nose, letting off (engine 
 
 Any controller can be set up from **CONTROLLER SETUP**: press the button you want for each action. It's saved per controller.
 
+## Modes
+- **Palm Valley**, **Coastal Trail**: race the clock. Every rider's best run rides along as a ghost (GHOSTS option on the bike screen).
+- **Wheelie Park**: practice ground with long straights, rollers and three tabletops. Scored on the longest wheelie.
+
 ## Files
 - `js/physics.js` — bike physics + track builder pieces
 - `js/tracks.js` — the courses (add new ones here)

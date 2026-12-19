@@ -9,7 +9,7 @@
 let trackIdx = Store.get('track', 0) % TRACKS.length, riderIdx = Store.get('rider', 0) % RIDERS.length, bikeIdx = Store.get('bike', 0) % BIKES.length;
 let assist = Store.get('assist', false);
 let trackDef, track, M, theme, world, groundY;
-let sim = null, debris = [], popups = [], ghost = null, rec = null, lastResult = null;
+let sim = null, debris = [], popups = [], ghost = null, ghosts = [], rec = null, lastResult = null, wh = null;
 const cam = { x: 0, y: -200 };
 let state = 'title', frame = 0;
 
@@ -25,12 +25,17 @@ function loadTrack(i) {
 const score = r => r.t + r.f * 300;   // every fault costs 5 seconds
 function board(id) { return Store.get('lb_' + id, []); }
 function addToBoard(id, entry) {
-  const b = board(id); b.push(entry); b.sort((a, c) => score(a) - score(c));
+  const b = board(id); b.push(entry); b.sort((a, c) => (id === 'wheelie' ? (c.wh || 0) - (a.wh || 0) : 0) || score(a) - score(c));
   const top = b.slice(0, 10); Store.set('lb_' + id, top);
   return top.indexOf(entry);
 }
 const GS = 9;   // numbers stored per ghost sample
-function loadGhost(id) { const g = Store.get('ghost_' + id, null); return g && g.v === 2 && g.frames && g.frames.length ? g : null; }
+const okGhost = g => g && g.v === 2 && g.frames && g.frames.length ? g : null;
+function loadGhost(id) { return okGhost(Store.get('ghost_' + id, null)); }               // the track record
+function riderGhost(id, rider) { const g = okGhost(Store.get('ghost_' + id + '_' + rider, null)); if (g) return g; const best = loadGhost(id); return best && best.rider === rider ? best : null; }
+function allGhosts(id) { return RIDERS.map(r => riderGhost(id, r.id)).filter(Boolean); }
+let ghostMode = Store.get('ghostMode', 'all');   // all / best / off
+function cycleGhosts(d) { const m = ['all', 'best', 'off']; ghostMode = m[(m.indexOf(ghostMode) + d + 3) % 3]; Store.set('ghostMode', ghostMode); }
 function ghostView(g, tFrame) {
   const n = g.frames.length / GS, k = Math.min(n - 1, tFrame / 2), i = Math.floor(k), j = Math.min(n - 1, i + 1), u = k - i;
   const at = (ix, o) => g.frames[ix * GS + o];
@@ -63,7 +68,9 @@ function startRide() {
   Store.set('track', trackIdx); Store.set('rider', riderIdx); Store.set('bike', bikeIdx); Store.set('assist', assist);
   sim = createSim(track, tunedBike(BIKES[bikeIdx])); sim.kid = assist;
   ghost = loadGhost(trackDef.id);
+  ghosts = ghostMode === 'off' ? [] : (ghostMode === 'best' ? (ghost ? [ghost] : []) : allGhosts(trackDef.id));
   rec = { frames: [], cpT: [] };
+  wh = { on: false, f: 0, x0: 0, grace: 0, best: 0, bestM: 0 };
   debris = []; popups = []; parts = [];
   state = 'ride';
   addPop(trackDef.name, '#ffd740', 90, 1.3);
@@ -79,13 +86,40 @@ function medalFor(t, f) {
   return ['BRONZE', '#d4884a'];
 }
 function finishRide() {
-  const entry = { rider: RIDERS[riderIdx].id, bike: BIKES[bikeIdx].id, t: sim.t, f: sim.faults, kid: assist, flips: sim.flips };
+  const wm = trackDef.mode === 'wheelie';
+  endWheelie();
+  const entry = { rider: RIDERS[riderIdx].id, bike: BIKES[bikeIdx].id, t: sim.t, f: sim.faults, kid: assist, flips: sim.flips, wh: +(wh.best / 60).toFixed(2), whm: Math.round(wh.bestM) };
   const prevBest = board(trackDef.id)[0];
   const place = addToBoard(trackDef.id, entry);
-  const isRecord = !prevBest || score(entry) < score(prevBest);
-  if (isRecord) Store.set('ghost_' + trackDef.id, { v: 2, rider: entry.rider, bike: entry.bike, t: entry.t, f: entry.f, frames: rec.frames, cpT: rec.cpT });
-  lastResult = { entry, place, isRecord, medal: medalFor(entry.t, entry.f) };
+  const isRecord = !prevBest || (wm ? entry.wh > prevBest.wh : score(entry) < score(prevBest));
+  const ghostData = { v: 2, rider: entry.rider, bike: entry.bike, t: entry.t, f: entry.f, frames: rec.frames, cpT: rec.cpT };
+  // every rider keeps their own best run as a ghost (checked before the record is overwritten)
+  const pb = okGhost(Store.get('ghost_' + trackDef.id + '_' + entry.rider, null)), isPB = !pb || score(entry) < score(pb);
+  if (isRecord) Store.set('ghost_' + trackDef.id, ghostData);
+  if (isPB) Store.set('ghost_' + trackDef.id + '_' + entry.rider, ghostData);
+  lastResult = { entry, place, isRecord, isPB: isPB && !isRecord, medal: wm ? null : medalFor(entry.t, entry.f), wm };
   openScreen('results');
+}
+
+// ---- wheelie meter: rear wheel down, front wheel up, nose above the ground's slope ----
+const PX_TO_M = 0.028;
+function wheelieUpdate() {
+  if (!sim.started || sim.finished) return;
+  const m = sim.mid(), slope = Math.atan2(groundY(m.x + 30) - groundY(m.x - 30), 60);
+  const up = sim.contact[0] && !sim.contact[1] && !sim.crashed && sim.angle() - (isFinite(slope) ? slope : 0) < -0.12;
+  if (up) { if (!wh.on) { wh.on = true; wh.f = 0; wh.x0 = m.x; } wh.f++; wh.grace = 10; }
+  else if (wh.on) { if (sim.crashed || sim.contact[1] || --wh.grace <= 0) endWheelie(); else wh.f++; }   // little hops off the back wheel don't end it
+}
+function endWheelie() {
+  if (!wh || !wh.on) return;
+  wh.on = false;
+  const meters = (sim.mid().x - wh.x0) * PX_TO_M;
+  if (wh.f > wh.best) { wh.best = wh.f; wh.bestM = meters; }
+  const key = 'wh_' + trackDef.id, rec2 = Store.get(key, 0);
+  if (wh.f >= 60 && !sim.crashed) {
+    const isRec = wh.f / 60 > rec2; if (isRec) Store.set(key, +(wh.f / 60).toFixed(2));
+    addPop(`WHEELIE ${(wh.f / 60).toFixed(1)}s · ${Math.round(meters)} m${isRec ? '  NEW BEST!' : ''}`, isRec ? '#76ff03' : '#ffd740', 90, 0.9);
+  }
 }
 
 function rideUpdate(inp) {
@@ -99,6 +133,7 @@ function rideUpdate(inp) {
     rec.frames.push(Math.round(R.x * 2), Math.round(R.y * 2), Math.round(F.x * 2), Math.round(F.y * 2), Math.round(fr.ox * 2), Math.round(fr.oy * 2), Math.round(sim.angle() * 1000), Math.round(sim.body * 100), (sim.gas && !sim.crashed ? 1 : 0) | (air ? 2 : 0) | (sim.crashed ? 4 : 0));
   }
   if (!airTipShown && sim.airF === 12 && !sim.crashed) { airTipShown = true; addPop('TIP: GAS IN THE AIR = NOSE UP', '#80deea', 150, 0.75); addPop('LET OFF / BRAKE = NOSE DOWN', '#80deea', 150, 0.75); }
+  wheelieUpdate();
   for (const e of sim.events) {
     if (e.k === 'crash') { const l = CRASH_LINES[e.why] || CRASH_LINES.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
     if (e.k === 'respawn') { debris = []; addPop('REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
@@ -149,6 +184,7 @@ const SCREENS = {
   bike: () => ({ title: 'PICK A BIKE', back: () => openScreen('rider'), rows: [
     { carousel: 'bike', label: () => BIKES[bikeIdx].name, left: () => { bikeIdx = (bikeIdx + BIKES.length - 1) % BIKES.length; }, right: () => { bikeIdx = (bikeIdx + 1) % BIKES.length; }, ok: () => startRide() },
     { label: 'TUNE SUSPENSION', ok: () => openScreen('tune') },
+    { label: () => 'GHOSTS: ' + { all: 'EVERYONE\'S BEST', best: 'TRACK RECORD ONLY', off: 'OFF' }[ghostMode], ok: () => cycleGhosts(1), left: () => cycleGhosts(-1), right: () => cycleGhosts(1) },
     { label: () => 'KID ASSIST: ' + (assist ? 'ON (stays upright)' : 'OFF'), ok: () => { assist = !assist; }, left: () => { assist = !assist; }, right: () => { assist = !assist; } },
     { label: 'RIDE! ➜', ok: () => startRide() }
   ] }),
@@ -244,9 +280,10 @@ function drawWorld(followSim) {
   for (const p of parts) { if (p.streak) { ctx.strokeStyle = p.col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 30, p.y); ctx.stroke(); continue; } ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.sz * (1.6 - p.life / p.max * 0.6), 0, 7); ctx.fill(); }
   ctx.globalAlpha = 1;
   if (followSim) {
-    if (ghost) {
-      const gv = ghostView(ghost, sim.t), gr = RIDERS.find(r => r.id === ghost.rider) || RIDERS[0], gb = BIKES.find(b => b.id === ghost.bike) || BIKES[0];
-      if (!gv.crashed && !gv.done) drawRig(gv, gr, gb, frame, { ghost: true, tag: 'BEST · ' + gr.name });
+    for (const gh of ghosts) {
+      const gv = ghostView(gh, sim.t), gr = RIDERS.find(r => r.id === gh.rider) || RIDERS[0], gb = BIKES.find(b => b.id === gh.bike) || BIKES[0];
+      const lead = ghost && gh.rider === ghost.rider && gh.t === ghost.t, mine = gh.rider === RIDERS[riderIdx].id;
+      if (!gv.crashed && !gv.done) drawRig(gv, gr, gb, frame, { ghost: true, tag: (lead ? '★ ' : '') + gr.name + (mine ? ' (YOUR BEST)' : '') });
     }
     drawRig(simView(sim), RIDERS[riderIdx], BIKES[bikeIdx], frame, { groundY, tag: RIDERS[riderIdx].name + (assist ? ' ★' : '') });
     if (sim.crashed) drawDebris(debris, RIDERS[riderIdx]);
@@ -260,7 +297,7 @@ function updateFx() {
 }
 
 function uiScale() { return clamp(Math.min(H / 560, W / 700), 0.7, 1.5); }
-function panel(x, y, w, h, col = '#ff9100') { ctx.fillStyle = 'rgba(10,6,20,0.9)'; rr(x, y, w, h, 10); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); }
+function panel(x, y, w, h, col = '#ff9100') { ctx.fillStyle = 'rgba(10,6,20,0.96)'; rr(x, y, w, h, 10); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); }
 function text(s, x, y, size, col, align = 'center', bold = true) { ctx.font = `${bold ? 'bold ' : ''}${size}px monospace`; ctx.textAlign = align; ctx.fillStyle = col; ctx.fillText(s, x, y); }
 function stars(x, y, n, col) { for (let i = 0; i < 5; i++) { ctx.fillStyle = i < n ? col : '#2a2140'; rr(x + i * 22, y, 18, 9, 3); ctx.fill(); } }
 
@@ -327,8 +364,9 @@ function drawCarousel(kind, x, y, w, h) {
     text(`${trackIdx + 1} / ${TRACKS.length}`, cx, y + 82, 11, '#8a8fa8');
     const b = board(d.id);
     if (kind === 'track') {
-      text(b.length ? `BEST: ${fmt(b[0].t)} · ${b[0].f} faults · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'NO RECORD YET — BE THE FIRST!', cx, y + h - 30, 13, '#e0e0e0');
-      text(M.checkpoints.length + ' checkpoints · ' + M.gaps.length + ' waterfall jump' + (M.gaps.length === 1 ? '' : 's'), cx, y + h - 12, 11, '#8a8fa8', 'center', false);
+      if (d.mode === 'wheelie') text(b.length ? `LONGEST WHEELIE: ${(b[0].wh || 0).toFixed(1)}s · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'PRACTISE WHEELIES AND TABLETOPS', cx, y + h - 30, 13, '#e0e0e0');
+      else       text(b.length ? `BEST: ${fmt(b[0].t)} · ${b[0].f} faults · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'NO RECORD YET — BE THE FIRST!', cx, y + h - 30, 13, '#e0e0e0');
+      text(d.mode === 'wheelie' ? 'long straights · rollers · 3 tabletops' : M.checkpoints.length + ' checkpoints · ' + M.gaps.length + ' waterfall jump' + (M.gaps.length === 1 ? '' : 's'), cx, y + h - 12, 11, '#8a8fa8', 'center', false);
     } else {
       if (!b.length) text('NO RECORDS YET', cx, y + 130, 14, '#8a8fa8');
       b.slice(0, 6).forEach((e, i) => {
@@ -336,7 +374,7 @@ function drawCarousel(kind, x, y, w, h) {
         const ly = y + 108 + i * 22;
         text(`${i + 1}.`, x + 60, ly, 13, '#ffd740', 'left'); text(r.name, x + 90, ly, 13, r.color, 'left');
         text(bk.name, x + 190, ly, 11, '#b0bec5', 'left', false);
-        text(`${fmt(e.t)}  ${e.f}F${e.kid ? ' ★' : ''}`, x + w - 60, ly, 13, '#e0e0e0', 'right');
+        text(d.mode === 'wheelie' ? `${(e.wh || 0).toFixed(1)}s · ${e.whm || 0}m` : `${fmt(e.t)}  ${e.f}F${e.kid ? ' ★' : ''}`, x + w - 60, ly, 13, '#e0e0e0', 'right');
       });
     }
   } else if (kind === 'rider') {
@@ -383,9 +421,10 @@ function drawResultsCard(w, h) {
   text(r.name, w / 2, cy + 46, 20, r.color);
   text(`TIME ${fmt(R.entry.t)}   FAULTS ${R.entry.f}`, w / 2, cy + 74, 16, '#e0e0e0');
   text(`FLIPS ${R.entry.flips}${R.entry.kid ? '   ★ KID ASSIST' : ''}`, w / 2, cy + 96, 12, '#ea80fc');
-  if (R.medal) text(R.medal[0] + ' MEDAL', w / 2, cy + 126, 20, R.medal[1]);
+  if (R.wm) text(`LONGEST WHEELIE ${R.entry.wh.toFixed(1)}s · ${R.entry.whm} m`, w / 2, cy + 126, 17, '#76ff03');
+  else if (R.medal) text(R.medal[0] + ' MEDAL', w / 2, cy + 126, 20, R.medal[1]);
   else text('(every fault adds 5 seconds on the board)', w / 2, cy + 126, 11, '#8a8fa8', 'center', false);
-  text('the best run becomes the ghost to beat', w / 2, cy + 150, 11, '#8a8fa8', 'center', false);
+  text(R.isPB ? '★ NEW PERSONAL BEST: your new ghost is saved' : 'every rider\'s best run rides along as a ghost', w / 2, cy + 150, 11, R.isPB ? '#76ff03' : '#8a8fa8', 'center', false);
 }
 function drawSetupCard(w, h) {
   const cw = Math.min(460, w - 30), cx = (w - cw) / 2, cy = 300, pads = Input.pads();
@@ -424,7 +463,7 @@ function drawHUD() {
     ctx.fillStyle = '#2a2140'; ctx.fillRect(bx, by + 4, bw, 6);
     const P = x => Math.max(0, Math.min(1, (x - M.start) / (M.finish - M.start)));
     ctx.fillStyle = '#ff9100'; ctx.fillRect(bx, by + 4, bw * P(sim.mid().x), 6);
-    if (ghost) { const gv = ghostView(ghost, sim.t); ctx.fillStyle = '#ffffff'; ctx.fillRect(bx + bw * P((gv.R.x + gv.F.x) / 2) - 1.5, by - 1, 3, 16); }
+    for (const gh of ghosts) { const gv = ghostView(gh, sim.t); ctx.fillStyle = (RIDERS.find(r => r.id === gh.rider) || RIDERS[0]).color; ctx.fillRect(bx + bw * P((gv.R.x + gv.F.x) / 2) - 1.5, by - 1, 3, 16); }
     M.checkpoints.forEach((c, i) => { const cx = bx + bw * P(c.x); ctx.fillStyle = sim.cpIdx > i ? '#76ff03' : '#5a4a7a'; ctx.fillRect(cx - 1.5, by, 3, 14); });
     M.gaps.forEach(g => { ctx.fillStyle = '#40c4ff'; ctx.fillRect(bx + bw * P(g.x1), by + 11, 6, 3); });
     ctx.fillStyle = '#ffd740'; ctx.fillRect(bx + bw - 2, by - 2, 4, 18);
@@ -442,6 +481,12 @@ function drawHUD() {
   ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 98, 110, 24, 5); ctx.fill();
   text('F', 18, 114, 9, '#8a8fa8', 'left'); text('R', 64, 114, 9, '#8a8fa8', 'left');
   [[1, 27], [0, 73]].forEach(([k, xx]) => { ctx.fillStyle = '#2a2140'; ctx.fillRect(xx, 105, 38, 9); ctx.fillStyle = sim.comp[k] > 0.97 ? '#ff5252' : '#76ff03'; ctx.fillRect(xx, 105, 38 * sim.comp[k], 9); });
+  if (wh && (wh.on && wh.f > 20 || trackDef.mode === 'wheelie')) {
+    const live = wh.on ? wh.f : 0, bestS = Math.max(wh.best, 0) / 60, rec2 = Store.get('wh_' + trackDef.id, 0);
+    ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 126, 250, 24, 5); ctx.fill();
+    text(`WHEELIE ${(live / 60).toFixed(1)}s ${wh.on ? Math.round((sim.mid().x - wh.x0) * PX_TO_M) + 'm' : ''}`, 18, 142, 12, wh.on ? '#76ff03' : '#8a8fa8', 'left');
+    text(`BEST ${bestS.toFixed(1)}s · REC ${(+rec2).toFixed(1)}s`, 252, 142, 10, '#ffd740', 'right');
+  }
   if (sim.inWind && windStrength(frame) > 0.55 && !sim.crashed) text('⟵ GUST! LEAN INTO IT', w / 2, 92, 16, `rgba(255,255,255,${0.6 + 0.4 * Math.sin(frame * 0.3)})`);
   popups.forEach((p, i) => {
     const k = p.life / p.max; ctx.globalAlpha = Math.min(1, k * 2.5);

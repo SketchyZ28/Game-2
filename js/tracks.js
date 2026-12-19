@@ -50,7 +50,25 @@ function buildCoastalTrail() {
   return b.finish(900, 'grave');
 }
 
+function buildWheeliePark() {
+  // practice ground: a long straight for wheelies, gentle rollers, then tabletops of growing size
+  const b = makeTrackBuilder();
+  b.flat(480, 'road').sign('WHEELIE PARK', 'PRACTICE ➜');
+  b.flat(1400, 'dirt');
+  b.cp();
+  b.hills(1200, 14, 3, 'dirt');          // light rollers: hold a wheelie over them
+  b.flat(300, 'dirt');
+  b.cp();
+  for (const [h, top] of [[30, 220], [45, 300], [60, 380]]) {   // tabletops: small, medium, big
+    b.ramp(110 + h, -h, 'dirt').flat(top, 'grass').slope(140 + h, h, 'dirt').flat(260, 'dirt');
+  }
+  b.cp();
+  b.flat(1200, 'dirt');                  // one more long straight to finish on
+  return b.finish(900, 'sand');
+}
+
 const TRACKS = [
   { id: 'palm', name: 'PALM VALLEY', sub: 'EASY · TROPICAL MORNING', theme: 'tropic', build: buildPalmValley, gold: 900, silver: 1260 },
-  { id: 'coast', name: 'COASTAL TRAIL', sub: 'MEDIUM · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440 }
+  { id: 'coast', name: 'COASTAL TRAIL', sub: 'MEDIUM · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440 },
+  { id: 'wheelie', name: 'WHEELIE PARK', sub: 'PRACTICE · WHEELIES & TABLETOPS', theme: 'tropic', build: buildWheeliePark, gold: 0, silver: 0, mode: 'wheelie' }
 ];
