@@ -23,14 +23,16 @@ function loadTrack(i) {
 
 // ---------------- leaderboard + ghosts ----------------
 const score = r => r.t + r.f * 300;   // every fault costs 5 seconds
-function board(id) { return Store.get('lb_' + id, []); }
+function board(id) { const d = TRACKS.find(t => t.id === id), rv = (d && d.rev) || 1; return Store.get('lb_' + id, []).filter(e => (e.rev || 1) === rv); }
 function addToBoard(id, entry) {
+  entry.rev = trackRev();
   const b = board(id); b.push(entry); b.sort((a, c) => (id === 'wheelie' ? (c.wh || 0) - (a.wh || 0) : 0) || score(a) - score(c));
   const top = b.slice(0, 10); Store.set('lb_' + id, top);
   return top.indexOf(entry);
 }
 const GS = 9;   // numbers stored per ghost sample
-const okGhost = g => g && g.v === 2 && g.frames && g.frames.length ? g : null;
+const trackRev = () => trackDef.rev || 1;
+const okGhost = g => g && g.v === 2 && g.frames && g.frames.length && (g.rev || 1) === trackRev() ? g : null;   // ghosts from an older track shape would ride through the ground
 function loadGhost(id) { return okGhost(Store.get('ghost_' + id, null)); }               // the track record
 function riderGhost(id, rider) { const g = okGhost(Store.get('ghost_' + id + '_' + rider, null)); if (g) return g; const best = loadGhost(id); return best && best.rider === rider ? best : null; }
 function allGhosts(id) { return RIDERS.map(r => riderGhost(id, r.id)).filter(Boolean); }
@@ -94,7 +96,7 @@ function finishRide() {
   const prevBest = board(trackDef.id)[0];
   const place = addToBoard(trackDef.id, entry);
   const isRecord = !prevBest || (wm ? entry.wh > prevBest.wh : score(entry) < score(prevBest));
-  const ghostData = { v: 2, rider: entry.rider, bike: entry.bike, t: entry.t, f: entry.f, frames: rec.frames, cpT: rec.cpT };
+  const ghostData = { v: 2, rev: trackRev(), rider: entry.rider, bike: entry.bike, t: entry.t, f: entry.f, frames: rec.frames, cpT: rec.cpT };
   // every rider keeps their own best run as a ghost (checked before the record is overwritten)
   const pb = okGhost(Store.get('ghost_' + trackDef.id + '_' + entry.rider, null)), isPB = !pb || score(entry) < score(pb);
   if (isRecord) Store.set('ghost_' + trackDef.id, ghostData);

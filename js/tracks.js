@@ -3,6 +3,7 @@
 // (see makeTrackBuilder in physics.js) and picks a scenery theme.
 //   gold / silver = target times in frames (60 per second)
 // To add a track: copy one below, change the pieces, add it to TRACKS.
+// rev: bump it whenever a track's shape changes, so old ghosts / times from the old shape are set aside.
 // =========================================================
 
 function buildPalmValley() {
@@ -200,7 +201,7 @@ const TRACKS = [
   { id: 'terrace', name: 'TERRACE CLIMB', sub: 'MEDIUM · CLIMBING + PADDIES', theme: 'tropic', build: buildTerraceClimb, gold: 900, silver: 1260 },
   { id: 'rock', name: 'ROCK GARDEN', sub: 'MEDIUM · TECHNICAL + RIVER', theme: 'tropic', build: buildRockGarden, gold: 780, silver: 1080 },
   { id: 'water', name: 'WATER SKIP', sub: 'MEDIUM · SKIM THE LAKES', theme: 'tropic', build: buildWaterSkip, gold: 660, silver: 900 },
-  { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440 },
+  { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · HUGE JUMPS', theme: 'sunset', build: buildBigAir, gold: 720, silver: 1020 },
   { id: 'jet', name: 'JETPACK JUNGLE', sub: 'SECRET · FIND THE JETPACK', theme: 'tropic', build: buildJetpackJungle, gold: 1050, silver: 1380 },
   { id: 'wheelie', name: 'WHEELIE PARK', sub: 'PRACTICE · WHEELIES & TABLETOPS', theme: 'tropic', build: buildWheeliePark, gold: 0, silver: 0, mode: 'wheelie' }
