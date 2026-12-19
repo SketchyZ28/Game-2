@@ -9,6 +9,8 @@ A side-view dirtbike trials game starring the Spare Parts Smash robots (placehol
 |---|---|---|---|
 | Gas | RT / ZR or A | ↑ / W | ▶ GAS |
 | Brake | LT / ZL or B | ↓ / S | ■ BRAKE |
+
+In the air: gas spins the rear wheel up and lifts the nose, letting off (engine braking) or braking drops it, just like a real bike.
 | Lean forward / back | Left stick or d-pad | → ← / D A | ↻ ↺ |
 | Back to checkpoint | X / Y / bumpers | R | ⟲ CHECKPOINT |
 | Pause | Start / + | Esc / P | II |

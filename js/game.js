@@ -98,6 +98,7 @@ function rideUpdate(inp) {
     const fr = sim.frame();
     rec.frames.push(Math.round(R.x * 2), Math.round(R.y * 2), Math.round(F.x * 2), Math.round(F.y * 2), Math.round(fr.ox * 2), Math.round(fr.oy * 2), Math.round(sim.angle() * 1000), Math.round(sim.body * 100), (sim.gas && !sim.crashed ? 1 : 0) | (air ? 2 : 0) | (sim.crashed ? 4 : 0));
   }
+  if (!airTipShown && sim.airF === 12 && !sim.crashed) { airTipShown = true; addPop('TIP: GAS IN THE AIR = NOSE UP', '#80deea', 150, 0.75); addPop('LET OFF / BRAKE = NOSE DOWN', '#80deea', 150, 0.75); }
   for (const e of sim.events) {
     if (e.k === 'crash') { const l = CRASH_LINES[e.why] || CRASH_LINES.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
     if (e.k === 'respawn') { debris = []; addPop('REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
@@ -121,7 +122,7 @@ function rideUpdate(inp) {
   if (sim.crashed) updateDebris(debris, groundY);
   Sound.engine(sim.speed, sim.crashed || sim.finished ? 0 : sim.gas, sim.airF > 0, BIKES[bikeIdx].style === 'electric', true);
 }
-let finishAt = 0;
+let finishAt = 0, airTipShown = false;
 
 // ---------------- menus ----------------
 // a screen = rows the stick / arrows move between. Every row can be tapped too.
@@ -435,14 +436,17 @@ function drawHUD() {
   text('BACK', 136, 92, 8, '#8a8fa8', 'left'); text('FWD', 250, 92, 8, '#8a8fa8', 'right');
   ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 70, 110, 24, 5); ctx.fill();
   text(`${Math.round(sim.speed * 6)} KM/H`, 20, 87, 12, '#80deea', 'left');
+  ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(126, 98, 134, 24, 5); ctx.fill();   // rev meter (the rear wheel's spin)
+  text('RPM', 134, 114, 9, '#8a8fa8', 'left'); ctx.fillStyle = '#2a2140'; ctx.fillRect(160, 105, 92, 9);
+  ctx.fillStyle = sim.rev > 0.97 ? '#ff5252' : (sim.rev > 0.75 ? '#ffd740' : '#40c4ff'); ctx.fillRect(160, 105, 92 * clamp(sim.rev, 0, 1), 9);
   ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 98, 110, 24, 5); ctx.fill();
   text('F', 18, 114, 9, '#8a8fa8', 'left'); text('R', 64, 114, 9, '#8a8fa8', 'left');
   [[1, 27], [0, 73]].forEach(([k, xx]) => { ctx.fillStyle = '#2a2140'; ctx.fillRect(xx, 105, 38, 9); ctx.fillStyle = sim.comp[k] > 0.97 ? '#ff5252' : '#76ff03'; ctx.fillRect(xx, 105, 38 * sim.comp[k], 9); });
   if (sim.inWind && windStrength(frame) > 0.55 && !sim.crashed) text('⟵ GUST! LEAN INTO IT', w / 2, 92, 16, `rgba(255,255,255,${0.6 + 0.4 * Math.sin(frame * 0.3)})`);
   popups.forEach((p, i) => {
     const k = p.life / p.max; ctx.globalAlpha = Math.min(1, k * 2.5);
-    text(p.text, w / 2 + 2, 140 + i * 34 - (1 - k) * 20 + 2, Math.round(26 * p.size), '#000');
-    text(p.text, w / 2, 140 + i * 34 - (1 - k) * 20, Math.round(26 * p.size), p.col);
+    const py = 140 + i * 34 - (1 - k) * 20; ctx.font = `bold ${Math.round(26 * p.size)}px monospace`; ctx.textAlign = 'center';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(5,3,13,0.85)'; ctx.strokeText(p.text, w / 2, py); ctx.fillStyle = p.col; ctx.fillText(p.text, w / 2, py);
   });
   ctx.globalAlpha = 1;
   ctx.restore();

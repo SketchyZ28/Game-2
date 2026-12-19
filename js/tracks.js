@@ -13,8 +13,8 @@ function buildPalmValley() {
   b.hills(700, 26, 2, 'dirt');
   // rice terraces: little steps up the hillside
   for (let i = 0; i < 4; i++) { b.slope(90, -36, 'grass'); b.flat(110, 'terrace'); }
+  b.cp();   // top of the terraces: the run down the hill gives speed for the waterfall hop
   b.slope(260, 120, 'dirt').flat(120, 'dirt');
-  b.cp();
   b.ramp(140, -34, 'dirt').gap(140, 220, 40, false).slope(260, 70, 'dirt').flat(140, 'dirt');
   b.hills(480, 30, 1.5, 'dirt');
   b.cp();

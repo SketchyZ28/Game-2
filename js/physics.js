@@ -101,6 +101,16 @@ function createSim(track, bike) {
   const F_SAG = FD.L, F_EXT = F_SAG + 0.3 * TRAVEL_F, F_COMP = F_SAG - 0.7 * TRAVEL_F;   // fork length: normal, fully out, fully in
   const SWING = Math.hypot(AXR.x - PIV.x, AXR.y - PIV.y);
   const R_EXT = 0.3 * TRAVEL_R, R_COMP = -0.7 * TRAVEL_R;   // rear axle height vs normal (+ = drooped)
+  // ---------- ENGINE + WHEEL SPIN ----------
+  // A wheel spinning in the air holds angular momentum. Speeding it up (gas) rotates the bike nose-UP,
+  // slowing it (letting off = engine braking, or the brake) rotates it nose-DOWN. Only the CHANGE in
+  // wheel speed does it: at the rev limiter, or once the wheel has stopped, there's no more effect.
+  const ELEC = bike.style === 'electric';
+  const W_LIMIT = MAXV / WR * 1.3;                        // rev limiter (wheel speed, per substep)
+  const REV_UP = 0.010 * PWR * (ELEC ? 1.6 : 1);           // how fast the engine spins the rear wheel up in the air
+  const ENG_BRAKE = ELEC ? 0.0012 : 0.0035;                // engine braking off the gas (electric minis just coast)
+  const WHEEL_BRAKE = 0.03;                               // brake: stops a spinning wheel quickly
+  const REACT_R = 0.038 * (bike.style === 'goat' ? 1.25 : 1) * (WR / 19) ** 2, REACT_F = REACT_R * 0.6;   // how much the frame reacts (heavier wheels = more)
   const lever = x => { const wf = Math.max(0, Math.min(1, (x + AC) / (2 * AC))); return [1 - wf, wf]; };
   const LEV_F = lever(HEADF.x), LEV_R = lever((PIV.x - 10 * SX) / 1);
 
@@ -110,7 +120,7 @@ function createSim(track, bike) {
     t: 0, started: false, finished: false, faults: 0, flips: 0, bestAir: 0, cpIdx: 0,
     contact: [false, false], normals: [null, null], spin: [0, 0], spinV: [0, 0], wind: 0, inWind: false,
     events: [], speed: 0, gas: 0, lean: 0, body: 0, drive: 0, accS: 0, onSurf: ['dirt', 'dirt'],
-    comp: [0.3, 0.3], bottomed: 0
+    comp: [0.3, 0.3], bottomed: 0, rev: 0
   };
   // the bike frame's position + direction
   function frame() {
@@ -167,13 +177,13 @@ function createSim(track, bike) {
     const sF = (F.x - hx) * dx + (F.y - hy) * dy, av = attachVel(LEV_F);
     const vF = ((F.x - F.px) - av[0]) * dx + ((F.y - F.py) - av[1]) * dy;
     const cmF = F_EXT - sF, deepF = Math.max(0, cmF - 0.7 * TRAVEL_F) / (0.3 * TRAVEL_F);   // last 30% of travel ramps up hard (bottoming resistance)
-    const fF = kF * (cmF + 0.1 * TRAVEL_F) * (1 + 3.5 * deepF * deepF) - cF * vF * (1 + 1.5 * deepF);
+    const fF = kF * (cmF + 0.1 * TRAVEL_F) * (1 + 3.5 * deepF * deepF) - cF * vF * (vF > 0 ? 1.7 : 0.75) * (1 + 1.5 * deepF);   // vF > 0 = extending (rebound)
     if (fF > 0) shove(F, LEV_F, dx, dy, fF);
     // rear: spring pushes the axle down (in bike space) away from the frame
     const [, lyR] = f.toL(R.x, R.y), avR = attachVel(LEV_R);
     const vR = ((R.x - R.px) - avR[0]) * f.nx + ((R.y - R.py) - avR[1]) * f.ny;
     const cmR = R_EXT - lyR, deepR = Math.max(0, cmR - 0.7 * TRAVEL_R) / (0.3 * TRAVEL_R);
-    const fR = kR * (cmR + 0.1 * TRAVEL_R) * (1 + 3.5 * deepR * deepR) - cR * vR * (1 + 1.5 * deepR);
+    const fR = kR * (cmR + 0.1 * TRAVEL_R) * (1 + 3.5 * deepR * deepR) - cR * vR * (vR > 0 ? 1.7 : 0.75) * (1 + 1.5 * deepR);
     if (fR > 0) shove(R, LEV_R, f.nx, f.ny, fR);
   }
   function suspensionLimits() {
@@ -224,7 +234,7 @@ function createSim(track, bike) {
         }
       }
       S.body += (body - S.body) * BS;
-      if (Math.abs(body) > 0.05) { target = body * (air ? 0.038 * HAND : GL); gain = air ? 0.045 * HAND : 0.026; }
+      if (Math.abs(body) > 0.05) { target = body * (air ? 0.042 * HAND : GL); gain = air ? 0.036 * HAND : 0.026; }   // in the air lean is a softer push, so throttle / brake effects still show
       else if (S.kid && alive) {
         // kid mode: gently line the bike up with the ground below
         const gx = md.x, sl = Math.atan2(groundY(gx + 30) - groundY(gx - 30), 60);
@@ -245,6 +255,20 @@ function createSim(track, bike) {
       // a heavy bike: rotation settles on its own unless you're steering it
       dw -= w * (air ? (Math.abs(lean) < 0.05 ? 0.006 : 0) : (Math.abs(lean) < 0.05 ? 0.03 : 0.02));
       if (S.kid && alive && !air) { const a = angle(), gs = Math.atan2(groundY(md.x + 30) - groundY(md.x - 30), 60); if (Math.abs(a - gs) > 0.9) dw = ((gs - a) * 0.05 - w) * 0.2; }
+      // wheels in the air: engine / engine braking / brake change their spin, and the frame reacts the other way
+      if (!S.contact[0]) {
+        const w0 = S.spinV[0]; let w1 = w0;
+        if (gas) w1 = Math.min(W_LIMIT, w1 + REV_UP * gas);
+        else if (w1 > 0) w1 = Math.max(0, w1 - ENG_BRAKE);
+        if (brake && w1 > 0) w1 = Math.max(0, w1 - WHEEL_BRAKE * brake);
+        S.spinV[0] = w1; dw -= (w1 - w0) * REACT_R;   // (dw > 0 = nose down)
+        S.rev = w1 / W_LIMIT;
+      }
+      if (!S.contact[1]) {
+        const w0 = S.spinV[1]; let w1 = w0 > 0 ? Math.max(0, w0 - 0.0004) : w0;
+        if (brake && w1 > 0) w1 = Math.max(0, w1 - WHEEL_BRAKE * brake);
+        S.spinV[1] = w1; dw -= (w1 - w0) * REACT_F;
+      }
       S.accS += (Math.min(1, S.drive / ACC) - S.accS) * 0.05; S.drive = 0;
       if (dw) {
         for (const q of S.p) { const rx = q.x - cx, ry = q.y - cy; q.px -= -ry * dw; q.py -= rx * dw; }
@@ -280,12 +304,14 @@ function createSim(track, bike) {
         if (i === 0 && gas) { if (vt < MAXV) { const v0 = vt; vt = Math.min(MAXV, vt + ACC * gas * (c.s.t === 'rock' ? 0.55 + 0.25 * GRIP : (c.s.t === 'mud' ? 0.4 + 0.3 * GRIP : 1))); S.drive += vt - v0; } }
         if (brake) vt *= 1 - 0.12 * brake * GRIP;
         else if (!(i === 0 && gas)) vt *= c.s.t === 'road' ? 0.9992 : 0.998;
+        if (i === 0 && !gas && !brake && vt > 0.5) vt -= ENG_BRAKE * 0.5;   // engine braking on the ground (a little)
+        if (i === 0) S.rev = Math.min(1, Math.abs(vt / q.r) / W_LIMIT + (gas ? 0.08 : 0));
         vx = nx * vnOut + tx * vt; vy = ny * vnOut + ty * vt;
         q.px = q.x - vx; q.py = q.y - vy;
         S.spinV[i] = vt / q.r;
       } else if (i === 0) {
-        S.spinV[0] = gas ? Math.min(0.35, S.spinV[0] + 0.02) : S.spinV[0] * 0.99;
-      } else S.spinV[1] *= 0.995;
+        // (spin in the air is handled with the engine above)
+      }
       S.spin[i] += S.spinV[i];
     }
     // head / body hitting the ground = crash
