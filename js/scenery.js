@@ -353,6 +353,14 @@ function drawTerrain(t) {
     if (ty === 'hwy' && i % 3 === 0) { ctx.strokeStyle = '#f5f5f5'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x1, y1 + 8); ctx.lineTo(x1 + (x2 - x1) * 0.6, y1 + (y2 - y1) * 0.6 + 8); ctx.stroke(); }
     if (ty === 'street') { ctx.strokeStyle = '#e8b923'; ctx.lineWidth = 1.5; for (const o of [6, 9]) { ctx.beginPath(); ctx.moveTo(x1, y1 + o); ctx.lineTo(x2, y2 + o); ctx.stroke(); } }
         if (ty === 'road' && i % 2 === 0) { ctx.strokeStyle = '#ffd740'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x1, y1 + 9); ctx.lineTo(x1 + (x2 - x1) * 0.5, y1 + (y2 - y1) * 0.5 + 9); ctx.stroke(); }
+    if (ty === 'ice') {   // glassy: a shine along the top, cracks, and a glint that slides past
+      ctx.fillStyle = 'rgba(120,200,245,0.55)'; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x2, y2 + 16); ctx.lineTo(x1, y1 + 16); ctx.fill();   // a clear slab of ice
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x1, y1 + 3); ctx.lineTo(x2, y2 + 3); ctx.stroke();
+      if (i % 3 === 0) { ctx.strokeStyle = 'rgba(70,130,170,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(mx, my + 2); ctx.lineTo(mx + 5, my + 9); ctx.lineTo(mx + 2, my + 14); ctx.moveTo(mx + 5, my + 9); ctx.lineTo(mx + 11, my + 11); ctx.stroke(); }
+      const gl = ((t * 3 + x1 * 0.5) % 600) / 600; if (gl < 0.15) { ctx.fillStyle = `rgba(255,255,255,${0.9 - gl * 6})`; ctx.fillRect(x1 + (x2 - x1) * gl * 6, y1 + 1, 6, 2); }
+    }
+    if (ty === 'snow' && i % 2 === 0) { const sp = Math.sin(t * 0.08 + i * 1.7); if (sp > 0.6) { ctx.fillStyle = `rgba(255,255,255,${sp})`; ctx.fillRect(mx, my + 4, 2, 2); } ctx.fillStyle = 'rgba(160,190,220,0.4)'; ctx.fillRect(mx - 4, my + 8, 3, 2); }
+    if (ty === 'moon' && i % 4 === 0) { ctx.fillStyle = 'rgba(40,40,46,0.5)'; ctx.beginPath(); ctx.ellipse(mx, my + 7, 6, 2, 0, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(mx - 4, my + 8, 8, 1); }
     if (ty === 'sand' && i % 5 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(mx, my + 3, 2, 2); }
     if (ty === 'grave' && i % 4 === 0) { ctx.strokeStyle = '#d500f9'; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x1, y1 + 1); ctx.lineTo(x2, y2 + 1); ctx.stroke(); ctx.globalAlpha = 1; }
   }
@@ -412,7 +420,8 @@ function drawLandmarks(t, cpDone) {
         ctx.fillStyle = `rgba(118,255,3,${0.25 + 0.25 * Math.sin(t * 0.08 + k)})`; ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center'; ctx.fillText('RIP', x, y - 18);
       }
     }
-  } else {   // beach palms by the finish
+  } else if (theme.finish) theme.finish(t);
+  else {   // beach palms by the finish
     for (let k = 0; k < 6; k++) {
       const x = M.finish + 160 + k * 120 + seeded(k + 50) * 40, y = groundY(x); if (!isFinite(y)) continue;
       const lean = (seeded(k + 60) - 0.3) * 40, h = 120 + seeded(k + 70) * 50;

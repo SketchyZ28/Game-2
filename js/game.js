@@ -172,7 +172,7 @@ function rideUpdate(inp) {
   }
   if (finishAt && frame >= finishAt) { finishAt = 0; finishRide(); return; }
   // dust, roost, wind streaks
-  const [R] = sim.p, dustCol = { road: 'rgba(160,160,170,0.5)', grave: 'rgba(150,110,200,0.5)', sand: 'rgba(235,215,170,0.6)', grass: 'rgba(120,170,80,0.5)', terrace: 'rgba(160,220,255,0.6)' }[sim.onSurf[0]] || 'rgba(170,110,70,0.55)';
+  const [R] = sim.p, dustCol = { road: 'rgba(160,160,170,0.5)', grave: 'rgba(150,110,200,0.5)', sand: 'rgba(235,215,170,0.6)', grass: 'rgba(120,170,80,0.5)', terrace: 'rgba(160,220,255,0.6)', snow: 'rgba(255,255,255,0.9)', ice: 'rgba(215,240,255,0.8)', moon: 'rgba(200,200,206,0.6)', hwy: 'rgba(160,160,170,0.5)', street: 'rgba(160,160,170,0.5)' }[sim.onSurf[0]] || 'rgba(170,110,70,0.55)';
   if (sim.contact[0] && sim.speed > 3 && Math.random() < 0.5) puff(R.x - 10, R.y + 16, dustCol, 1, 1, 0.8, 30, 5);
   if (sim.contact[0] && sim.gas && sim.speed < 2.5 && Math.random() < 0.6) puff(R.x - 8, R.y + 14, dustCol, 2, 2, 2, 25, 4);
   if (sim.inWind && Math.random() < 0.6) parts.push({ x: cam.x + W / SC + 20, y: cam.y + Math.random() * H / SC, vx: -9 - Math.random() * 6, vy: 0.3, life: 80, max: 80, col: 'rgba(255,255,255,0.35)', sz: 0, streak: 1, g: 0 });
@@ -352,7 +352,7 @@ function drawWorld(followSim) {
     const span = M.finish + 400, x = (frame * 0.7) % span - 300, gy = groundY(x + W / SC * 0.4);
     cam.x = x; cam.y += ((isFinite(gy) ? gy : 0) - H / SC * 0.6 - cam.y) * 0.03;
   }
-  theme.sky(frame); theme.far(frame); theme.mid(frame);
+  theme.sky(frame); theme.far(frame); theme.mid(frame); if (theme.near) theme.near(frame);
   ctx.save(); ctx.scale(SC, SC); ctx.translate(-cam.x, -cam.y);
   for (const g of M.gaps) if (g.x2 > cam.x - 300 && g.x1 < cam.x + W / SC + 300) drawWaterfall(g, frame);
   drawPonds(frame);

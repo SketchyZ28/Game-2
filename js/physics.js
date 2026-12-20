@@ -134,6 +134,8 @@ function createSim(track, bike) {
   const ENG_BRAKE = ELEC ? 0.0012 : 0.0035;                // engine braking off the gas (electric minis just coast)
   const WHEEL_BRAKE = 0.03;                               // brake: stops a spinning wheel quickly
   const REACT_R = 0.038 * (bike.style === 'goat' ? 1.25 : 1) * (WR / 19) ** 2, REACT_F = REACT_R * 0.6;   // how much the frame reacts (heavier wheels = more)
+  // how well the rear tyre puts the power down on each surface (ice spins up, snow is a little soft)
+  const TRACTION = t => t === 'rock' ? 0.55 + 0.25 * GRIP : t === 'mud' ? 0.4 + 0.3 * GRIP : t === 'pond' ? 0.35 : t === 'ice' ? 0.22 + 0.12 * GRIP : t === 'snow' ? 0.8 + 0.1 * GRIP : t === 'moon' ? 0.85 + 0.1 * GRIP : 1;
   const lever = x => { const wf = Math.max(0, Math.min(1, (x + AC) / (2 * AC))); return [1 - wf, wf]; };
   const LEV_F = lever(HEADF.x), LEV_R = lever((PIV.x - 10 * SX) / 1);
 
@@ -373,10 +375,11 @@ function createSim(track, bike) {
         const vn = vx * nx + vy * ny, tx = -ny, ty = nx;
         let vt = vx * tx + vy * ty;
         const vnOut = vn < 0 ? -vn * 0.05 : vn;
-        if (i === 0 && gas) { if (vt < MAXV) { const v0 = vt; vt = Math.min(MAXV, vt + ACC * gas * (c.s.t === 'rock' ? 0.55 + 0.25 * GRIP : (c.s.t === 'mud' ? 0.4 + 0.3 * GRIP : (c.s.t === 'pond' ? 0.35 : 1)))); S.drive += vt - v0; } }
+        if (i === 0 && gas) { if (vt < MAXV) { const v0 = vt; vt = Math.min(MAXV, vt + ACC * gas * TRACTION(c.s.t)); S.drive += vt - v0; } }
         if (c.s.t === 'pond') { vt *= i === 1 ? 0.993 : 0.996; if (!S.splashF) { S.splashF = 1; S.events.push({ k: 'splash', x: q.x, big: Math.abs(vn) > 1.5 }); } }
-        if (brake) vt *= 1 - 0.12 * brake * GRIP;
-        else if (!(i === 0 && gas)) vt *= c.s.t === 'road' ? 0.9992 : 0.998;
+        const slick = c.s.t === 'ice' ? 0.2 + 0.1 * GRIP : (c.s.t === 'snow' ? 0.75 + 0.1 * GRIP : 1);   // ice: the brakes barely bite
+        if (brake) vt *= 1 - 0.12 * brake * GRIP * slick;
+        else if (!(i === 0 && gas)) vt *= c.s.t === 'road' || c.s.t === 'hwy' ? 0.9992 : (c.s.t === 'ice' ? 0.9997 : (c.s.t === 'snow' ? 0.997 : 0.998));
         if (i === 0 && !gas && !brake && vt > 0.5) vt -= ENG_BRAKE * 0.5;   // engine braking on the ground (a little)
         if (i === 0) S.rev = Math.min(1, Math.abs(vt / q.r) / W_LIMIT + (gas ? 0.08 : 0));
         vx = nx * vnOut + tx * vt; vy = ny * vnOut + ty * vt;

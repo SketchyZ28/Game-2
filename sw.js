@@ -1,8 +1,8 @@
 // Offline support for Throttle Bots.
 // Network first: online you always get the newest build; offline it plays from the saved copy.
-const CACHE = 'throttle-bots-v1';
+const CACHE = 'throttle-bots-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png',
-  './js/core.js', './js/physics.js', './js/tracks.js', './js/riders.js', './js/scenery.js', './js/input.js', './js/haptics.js', './js/audio.js', './js/game.js'];
+  './js/core.js', './js/physics.js', './js/tracks.js', './js/riders.js', './js/scenery.js', './js/worlds.js', './js/input.js', './js/haptics.js', './js/audio.js', './js/game.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

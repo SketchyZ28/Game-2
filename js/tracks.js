@@ -303,6 +303,39 @@ function buildCharmCity() {
   return b.finish(900, 'hwy');
 }
 
+function buildMoonBase() {
+  // low gravity: everything floats. Long kickers into crater bowls, a rolling crater field, and one giant moon jump.
+  const b = makeTrackBuilder();
+  b.flat(480, 'road').sign('MOON BASE', 'LOW GRAVITY ➜').flat(400, 'moon');
+  b.ramp(170, -70, 'moon').slope(900, 300, 'moon').flat(200, 'moon');          // the first float, down into a crater
+  b.slope(600, -230, 'moon').ramp(150, -60, 'moon').slope(1000, 330, 'moon').flat(200, 'moon');   // climb out and kick off the rim
+  b.cp();
+  b.hills(1200, 40, 3, 'moon').flat(120, 'moon').bumps(360, 'rock').flat(200, 'moon');   // the crater field
+  b.ramp(190, -95, 'moon').slope(1200, 380, 'moon').flat(300, 'moon');         // the giant moon jump: room for doubles
+  b.cp();
+  b.slope(500, -180, 'moon').flat(100, 'moon').ramp(140, -50, 'moon').slope(700, 230, 'moon').flat(200, 'moon');
+  b.cp();
+  b.hills(700, 26, 2, 'moon').ramp(160, -70, 'moon').slope(800, 280, 'moon');
+  const tr = b.finish(900, 'moon'); tr.M.grav = 0.4; return tr;
+}
+
+function buildFrostbitePass() {
+  // snow grips almost like dirt; the blue ice doesn't: no traction to climb, no brakes to stop
+  const b = makeTrackBuilder();
+  b.flat(480, 'road').sign('FROSTBITE PASS', 'ICE AHEAD ➜').flat(240, 'snow');
+  b.slope(300, -90, 'snow').flat(200, 'snow').log(14).flat(200, 'snow');
+  b.flat(300, 'ice').flat(200, 'snow');                                       // a frozen puddle: go easy on the gas
+  b.cp();
+  b.slope(400, -140, 'snow').flat(160, 'ice').slope(300, -100, 'snow').flat(160, 'snow');   // an icy step halfway up the climb: carry your speed
+  b.slope(600, 240, 'ice').flat(300, 'ice').ramp(150, -60, 'snow').slope(420, 170, 'snow').flat(120, 'snow');   // sheet ice downhill: the brakes won't save you
+  b.cp();
+  b.bumps(300, 'rock').flat(160, 'snow').drop(80).flat(200, 'snow');
+  b.ramp(160, -70, 'snow').flat(60, 'snow').slope(260, 90, 'snow').flat(700, 'ice').log(12).flat(200, 'snow');   // jump onto the frozen lake
+  b.cp();
+  b.hills(800, 30, 2, 'snow').slope(300, -80, 'snow').flat(120, 'ice').slope(400, 160, 'snow');
+  return b.finish(900, 'snow');
+}
+
 const TRACKS = [
   { id: 'first', name: 'FIRST RIDE', sub: 'SUPER EASY · KIDS', theme: 'tropic', build: buildFirstRide, gold: 420, silver: 600 },
   { id: 'palm', name: 'PALM VALLEY', sub: 'EASY · TROPICAL MORNING', theme: 'tropic', build: buildPalmValley, gold: 900, silver: 1260 },
@@ -311,6 +344,8 @@ const TRACKS = [
   { id: 'water', name: 'WATER SKIP', sub: 'MEDIUM · SKIM THE LAKES', theme: 'tropic', build: buildWaterSkip, gold: 660, silver: 900 },
   { id: 'kelingking', name: 'KELINGKING CLIFFS', sub: 'MEDIUM · DOWN THE RIDGE TO THE BEACH', theme: 'cliffs', build: buildKelingking, gold: 1500, silver: 2040, rev: 2 },
   { id: 'charm', name: 'CHARM CITY', sub: 'MEDIUM · BALTIMORE HIGHWAY · 12 O\'CLOCK', theme: 'city', build: buildCharmCity, gold: 1080, silver: 1440 },
+  { id: 'frost', name: 'FROSTBITE PASS', sub: 'MEDIUM · SNOW + SLIPPERY ICE', theme: 'snow', build: buildFrostbitePass, gold: 900, silver: 1200 },
+  { id: 'moon', name: 'MOON BASE', sub: 'MEDIUM · LOW GRAVITY · BIG FLOATS', theme: 'moon', build: buildMoonBase, gold: 1380, silver: 1860 },
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · HUGE JUMPS', theme: 'sunset', build: buildBigAir, gold: 720, silver: 1020 },
   { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · MOTOCROSS JUMPS', theme: 'sunset', build: buildCanyonDoubles, gold: 840, silver: 1140 },

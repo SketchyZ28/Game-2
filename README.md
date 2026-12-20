@@ -4,6 +4,14 @@ Throttle Bots is a side-view dirtbike trials game starring the Spare Parts Smash
 
 **Play:** https://sketchyz28.github.io/Game-2/ (once GitHub Pages is on)
 
+## Moon Base
+
+Low gravity (40%): you float about four times longer off the same kicker. Long jumps into crater bowls, a rolling crater field and one giant moon jump with room for doubles. Earth hangs in the sky over the moon base.
+
+## Frostbite Pass
+
+Snow grips almost like dirt. The blue ice does not: about a third of the drive and a third of the braking. An icy step on the climb, a sheet-ice downhill and a frozen lake.
+
 ## Charm City (Baltimore)
 
 Elevated highway into downtown Baltimore: long straights for wheelies, a broken overpass to jump, an exit ramp into rowhouse streets, and back up the on-ramp. Hold a wheelie past 75° for **12 O'CLOCK**: full gas, lean back, and cover the rear brake to pull it back down when it goes past the balance point. The rider rests a boot on the left-side brake pedal (red when braking).

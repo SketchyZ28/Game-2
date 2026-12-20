@@ -133,15 +133,30 @@ function drawRig(v, rider, bike, t, opts = {}) {
     capsule(20, -34, 20 + fdx * 30, -34 + fdy * 30, 5, '#cfd8dc');
     capsule(afx - fdx * 22, afy - fdy * 22, afx, afy, st === 'goat' ? 8 : 7, st === 'electric' ? '#4fc3f7' : '#ffb300', '#3e2723');
     ctx.fillStyle = '#263238'; ctx.fillRect(afx - fdx * 22 - 3.5, afy - fdy * 22 - 1, 7, 2.5); }   // fork seal
-  // rear shock: from the frame down to the swingarm. The spring squashes as it compresses.
-  const sbx = -6 + (arx + 6) * 0.38, sby = -13 + (ary + 13) * 0.38, stx = -11, sty = -30;
-  const shL = Math.hypot(sbx - stx, sby - sty), shx = (sbx - stx) / shL, shy = (sby - sty) / shL;
-  capsule(stx, sty, stx + shx * shL * 0.55, sty + shy * shL * 0.55, 5, '#cfd8dc');     // shock body
-  capsule(stx + shx * shL * 0.4, sty + shy * shL * 0.4, sbx, sby, 2.5, '#90a4ae');    // shaft
-  { const c0 = 0.2, c1 = 0.9, n = 5, nx = -shy * 3, ny = shx * 3; ctx.beginPath();   // coil spring
-    for (let k = 0; k <= n * 2; k++) { const u = c0 + (c1 - c0) * k / (n * 2), px = stx + shx * shL * u + (k % 2 ? nx : -nx), py = sty + shy * shL * u + (k % 2 ? ny : -ny); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
-    ctx.strokeStyle = '#15171c'; ctx.lineWidth = 3.2; ctx.stroke(); ctx.strokeStyle = st === 'electric' ? '#4fc3f7' : '#ffb300'; ctx.lineWidth = 1.6; ctx.stroke(); }
-  servo(sbx, sby, 2.2, '#607d8b');
+  // rear shock: a coil-over from the frame down to the swingarm. The damper body is a fixed length;
+  // the chrome shaft slides out of it, and the coil spring (top collar to the bottom perch) squashes as it compresses.
+  { const sbx = -6 + (arx + 6) * 0.38, sby = -13 + (ary + 13) * 0.38, stx = -11.5, sty = -29;
+    const L = Math.hypot(sbx - stx, sby - sty), ux = (sbx - stx) / L, uy = (sby - sty) / L, nx = -uy, ny = ux;
+    const P = (u, s) => [stx + ux * u + nx * s, sty + uy * u + ny * s];
+    const springCol = st === 'electric' ? '#4fc3f7' : (st === 'rocket' ? '#ff5252' : '#ffb300');
+    // lengths are set at normal ride height, so the spring covers the lower 5/8 there and squashes from it
+    const Lr = Math.hypot(-6 + (-35 + 6) * 0.38 - stx, -13 + 13 * 0.38 - sty);
+    const BODY = Math.min(L - 2.5, Lr * 0.6), R = 2.3, c0 = Lr * 0.375, c1 = L - 1.8, n = 5, pitch = (c1 - c0) / n;
+    // piggyback reservoir, tucked behind the shock
+    { const [r0x, r0y] = P(1.2, 3.1), [r1x, r1y] = P(c0 - 1, 3.1); capsule(r0x, r0y, r1x, r1y, 1.7, '#455a64'); ctx.fillStyle = '#cfd8dc'; ctx.beginPath(); ctx.arc(r0x, r0y, 1, 0, 7); ctx.fill(); }
+    // back half of each coil (dark, behind the body)
+    ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(20,20,24,0.9)'; ctx.lineWidth = 1.5;
+    for (let k = 0; k < n; k++) { const u = c0 + k * pitch; const [ax, ay] = P(u + pitch * 0.5, R), [bx, by] = P(u + pitch, -R); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
+    capsule(...P(BODY - 1, 0), sbx, sby, 1.4, '#e0e6ea');                 // chrome shaft
+    capsule(stx, sty, ...P(BODY, 0), 3.4, '#2b3238', '#111');            // damper body
+    { const [hx, hy] = P(1.6, 0); ctx.strokeStyle = '#90a4ae'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(hx + nx * 2.2, hy + ny * 2.2); ctx.lineTo(hx - nx * 2.2, hy - ny * 2.2); ctx.stroke(); }
+    // spring collars: the threaded preload collar at the top, the perch at the bottom
+    for (const [u, w] of [[c0 - 0.6, R + 0.7], [c1 + 0.5, R + 0.4]]) { const [ax, ay] = P(u, w), [bx, by] = P(u, -w); ctx.strokeStyle = '#111'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 1.4; ctx.stroke(); }
+    // front half of each coil (bright, over the body)
+    for (let k = 0; k < n; k++) { const u = c0 + k * pitch; const [ax, ay] = P(u, -R), [bx, by] = P(u + pitch * 0.5, R);
+      ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.strokeStyle = springCol; ctx.lineWidth = 1.2; ctx.stroke(); }
+    servo(stx, sty, 1.8, '#78909c'); servo(sbx, sby, 1.8, '#607d8b'); }   // mounting eyes
   // plastics: tank, rear fender, front fender
   ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(-6, -30); ctx.quadraticCurveTo(6, st === 'rocket' ? -45 : -42, 18, -34); ctx.lineTo(12, -24); ctx.lineTo(-6, -24); ctx.closePath(); ctx.fill(); ctx.stroke();
