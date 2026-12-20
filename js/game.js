@@ -67,6 +67,7 @@ function demoStep() {
 // ---------------- ride ----------------
 function startRide() {
   Sound.music(trackDef.theme); Sound.init();
+  HAND_EASY = trackDef.mode === 'wheelie' || trackDef.id === 'charm';
   Store.set('track', trackIdx); Store.set('rider', riderIdx); Store.set('bike', bikeIdx); Store.set('assist', assist);
   sim = createSim(track, tunedBike(BIKES[bikeIdx])); sim.kid = assist;
   ghost = loadGhost(trackDef.id);

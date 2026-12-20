@@ -24,11 +24,16 @@ const STAT_NAMES = [['power', 'POWER'], ['speed', 'TOP SPEED'], ['grip', 'GRIP']
 
 // a "view" of a bike for drawing: works for the live rider and for ghosts
 function simView(sim) {
-  const [R, F] = sim.p, f = sim.frame();
+  const [R, F] = sim.p, f = sim.frame(), up = wheelieUp(sim);
+  const hold = up > (HAND_EASY ? 0.7 : 1.24) && sim.speed > 1 && !sim.crashed;
+  sim.handT = hold ? Math.min(60, (sim.handT || 0) + 1) : Math.max(0, (sim.handT || 0) - 4);   // ~3/4 s held, then the hand eases off over 1/4 s
   return { R: { x: R.x, y: R.y }, F: { x: F.x, y: F.y }, O: { x: f.ox, y: f.oy }, a: sim.angle(), spin: [sim.spin[0], sim.spin[1]], body: sim.body, speed: sim.speed,
     air: !sim.contact[0] && !sim.contact[1], airF: sim.airF, gas: sim.gas && !sim.crashed ? 1 : 0, crashed: !!sim.crashed, comp: sim.comp, jet: sim.jet > 0, jetOn: sim.jetOn,
-    brake: sim.brakeIn || 0, up: wheelieUp(sim) };
+    brake: sim.brakeIn || 0, up, hand: clamp(((sim.handT || 0) - 45) / 15, 0, 1) };
 }
+// on the 12 o'clock levels (Wheelie Park, Charm City) the hand comes off the bars sooner: a wheelie past ~40 degrees
+// held for 3/4 of a second. Elsewhere only way up high (~71 degrees).
+let HAND_EASY = false;
 // how high the front is up in a wheelie (radians above the ground's slope), 0 when not wheelieing
 function wheelieUp(sim) {
   if (!sim.contact[0] || sim.contact[1]) return 0;
@@ -217,16 +222,19 @@ function drawRig(v, rider, bike, t, opts = {}) {
     ctx.restore();
     // near hand: on the bars, or (way up high, holding steady) off the bars waving, like the riders in the photos
     let hand = grip;
-    if (hi > 0.85 && (v.speed || 0) > 1) {
+    const off = v.hand != null ? v.hand : (hi > 0.85 && (v.speed || 0) > 1 ? 1 : 0);   // 0 = on the bar, 1 = off and waving
+    if (off > 0) {
       const wave = Math.sin(t * 0.12) * 0.5, ww = [-Math.sin(0.9 + wave), -Math.cos(0.9 + wave) * 0.4 + 0.6];   // out to the side and down-ish, swinging
-      const ca2 = Math.cos(-a), sa2 = Math.sin(-a); hand = [sh[0] + (ww[0] * ca2 - ww[1] * sa2) * 28, sh[1] + (ww[0] * sa2 + ww[1] * ca2) * 28];
+      const ca2 = Math.cos(-a), sa2 = Math.sin(-a), wx = sh[0] + (ww[0] * ca2 - ww[1] * sa2) * 28, wy = sh[1] + (ww[0] * sa2 + ww[1] * ca2) * 28;
+      const e = off * off * (3 - 2 * off);   // ease it off the bar and back
+      hand = [grip[0] + (wx - grip[0]) * e, grip[1] + (wy - grip[1]) * e];
     }
     const e1 = ik(sh[0], sh[1], hand[0], hand[1], 15, 15, 1);
     servo(sh[0], sh[1], 4.5);
     capsule(sh[0], sh[1], e1[0], e1[1], 6, '#90a4ae'); capsule(e1[0], e1[1], hand[0], hand[1], 5.5, '#90a4ae');
     capsule(e1[0] + 1, e1[1] + 1.5, hand[0] - 1, hand[1] + 1.5, 1.2, neon, 'rgba(0,0,0,0)');
     servo(e1[0], e1[1], 3.4);
-    ctx.fillStyle = hand === grip ? '#263238' : neon; ctx.beginPath(); ctx.arc(hand[0], hand[1], 3.4, 0, 7); ctx.fill();
+    ctx.fillStyle = off < 0.5 ? '#263238' : neon; ctx.beginPath(); ctx.arc(hand[0], hand[1], 3.4, 0, 7); ctx.fill();
   }
   ctx.restore();
   if (opts.tag && !v.crashed) {
