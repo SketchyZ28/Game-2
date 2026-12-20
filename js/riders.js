@@ -25,14 +25,15 @@ const STAT_NAMES = [['power', 'POWER'], ['speed', 'TOP SPEED'], ['grip', 'GRIP']
 // a "view" of a bike for drawing: works for the live rider and for ghosts
 function simView(sim) {
   const [R, F] = sim.p, f = sim.frame(), up = wheelieUp(sim);
-  const hold = up > (HAND_EASY ? 0.7 : 1.24) && sim.speed > 1 && !sim.crashed;
-  sim.handT = hold ? Math.min(60, (sim.handT || 0) + 1) : Math.max(0, (sim.handT || 0) - 4);   // ~3/4 s held, then the hand eases off over 1/4 s
+  const hold = up > (HAND_EASY ? 0.5 : 1.24) && sim.speed > 1 && !sim.crashed;
+  // ~0.4 s held and the hand starts to come off; a quick dip (a bump, a correction) only slows it down, it doesn't start over
+  sim.handT = hold ? Math.min(45, (sim.handT || 0) + 1) : Math.max(0, (sim.handT || 0) - (up > 0.2 ? 0.7 : 3));
   return { R: { x: R.x, y: R.y }, F: { x: F.x, y: F.y }, O: { x: f.ox, y: f.oy }, a: sim.angle(), spin: [sim.spin[0], sim.spin[1]], body: sim.body, speed: sim.speed,
     air: !sim.contact[0] && !sim.contact[1], airF: sim.airF, gas: sim.gas && !sim.crashed ? 1 : 0, crashed: !!sim.crashed, comp: sim.comp, jet: sim.jet > 0, jetOn: sim.jetOn,
-    brake: sim.brakeIn || 0, up, hand: clamp(((sim.handT || 0) - 45) / 15, 0, 1) };
+    brake: sim.brakeIn || 0, up, hand: clamp(((sim.handT || 0) - 25) / 12, 0, 1) };
 }
-// on the 12 o'clock levels (Wheelie Park, Charm City) the hand comes off the bars sooner: a wheelie past ~40 degrees
-// held for 3/4 of a second. Elsewhere only way up high (~71 degrees).
+// on the 12 o'clock levels (Wheelie Park, Charm City) the hand comes off the bars sooner: a wheelie past ~30 degrees
+// held for about 0.4 s. Elsewhere only way up high (~71 degrees).
 let HAND_EASY = false;
 // how high the front is up in a wheelie (radians above the ground's slope), 0 when not wheelieing
 function wheelieUp(sim) {
