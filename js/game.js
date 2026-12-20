@@ -23,7 +23,7 @@ function loadTrack(i) {
 
 // ---------------- leaderboard + ghosts ----------------
 const score = r => r.t + r.f * 300;   // every fault costs 5 seconds
-function board(id) { const d = TRACKS.find(t => t.id === id), rv = (d && d.rev) || 1; return Store.get('lb_' + id, []).filter(e => (e.rev || 1) === rv); }
+function board(id) { const d = TRACKS.find(t => t.id === id), rv = (d && d.rev) || 1; return Store.get('lb_' + id, []).filter(e => (e.rev || 1) === rv && e.t > 0); }   // (t > 0: drops bogus instant finishes from an old bug)
 function addToBoard(id, entry) {
   entry.rev = trackRev();
   const b = board(id); b.push(entry); b.sort((a, c) => (id === 'wheelie' ? (c.wh || 0) - (a.wh || 0) : 0) || (id === 'flips' ? (c.pts || 0) - (a.pts || 0) : 0) || score(a) - score(c));
@@ -75,6 +75,7 @@ function startRide() {
   wh = { on: false, f: 0, x0: 0, grace: 0, best: 0, bestM: 0, hi: 0, bestHi: 0, ang: 0 };
   tricks = { pts: 0, perfect: 0, pending: 0 };
   debris = []; popups = []; parts = []; wakes = [];
+  finishAt = 0;   // a finish from a ride you quit during the finish celebration must not end this one
   state = 'ride';
   if (Input.tilt.on) { Input.tiltCenter(); addPop('TILT CENTRED: HOLD HOW YOU LIKE', '#80deea', 90, 0.7); }
   try { if (navigator.wakeLock && !wakeLock) navigator.wakeLock.request('screen').then(l => { wakeLock = l; l.addEventListener('release', () => { wakeLock = null; }); }).catch(() => {}); } catch (e) {}
@@ -91,6 +92,7 @@ function medalFor(t, f) {
   return ['BRONZE', '#d4884a'];
 }
 function finishRide() {
+  if (!sim || !sim.finished || sim.t <= 0) return;   // only a real finish counts
   const wm = trackDef.mode === 'wheelie';
   endWheelie();
   const entry = { rider: RIDERS[riderIdx].id, bike: BIKES[bikeIdx].id, t: sim.t, f: sim.faults, kid: assist, flips: sim.flips, wh: +(wh.best / 60).toFixed(2), whm: Math.round(wh.bestM), perf: tricks.perfect, pts: tricks.pts, twelve: +(Math.max(wh.bestHi || 0, wh.hi || 0) / 60).toFixed(1) };
