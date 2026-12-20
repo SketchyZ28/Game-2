@@ -550,18 +550,20 @@ function drawSkyRoute(t, simT, ringsGot) {
     ctx.restore();
     ctx.fillStyle = '#00e5ff'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'center'; ctx.fillText('JETPACK', j.x, y - 40);
   }
-  // saw drones
+  // storm clouds: dark puffs that drift up and down, crackling with lightning (they zap you, they don't crash you)
   for (const hz of M.hazards) {
-    if (!inView(hz.x - 60, hz.x + 60)) continue;
-    const y = hz.y + Math.sin(simT * hz.spd) * hz.amp;
-    ctx.strokeStyle = 'rgba(255,82,82,0.25)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hz.x, hz.y - hz.amp - 30); ctx.lineTo(hz.x, hz.y + hz.amp + 30); ctx.stroke(); ctx.setLineDash([]);
-    ctx.save(); ctx.translate(hz.x, y); ctx.rotate(t * 0.4);
-    ctx.fillStyle = '#b0bec5'; ctx.beginPath(); for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, rr2 = hz.r + (k % 2 ? 0 : 7); ctx.lineTo(Math.cos(a) * rr2, Math.sin(a) * rr2); } ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#546e7a'; ctx.beginPath(); ctx.arc(0, 0, hz.r * 0.55, 0, 7); ctx.fill();
-    ctx.restore();
-    ctx.fillStyle = '#263238'; rr(hz.x - 18, y - hz.r - 16, 36, 10, 4); ctx.fill();
-    ctx.strokeStyle = '#90a4ae'; ctx.lineWidth = 2; const sp = Math.sin(t * 1.3) * 16; ctx.beginPath(); ctx.moveTo(hz.x - sp, y - hz.r - 18); ctx.lineTo(hz.x + sp, y - hz.r - 18); ctx.stroke();
-    ctx.fillStyle = Math.floor(t / 10) % 2 ? '#ff1744' : '#b71c1c'; ctx.beginPath(); ctx.arc(hz.x, y, 5, 0, 7); ctx.fill();
+    if (!inView(hz.x - 90, hz.x + 90)) continue;
+    const y = hz.y + Math.sin(simT * hz.spd) * hz.amp, r = hz.r;
+    ctx.fillStyle = 'rgba(55,60,80,0.92)';
+    for (const [dx, dy, k] of [[-0.9, 0.2, 0.62], [-0.35, -0.35, 0.8], [0.35, -0.25, 0.75], [0.9, 0.2, 0.6], [0, 0.25, 0.85]]) { ctx.beginPath(); ctx.arc(hz.x + dx * r, y + dy * r, r * k, 0, 7); ctx.fill(); }
+    ctx.fillStyle = 'rgba(140,150,175,0.35)'; ctx.beginPath(); ctx.arc(hz.x - 0.3 * r, y - 0.5 * r, r * 0.45, 0, 7); ctx.fill();
+    const fl = (Math.floor(t / 6) + Math.round(hz.x)) % 9;
+    if (fl < 2) {   // a lightning crackle
+      ctx.strokeStyle = fl ? '#fff59d' : '#ffffff'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.beginPath();
+      let lx = hz.x + (seeded(Math.floor(t / 6)) - 0.5) * r, ly = y + r * 0.5; ctx.moveTo(lx, ly);
+      for (let k = 0; k < 4; k++) { lx += (seeded(k + Math.floor(t / 6) * 7) - 0.5) * 22; ly += 14; ctx.lineTo(lx, ly); } ctx.stroke();
+      ctx.fillStyle = 'rgba(255,250,200,0.18)'; ctx.beginPath(); ctx.arc(hz.x, y, r * 1.6, 0, 7); ctx.fill();
+    }
   }
 }
 function drawJetpackShape(x, y, s, flame, t) {
