@@ -141,22 +141,23 @@ function rideUpdate(inp) {
   if (!airTipShown && sim.airF === 12 && !sim.crashed) { airTipShown = true; addPop('TIP: GAS IN THE AIR = NOSE UP', '#80deea', 150, 0.75); addPop('LET OFF / BRAKE = NOSE DOWN', '#80deea', 150, 0.75); }
   wheelieUpdate();
   for (const e of sim.events) {
-    if (e.k === 'crash') { tricks.pending = 0; const l = CRASH_LINES[e.why] || CRASH_LINES.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
+    if (e.k === 'crash') { tricks.pending = 0; Haptics.hit('crash'); const l = CRASH_LINES[e.why] || CRASH_LINES.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
     if (e.k === 'respawn') { debris = []; addPop('REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
-    if (e.k === 'splash') { const pd = sim.pondAt(e.x); if (pd) for (let k = 0; k < (e.big ? 30 : 16); k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * (e.big ? 7 : 4), life: 40, max: 40, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); Sound.noise(0.25, 0.1, 2500); }
+    if (e.k === 'splash') { Haptics.hit('land', e.big ? 0.5 : 0.2); const pd = sim.pondAt(e.x); if (pd) for (let k = 0; k < (e.big ? 30 : 16); k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * (e.big ? 7 : 4), life: 40, max: 40, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); Sound.noise(0.25, 0.1, 2500); }
     if (e.k === 'sink') { addPop('TOO SLOW! SINKING!', '#40c4ff', 70, 0.9); Sound.blip(160, 0.3, 'sine', 0.08); }
-    if (e.k === 'jetpack') { addPop(e.had ? 'JETPACK REFUELLED!' : 'JETPACK!', '#00e5ff', 90, 1.3); if (!e.had) addPop('LEAN BACK + GAS TO FLY', '#ffffff', 120, 0.8); Sound.blip(660, 0.1, 'triangle'); setTimeout(() => Sound.blip(990, 0.2, 'triangle'), 100); }
-    if (e.k === 'ring') { addPop('+ FUEL', '#ffd740', 45, 0.9); Sound.blip(1200, 0.08, 'triangle'); }
+    if (e.k === 'jetpack') { Haptics.hit('big'); addPop(e.had ? 'JETPACK REFUELLED!' : 'JETPACK!', '#00e5ff', 90, 1.3); if (!e.had) addPop('LEAN BACK + GAS TO FLY', '#ffffff', 120, 0.8); Sound.blip(660, 0.1, 'triangle'); setTimeout(() => Sound.blip(990, 0.2, 'triangle'), 100); }
+    if (e.k === 'ring') { Haptics.hit('tap'); addPop('+ FUEL', '#ffd740', 45, 0.9); Sound.blip(1200, 0.08, 'triangle'); }
     if (e.k === 'flip') { tricks.pending += e.n * 100 * (e.n > 1 ? e.n : 1); addPop(`${e.n > 1 ? e.n + 'x ' : ''}${e.back ? 'BACKFLIP' : 'FRONTFLIP'}!`, '#ea80fc', 70, 1); Sound.blip(520, 0.12, 'triangle'); setTimeout(() => Sound.blip(780, 0.15, 'triangle'), 90); }
     if (e.k === 'air') { tricks.pts += Math.round(e.f / 6); addPop(`BIG AIR ${(e.f / 60).toFixed(1)}s`, '#40c4ff', 55, 0.8); }
     if (e.k === 'land') {
+      Haptics.hit(e.d < 0.14 ? 'big' : 'land', Math.min(1, e.f / 100) * (e.d > 0.38 ? 1.3 : 0.8));
       // how well you matched the landing slope (degrees off)
       const deg = Math.round(e.d * 180 / Math.PI);
       if (e.d < 0.14) { tricks.perfect++; tricks.pts += 50 + tricks.pending; tricks.pending = 0; addPop(`PERFECT LANDING · ${deg}°`, '#76ff03', 70, 0.85); Sound.blip(1320, 0.1, 'triangle'); }
       else if (e.d < 0.38) { tricks.pts += tricks.pending; tricks.pending = 0; addPop(`NICE LANDING · ${deg}° ${e.nose ? 'nose low' : 'nose high'}`, '#ffd740', 60, 0.75); }
       else { tricks.pts += Math.round(tricks.pending / 2); tricks.pending = 0; addPop(`SKETCHY! ${deg}° ${e.nose ? 'NOSE DOWN' : 'NOSE UP'}`, '#ff8a65', 60, 0.75); }
     }
-    if (e.k === 'cp') {
+    if (e.k === 'cp') { Haptics.hit('tap');
       if (e.n !== 'SKY') rec.cpT[e.n - 1] = sim.t;
       const gt = e.n !== 'SKY' && ghost && ghost.cpT && ghost.cpT[e.n - 1];
       if (gt) { const d = (sim.t - gt) / 60; addPop(`CHECKPOINT ${e.n}  ${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`, d <= 0 ? '#76ff03' : '#ff8a65', 70, 0.9); }
@@ -177,6 +178,13 @@ function rideUpdate(inp) {
   }
   if (sim.jetOn) { const f = sim.frame(); for (let k = 0; k < 2; k++) parts.push({ x: f.ox - f.ux * 18 + f.nx * 30, y: f.oy - f.uy * 18 + f.ny * 30 - 40, vx: f.nx * 4 + (Math.random() - 0.5), vy: f.ny * 4 + Math.random(), life: 22, max: 22, col: Math.random() < 0.5 ? '#ff9100' : '#ffd740', sz: 3.5, g: 0 }); if (frame % 5 === 0) Sound.noise(0.1, 0.05, 900); }
   wakes.forEach(w => w.life--); wakes = wakes.filter(w => w.life > 0);
+  // continuous buzz: locked brakes on the ground, jetpack thrust, skimming water
+  const onGround = sim.contact[0] || sim.contact[1];
+  if (sim.bottomed === 7) Haptics.hit('bottom');
+  if (!sim.crashed && !sim.finished && r.brake > 0.5 && onGround && sim.speed > 1.2) Haptics.hold(0.55 * Math.min(1, sim.speed / 4), 'brake');
+  else if (sim.jetOn) Haptics.hold(0.35, 'jet');
+  else if ((sim.skim[0] && sim.contact[0]) || (sim.skim[1] && sim.contact[1])) Haptics.hold(0.3, 'water');
+  else Haptics.hold(0);
   if (sim.crashed) updateDebris(debris, groundY);
   Sound.engine(sim.speed, sim.crashed || sim.finished ? 0 : sim.gas, sim.airF > 0, BIKES[bikeIdx].style === 'electric', true);
 }
@@ -186,7 +194,7 @@ let finishAt = 0, airTipShown = false, wakeLock = null, wakes = [], tricks = { p
 // a screen = rows the stick / arrows move between. Every row can be tapped too.
 let screen = null, focus = 0, hits = [], setup = null;
 function openScreen(name) {
-  state = name; focus = 0; screen = SCREENS[name](); setup = null;
+  state = name; focus = 0; screen = SCREENS[name](); setup = null; Haptics.hold(0); Haptics.stopAll();
   if (name !== 'ride') Sound.engine(0, 0, false, false, false);
 }
 const SCREENS = {
@@ -194,6 +202,7 @@ const SCREENS = {
     { label: 'RIDE', ok: () => openScreen('track') },
     { label: 'CONTROLLER SETUP', ok: () => openScreen('setup') },
     { label: 'TOUCH & TILT (iPad / phone)', ok: () => openScreen('tilt') },
+    { label: 'VIBRATION & RUMBLE', ok: () => openScreen('haptics') },
     { label: 'RECORDS', ok: () => openScreen('records') },
     { label: () => 'SOUND: ' + (Sound.muted ? 'OFF' : 'ON'), ok: () => Sound.toggle() }
   ] }),
@@ -233,6 +242,12 @@ const SCREENS = {
   ] }),
   records: () => ({ title: 'RECORDS', back: () => openScreen('title'), rows: [
     { carousel: 'records', label: () => TRACKS[trackIdx].name, left: () => loadTrack((trackIdx + TRACKS.length - 1) % TRACKS.length), right: () => loadTrack((trackIdx + 1) % TRACKS.length) },
+    { label: 'BACK', ok: () => openScreen('title') }
+  ] }),
+  haptics: () => ({ title: 'VIBRATION & RUMBLE', sub: () => Haptics.status(), back: () => openScreen('title'), rows: [
+    { label: () => 'VIBRATION: ' + (Haptics.cfg.on ? 'ON' : 'OFF'), ok: () => Haptics.set('on', !Haptics.cfg.on), left: () => Haptics.set('on', !Haptics.cfg.on), right: () => Haptics.set('on', !Haptics.cfg.on) },
+    { label: () => 'STRENGTH: ' + ['', 'LIGHT', 'MEDIUM', 'STRONG'][Haptics.cfg.strength] + '  ◀ ▶', left: () => Haptics.set('strength', Math.max(1, Haptics.cfg.strength - 1)), right: () => Haptics.set('strength', Math.min(3, Haptics.cfg.strength + 1)), ok: () => Haptics.set('strength', Haptics.cfg.strength % 3 + 1) },
+    { label: 'TEST IT', ok: () => Haptics.test() },
     { label: 'BACK', ok: () => openScreen('title') }
   ] }),
   tilt: () => ({ title: 'TOUCH & TILT', sub: () => Input.tilt.mode === 'wheel' ? 'turn the iPad like a steering wheel to lean' : 'tip the top of the iPad away to lean forward, toward you to lean back', back: () => openScreen('title'), compact: true, preview: drawTiltPreview, rows: [

@@ -32,11 +32,12 @@ const Sound = (function () {
   function engine(speed, rev, air, electric, on) {
     if (!eng || !AC) return;
     const now = AC.currentTime;
-    if (electric !== eng.electric) { eng.o1.type = electric ? 'triangle' : 'sawtooth'; eng.o2.type = electric ? 'sine' : 'square'; eng.o2.detune.value = electric ? 1200 : -1200; eng.electric = electric; }
-    const f = electric ? 180 + speed * 45 + rev * 60 : 45 + speed * 9 + rev * 30 + (air && rev ? 40 : 0);
+    // electric: a soft low hum (sine + a warm triangle an octave down), not a whine
+    if (electric !== eng.electric) { eng.o1.type = electric ? 'sine' : 'sawtooth'; eng.o2.type = electric ? 'triangle' : 'square'; eng.o2.detune.value = -1200; eng.electric = electric; }
+    const f = electric ? 85 + speed * 20 + rev * 25 : 45 + speed * 9 + rev * 30 + (air && rev ? 40 : 0);
     eng.o1.frequency.setTargetAtTime(f, now, 0.05); eng.o2.frequency.setTargetAtTime(f, now, 0.05);
-    eng.f.frequency.setTargetAtTime(electric ? 2400 : 400 + rev * 900, now, 0.08);
-    const vol = electric ? 0.008 + rev * 0.014 + speed * 0.001 : 0.025 + rev * 0.03;
+    eng.f.frequency.setTargetAtTime(electric ? 500 + speed * 40 : 400 + rev * 900, now, 0.08);
+    const vol = electric ? 0.012 + rev * 0.012 : 0.025 + rev * 0.03;
     eng.g.gain.setTargetAtTime(muted || !on ? 0 : vol, now, 0.1);
   }
   return {

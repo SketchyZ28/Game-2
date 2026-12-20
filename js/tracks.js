@@ -245,23 +245,37 @@ function buildCanyonDoubles() {
 }
 
 function buildKelingking() {
-  // Inspired by Kelingking Beach, Nusa Penida: along the cliff-top path, then the steep
-  // ridge trail down to the beach (wooden steps, roots, rock), finishing through the shallows.
+  // Inspired by Kelingking Beach, Nusa Penida: a long cliff-top path, the steep ridge trail
+  // down to the beach (wooden steps, roots, rock, a landslide), then the beach and the shallows.
   const b = makeTrackBuilder();
+  // --- the cliff-top path ---
   b.flat(480, 'path').sign('KELINGKING', 'CLIFF TRAIL ➜').flat(200, 'path');
   b.hills(500, 12, 2, 'path').log(10, 'rock').flat(120, 'path').log(12, 'rock').flat(160, 'path');
-  b.slope(260, -70, 'path').flat(220, 'path');                     // the viewpoint
+  b.slope(200, 50, 'path').bridge(260).flat(80, 'path');           // bamboo bridge over a ravine
+  b.slope(260, -90, 'path').flat(80, 'path').stairs(5, -14, 40).flat(120, 'path');   // up the steps to the first viewpoint
   b.cp();
-  b.slope(160, 40, 'path').stairs(10, 14, 40);                     // over the edge: down the ridge
+  b.hills(460, 16, 1.5, 'path').bumps(200).flat(100, 'path');
+  b.ramp(110, -30, 'path').flat(40, 'path').slope(220, 70, 'path').flat(140, 'path');   // little kicker along the cliff
+  b.slope(240, -80, 'path').flat(220, 'path');                     // the big viewpoint over the headland
+  b.cp();
+  // --- down the ridge ---
+  b.slope(160, 40, 'path').stairs(10, 14, 40);
   b.slope(220, 80, 'path').flat(60, 'path').stairs(8, 18, 44);
   b.slope(140, 50, 'rock').log(14).flat(80, 'path');
+  b.stairs(4, -16, 44).flat(60, 'path').stairs(6, 18, 42);          // a short climb, then down again
   b.cp();
   b.ramp(90, -24, 'path').flat(20, 'path').drop(70).slope(160, 60, 'path');   // landslide step-down
   b.stairs(12, 20, 42).slope(180, 70, 'path').flat(60, 'path');
   b.slope(120, -40, 'rock').bumps(200).slope(260, 130, 'path').stairs(8, 22, 40);
+  b.log(16).flat(60, 'path').stairs(6, 20, 40).slope(200, 70, 'rock').flat(80, 'path');
   b.cp();
   b.slope(300, 140, 'path').stairs(6, 16, 46).slope(260, 90, 'path').flat(140, 'sand');   // nearly at the beach
-  b.flat(200, 'sand').pond(480, 70).flat(160, 'sand');             // splash through the turquoise shallows
+  // --- the beach ---
+  b.flat(200, 'sand').pond(420, 70).flat(160, 'sand');             // splash through the shallows
+  b.cp();
+  b.hills(400, 10, 2, 'sand').log(14, 'rock').flat(100, 'sand').bumps(160).flat(160, 'sand');
+  b.ramp(120, -36, 'sand').flat(60, 'sand').slope(200, 36, 'sand');   // sand kicker
+  b.flat(120, 'sand').pond(520, 70).flat(200, 'sand');             // the long turquoise shallows to the finish
   return b.finish(900, 'sand');
 }
 
@@ -271,7 +285,7 @@ const TRACKS = [
   { id: 'terrace', name: 'TERRACE CLIMB', sub: 'MEDIUM · CLIMBING + PADDIES', theme: 'tropic', build: buildTerraceClimb, gold: 900, silver: 1260 },
   { id: 'rock', name: 'ROCK GARDEN', sub: 'MEDIUM · TECHNICAL + RIVER', theme: 'tropic', build: buildRockGarden, gold: 780, silver: 1080 },
   { id: 'water', name: 'WATER SKIP', sub: 'MEDIUM · SKIM THE LAKES', theme: 'tropic', build: buildWaterSkip, gold: 660, silver: 900 },
-  { id: 'kelingking', name: 'KELINGKING CLIFFS', sub: 'MEDIUM · DOWN THE RIDGE TO THE BEACH', theme: 'cliffs', build: buildKelingking, gold: 690, silver: 960 },
+  { id: 'kelingking', name: 'KELINGKING CLIFFS', sub: 'MEDIUM · DOWN THE RIDGE TO THE BEACH', theme: 'cliffs', build: buildKelingking, gold: 1500, silver: 2040, rev: 2 },
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · HUGE JUMPS', theme: 'sunset', build: buildBigAir, gold: 720, silver: 1020 },
   { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · MOTOCROSS JUMPS', theme: 'sunset', build: buildCanyonDoubles, gold: 840, silver: 1140 },
