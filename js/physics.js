@@ -42,6 +42,16 @@ function makeTrackBuilder() {
       e(px, py + 22, px + 10, py, t); e(px + 10, py, px + len - 10, py, t); e(px + len - 10, py, px + len, py + 22, t); e(px + len, py + 22, px, py + 22, 'under');
       return B;
     },
+    // a climbing tier (absolute position): a floating ledge with a kicker at its far end to launch you UP to the next one
+    tier(px, py, len, kickLen = 120, kickH = 45, t = 'tier') {
+      const e = (x1, y1, x2, y2, tt) => M.extraSegs.push({ x1, y1, x2, y2, t: tt });
+      const f = px + len - kickLen;
+      e(px, py + 22, px + 12, py, t); e(px + 12, py, f, py, t);
+      let lx = f, ly = py; for (let k = 1; k <= 6; k++) { const u = k / 6, nx = f + kickLen * u, ny = py - kickH * u * u; e(lx, ly, nx, ny, t); lx = nx; ly = ny; }
+      e(lx, ly, lx, py + 22, 'under'); e(lx, py + 22, px, py + 22, 'under');
+      M.tiers = M.tiers || []; M.tiers.push({ x1: px, x2: px + len, y: py, f, kickH, lip: ly });
+      return B;
+    },
     jetpack(px, py) { M.jetpacks.push({ x: px, y: py }); return B; },
     ring(px, py) { M.rings.push({ x: px, y: py, r: 46 }); return B; },
     hazard(px, py, amp = 60, spd = 0.03) { M.hazards.push({ x: px, y: py, amp, spd, r: 26 }); return B; },
@@ -457,7 +467,7 @@ function createSim(track, bike) {
     const sk = T.M.skyCps;
     while (S.skyIdx < sk.length && md.x > sk[S.skyIdx].x + 120) S.skyIdx++;   // skipped
     if (S.skyIdx < sk.length && !S.crashed) { const c = sk[S.skyIdx]; if (md.x > c.x && md.y < c.y + 30 && md.y > c.y - 200) { S.skyIdx++; S.lastCp = c; S.events.push({ k: 'cp', n: 'SKY' }); } }
-    if (!S.finished && !S.crashed && md.x > T.M.finish) { S.finished = true; S.events.push({ k: 'finish' }); }
+    if (!S.finished && !S.crashed && md.x > T.M.finish && (T.M.finishY == null || md.y < T.M.finishY + 40)) { S.finished = true; S.events.push({ k: 'finish' }); }
     if (S.bottomed > 0) S.bottomed--;
     if (S.crashed) { S.crashed++; if (S.crashed > 80) respawn(); }
     return S;

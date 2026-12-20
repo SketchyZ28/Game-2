@@ -432,7 +432,7 @@ function drawLandmarks(t, cpDone) {
     }
   }
   // finish arch
-  const fx = M.finish, fy = groundY(fx);
+  const fx = M.finish, fy = M.finishY != null ? M.finishY : groundY(fx);
   ctx.fillStyle = '#263238'; ctx.fillRect(fx - 4, fy - 150, 8, 150); ctx.fillRect(fx + 96, fy - 150, 8, 150);
   for (let r = 0; r < 2; r++) for (let k = 0; k < 13; k++) { ctx.fillStyle = (k + r) % 2 ? '#fff' : '#111'; ctx.fillRect(fx - 4 + k * 8.3, fy - 150 + r * 8, 8.3, 8); }
   ctx.save(); ctx.font = 'bold 22px monospace'; ctx.textAlign = 'center';
@@ -480,6 +480,17 @@ function drawWakes(wakes) {
 // ---------------- the sky route: floating islands, jetpacks, rings, saw drones ----------------
 function drawSkyRoute(t, simT, ringsGot) {
   const inView = (x1, x2) => x2 > cam.x - 300 && x1 < cam.x + W / SC + 300;
+  // TEMPLE TIERS: carved stone ledges with mossy tops, numbered, each with a kicker at its end
+  (M.tiers || []).forEach((q, i) => {
+    if (!inView(q.x1, q.x2)) return;
+    const base = q.y + 22, d = 60 + (i % 3) * 14;
+    ctx.fillStyle = '#6b5a4a'; ctx.beginPath(); ctx.moveTo(q.x1, base); ctx.lineTo(q.x1 + 12, q.y); ctx.lineTo(q.f, q.y); ctx.quadraticCurveTo(q.f + (q.x2 - q.f) * 0.6, q.y, q.x2, q.lip); ctx.lineTo(q.x2, base); ctx.lineTo(q.x2 - 30, base + d); ctx.lineTo(q.x1 + 40, base + d * 0.8); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(40,30,22,0.45)'; ctx.lineWidth = 2; for (let bx = q.x1 + 40; bx < q.x2 - 20; bx += 46) { ctx.beginPath(); ctx.moveTo(bx, q.y + 4); ctx.lineTo(bx, base + d * 0.6); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(q.x1 + 20, base + 8); ctx.lineTo(q.x2 - 10, base + 8); ctx.stroke();
+    ctx.strokeStyle = '#7cb342'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(q.x1 + 10, q.y + 1); ctx.lineTo(q.f, q.y + 1); ctx.quadraticCurveTo(q.f + (q.x2 - q.f) * 0.6, q.y + 1, q.x2, q.lip + 1); ctx.stroke();
+    ctx.strokeStyle = '#3f7d22'; ctx.lineWidth = 2; for (let k = 0; k < 4; k++) { const vx = q.x1 + 40 + k * (q.x2 - q.x1 - 80) / 3; ctx.beginPath(); ctx.moveTo(vx, base); ctx.quadraticCurveTo(vx + 6, base + 20, vx + Math.sin(t * 0.03 + k + i) * 4, base + 30 + (k % 2) * 16); ctx.stroke(); }
+    ctx.fillStyle = '#ffd740'; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), q.x1 + 40, base + 30);
+  });
   for (const p of M.platforms) {
     if (!inView(p.x1, p.x2)) continue;
     const L = p.x2 - p.x1, mid = (p.x1 + p.x2) / 2;

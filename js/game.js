@@ -75,7 +75,7 @@ function startRide() {
   wh = { on: false, f: 0, x0: 0, grace: 0, best: 0, bestM: 0, hi: 0, bestHi: 0, ang: 0 };
   tricks = { pts: 0, perfect: 0, pending: 0 };
   debris = []; popups = []; parts = []; wakes = [];
-  finishAt = 0;   // a finish from a ride you quit during the finish celebration must not end this one
+  climbTop = 0; finishAt = 0;   // a finish from a ride you quit during the finish celebration must not end this one
   state = 'ride';
   if (Input.tilt.on) { Input.tiltCenter(); addPop('TILT CENTRED: HOLD HOW YOU LIKE', '#80deea', 90, 0.7); }
   try { if (navigator.wakeLock && !wakeLock) navigator.wakeLock.request('screen').then(l => { wakeLock = l; l.addEventListener('release', () => { wakeLock = null; }); }).catch(() => {}); } catch (e) {}
@@ -173,6 +173,16 @@ function rideUpdate(inp) {
     if (e.k === 'finish') { addPop('FINISH!', '#ffd740', 120, 1.5); Sound.blip(523, 0.15); setTimeout(() => Sound.blip(659, 0.15), 140); setTimeout(() => Sound.blip(784, 0.3), 280); finishAt = frame + 90; }
   }
   if (finishAt && frame >= finishAt) { finishAt = 0; finishRide(); return; }
+  // TEMPLE TIERS: touch the ground under the tiers and you're back at the bottom; pop-ups for each new tier
+  if (M.climb && !sim.finished) {
+    const m = sim.mid();
+    if (!sim.crashed && ((sim.contact[0] && sim.onSurf[0] === 'pit') || (sim.contact[1] && sim.onSurf[1] === 'pit'))) {
+      sim.place(M.climb.x); sim.lastCp = M.checkpoints[0] || null; climbTop = 0;
+      addPop('MISSED! BACK TO THE BOTTOM', '#ff5252', 80, 1); Haptics.hit('crash'); Sound.blip(160, 0.25, 'sawtooth');
+    }
+    (M.tiers || []).forEach((q, i) => { if (i + 1 > climbTop && sim.contact[0] && m.x > q.x1 + 20 && m.x < q.x2 && Math.abs(m.y - q.y) < 60) { climbTop = i + 1; addPop(`TIER ${i + 1} / ${M.tiers.length}`, '#ffd740', 50, 0.8); Sound.blip(500 + i * 60, 0.08); } });
+    if (M.summit && climbTop < 99 && sim.contact[0] && m.x > M.summit.x + 30 && Math.abs(m.y - M.summit.y) < 60) { climbTop = 99; addPop('THE SUMMIT!', '#76ff03', 80, 1.1); }
+  }
   // dust, roost, wind streaks
   const [R] = sim.p, dustCol = { road: 'rgba(160,160,170,0.5)', grave: 'rgba(150,110,200,0.5)', sand: 'rgba(235,215,170,0.6)', grass: 'rgba(120,170,80,0.5)', terrace: 'rgba(160,220,255,0.6)', snow: 'rgba(255,255,255,0.9)', ice: 'rgba(215,240,255,0.8)', moon: 'rgba(200,200,206,0.6)', hwy: 'rgba(160,160,170,0.5)', street: 'rgba(160,160,170,0.5)' }[sim.onSurf[0]] || 'rgba(170,110,70,0.55)';
   if (sim.contact[0] && sim.speed > 3 && Math.random() < 0.5) puff(R.x - 10, R.y + 16, dustCol, 1, 1, 0.8, 30, 5);
@@ -194,7 +204,7 @@ function rideUpdate(inp) {
   if (sim.crashed) updateDebris(debris, groundY);
   Sound.engine(sim.speed, sim.crashed || sim.finished ? 0 : sim.gas, sim.airF > 0, BIKES[bikeIdx].style === 'electric', true);
 }
-let finishAt = 0, airTipShown = false, wakeLock = null, wakes = [], tricks = { pts: 0, perfect: 0, pending: 0 };
+let climbTop = 0, finishAt = 0, airTipShown = false, wakeLock = null, wakes = [], tricks = { pts: 0, perfect: 0, pending: 0 };
 
 // ---------------- menus ----------------
 // a screen = rows the stick / arrows move between. Every row can be tapped too.
