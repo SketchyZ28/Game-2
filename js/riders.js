@@ -224,8 +224,9 @@ function drawRig(v, rider, bike, t, opts = {}) {
     let hand = grip;
     const off = v.hand != null ? v.hand : (hi > 0.85 && (v.speed || 0) > 1 ? 1 : 0);   // 0 = on the bar, 1 = off and waving
     if (off > 0) {
-      const wave = Math.sin(t * 0.12) * 0.5, ww = [-Math.sin(0.9 + wave), -Math.cos(0.9 + wave) * 0.4 + 0.6];   // out to the side and down-ish, swinging
-      const ca2 = Math.cos(-a), sa2 = Math.sin(-a), wx = sh[0] + (ww[0] * ca2 - ww[1] * sa2) * 28, wy = sh[1] + (ww[0] * sa2 + ww[1] * ca2) * 28;
+      // reaching straight down for the road (world-down, a touch behind), arm at full stretch, fingertips sweeping
+      const sw = Math.sin(t * 0.09) * 0.18, ww = [-0.22 + sw, 1], wl = Math.hypot(ww[0], ww[1]), reach = 29.5 + Math.sin(t * 0.21) * 0.4;
+      const ca2 = Math.cos(-a), sa2 = Math.sin(-a), wx = sh[0] + (ww[0] * ca2 - ww[1] * sa2) / wl * reach, wy = sh[1] + (ww[0] * sa2 + ww[1] * ca2) / wl * reach;
       const e = off * off * (3 - 2 * off);   // ease it off the bar and back
       hand = [grip[0] + (wx - grip[0]) * e, grip[1] + (wy - grip[1]) * e];
     }
@@ -235,6 +236,10 @@ function drawRig(v, rider, bike, t, opts = {}) {
     capsule(e1[0] + 1, e1[1] + 1.5, hand[0] - 1, hand[1] + 1.5, 1.2, neon, 'rgba(0,0,0,0)');
     servo(e1[0], e1[1], 3.4);
     ctx.fillStyle = off < 0.5 ? '#263238' : neon; ctx.beginPath(); ctx.arc(hand[0], hand[1], 3.4, 0, 7); ctx.fill();
+    if (off > 0.7) {   // open fingers, stretched toward the ground
+      ctx.strokeStyle = neon; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; const dx = hand[0] - e1[0], dy = hand[1] - e1[1], dl = Math.hypot(dx, dy) || 1;
+      for (const s of [-0.45, 0, 0.45]) { const c = Math.cos(s), si = Math.sin(s), fx = (dx * c - dy * si) / dl, fy = (dx * si + dy * c) / dl; ctx.beginPath(); ctx.moveTo(hand[0], hand[1]); ctx.lineTo(hand[0] + fx * 5, hand[1] + fy * 5); ctx.stroke(); }
+    }
   }
   ctx.restore();
   if (opts.tag && !v.crashed) {
