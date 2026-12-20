@@ -66,7 +66,7 @@ function demoStep() {
 
 // ---------------- ride ----------------
 function startRide() {
-  Sound.init();
+  Sound.music(trackDef.theme); Sound.init();
   Store.set('track', trackIdx); Store.set('rider', riderIdx); Store.set('bike', bikeIdx); Store.set('assist', assist);
   sim = createSim(track, tunedBike(BIKES[bikeIdx])); sim.kid = assist;
   ghost = loadGhost(trackDef.id);
@@ -212,6 +212,7 @@ let screen = null, focus = 0, hits = [], setup = null, calib = null;
 function openScreen(name) {
   state = name; focus = 0; screen = SCREENS[name](); setup = null; Haptics.hold(0); Haptics.stopAll();
   if (name !== 'ride') Sound.engine(0, 0, false, false, false);
+  if (name === 'title') Sound.music(null);
 }
 const SCREENS = {
   title: () => ({ title: 'THROTTLE BOTS', sub: 'BETA · BUILD ' + BUILD, rows: [
@@ -220,7 +221,7 @@ const SCREENS = {
     { label: 'TOUCH & TILT (iPad / phone)', ok: () => openScreen('tilt') },
     { label: 'VIBRATION & RUMBLE', ok: () => openScreen('haptics') },
     { label: 'RECORDS', ok: () => openScreen('records') },
-    { label: () => 'SOUND: ' + (Sound.muted ? 'OFF' : 'ON'), ok: () => Sound.toggle() }
+    { label: () => 'SOUND MIXER' + (Sound.muted ? ': OFF' : ''), ok: () => openScreen('mixer') }
   ] }),
   track: () => ({ title: 'PICK A TRACK', back: () => openScreen('title'), rows: [
     { carousel: 'track', label: () => TRACKS[trackIdx].name, left: () => { loadTrack((trackIdx + TRACKS.length - 1) % TRACKS.length); }, right: () => { loadTrack((trackIdx + 1) % TRACKS.length); }, ok: () => openScreen('rider') },
@@ -274,6 +275,13 @@ const SCREENS = {
     { label: 'CENTRE HERE', ok: () => { Input.tiltCenter(); addPop('CENTRED', '#76ff03', 40, 0.8); } },
     { label: 'TEST RIDE: WHEELIE PARK ➜', ok: () => { loadTrack(TRACKS.findIndex(t => t.mode === 'wheelie')); startRide(); } }
   ] }),
+  mixer: () => ({ title: 'SOUND MIXER', back: () => openScreen('title'), rows: [
+    { label: () => `MUSIC    ${'▮'.repeat(Sound.mix.music)}${'▯'.repeat(10 - Sound.mix.music)}  ◀ ▶`, left: () => { Sound.setMix('music', Sound.mix.music - 1); mixTest('music'); }, right: () => { Sound.setMix('music', Sound.mix.music + 1); mixTest('music'); }, ok: () => { Sound.setMix('music', Sound.mix.music >= 10 ? 0 : Sound.mix.music + 1); mixTest('music'); }, lo: 'off', hi: 'loud' },
+    { label: () => `ENGINE   ${'▮'.repeat(Sound.mix.engine)}${'▯'.repeat(10 - Sound.mix.engine)}  ◀ ▶`, left: () => { Sound.setMix('engine', Sound.mix.engine - 1); mixTest('engine'); }, right: () => { Sound.setMix('engine', Sound.mix.engine + 1); mixTest('engine'); }, ok: () => { Sound.setMix('engine', Sound.mix.engine >= 10 ? 0 : Sound.mix.engine + 1); mixTest('engine'); }, lo: 'off', hi: 'loud' },
+    { label: () => `EFFECTS  ${'▮'.repeat(Sound.mix.fx)}${'▯'.repeat(10 - Sound.mix.fx)}  ◀ ▶`, left: () => { Sound.setMix('fx', Sound.mix.fx - 1); mixTest('fx'); }, right: () => { Sound.setMix('fx', Sound.mix.fx + 1); mixTest('fx'); }, ok: () => { Sound.setMix('fx', Sound.mix.fx >= 10 ? 0 : Sound.mix.fx + 1); mixTest('fx'); }, lo: 'off', hi: 'loud' },
+    { label: () => 'ALL SOUND: ' + (Sound.muted ? 'OFF' : 'ON'), ok: () => Sound.toggle() },
+    { label: 'BACK', ok: () => openScreen('title') }
+  ] }),
   setup: () => ({ title: 'CONTROLLER SETUP', back: () => openScreen('title'), rows: [
     { label: 'START SETUP', ok: () => beginSetup() },
     { label: 'FIX STICK DRIFT (hands off!)', ok: () => { const p = Input.pads()[0]; if (!p) { addPop('NO CONTROLLER FOUND', '#ff5252', 70, 0.8); return; } Input.calibrate(p); calib = { pad: p.index, done: 0 }; } },
@@ -284,6 +292,13 @@ const SCREENS = {
   ] })
 };
 
+// a little taste of the channel you just changed: a rev for the engine, a blip for effects
+function mixTest(k) {
+  Sound.init();
+  if (k === 'fx') Sound.blip(880, 0.12, 'triangle', 0.08);
+  if (k === 'engine') { mixRev = 50; }
+}
+let mixRev = 0;
 async function toggleTilt() {
   if (Input.tilt.on) { Input.tiltSet('on', false); return; }
   const r = await Input.tiltEnable();
@@ -353,6 +368,7 @@ function menuUpdate(inp) {
   const row = rows[focus];
   if (n.left && row.left) { row.left(); Sound.blip(520, 0.05); }
   if (n.right && row.right) { row.right(); Sound.blip(620, 0.05); }
+  if (mixRev > 0) { mixRev--; Sound.engine(2 + (50 - mixRev) * 0.08, mixRev > 10 ? 1 : 0, false, false, mixRev > 0); }
   if (n.ok && row.ok && frame > menuLock) { menuLock = frame + 12; Sound.init(); Sound.blip(780, 0.07); row.ok(); }
   if (n.back && screen.back) { Sound.blip(300, 0.06); screen.back(); }
   for (const tp of inp.taps) {
