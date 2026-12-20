@@ -198,7 +198,7 @@ let finishAt = 0, airTipShown = false, wakeLock = null, wakes = [], tricks = { p
 
 // ---------------- menus ----------------
 // a screen = rows the stick / arrows move between. Every row can be tapped too.
-let screen = null, focus = 0, hits = [], setup = null;
+let screen = null, focus = 0, hits = [], setup = null, calib = null;
 function openScreen(name) {
   state = name; focus = 0; screen = SCREENS[name](); setup = null; Haptics.hold(0); Haptics.stopAll();
   if (name !== 'ride') Sound.engine(0, 0, false, false, false);
@@ -266,6 +266,9 @@ const SCREENS = {
   ] }),
   setup: () => ({ title: 'CONTROLLER SETUP', back: () => openScreen('title'), rows: [
     { label: 'START SETUP', ok: () => beginSetup() },
+    { label: 'FIX STICK DRIFT (hands off!)', ok: () => { const p = Input.pads()[0]; if (!p) { addPop('NO CONTROLLER FOUND', '#ff5252', 70, 0.8); return; } Input.calibrate(p); calib = { pad: p.index, done: 0 }; } },
+    { label: () => `STICK DEAD ZONE: ${Math.round(Input.deadZone * 100)}%  ◀ ▶`, left: () => Input.setDeadZone(Input.deadZone - 0.05), right: () => Input.setDeadZone(Input.deadZone + 0.05), ok: () => Input.setDeadZone(Input.deadZone >= 0.6 ? 0.1 : Input.deadZone + 0.05), lo: 'twitchy', hi: 'steady' },
+    { label: () => 'LEAN WITH: ' + (Input.stickLean ? 'STICK + D-PAD' : 'D-PAD ONLY'), ok: () => Input.setStickLean(!Input.stickLean), left: () => Input.setStickLean(!Input.stickLean), right: () => Input.setStickLean(!Input.stickLean) },
     { label: 'RESET TO DEFAULT', ok: () => { const p = Input.pads()[0]; if (p) { Input.clearMap(p.id); addPop('CONTROLLER RESET', '#80deea', 60, 0.8); } } },
     { label: 'BACK', ok: () => openScreen('title') }
   ] })
@@ -326,6 +329,12 @@ function setupUpdate() {
 }
 
 function menuUpdate(inp) {
+  if (calib) {
+    const gp = Input.pads().find(g => g.index === calib.pad);
+    if (!gp) { calib = null; addPop('CONTROLLER DISCONNECTED', '#ff5252', 90, 0.8); return; }
+    calib.k = Input.calibStep(gp); if (calib.k >= 1) { calib = null; addPop('STICKS CALIBRATED: DRIFT IGNORED', '#76ff03', 100, 0.9); Haptics.hit('tap'); }
+    return;
+  }
   if (setup && !setup.done) { setupUpdate(); if (inp.nav.back && Input.isTouch) setup = null; return; }
   if (setup && setup.done) { if (--setup.done <= 0) { setup = null; addPop('CONTROLLER SAVED!', '#76ff03', 80, 1); } return; }
   const rows = screen.rows, n = inp.nav;
@@ -518,9 +527,35 @@ function drawResultsCard(w, h) {
 }
 function drawSetupCard(w, h) {
   const cw = Math.min(460, w - 30), cx = (w - cw) / 2, cy = 300, pads = Input.pads();
+  if (calib) {
+    ctx.fillStyle = 'rgba(5,3,13,0.9)'; ctx.fillRect(0, 0, w, h);
+    panel(cx, h / 2 - 70, cw, 140, '#ffd740');
+    text('LET GO OF THE STICKS', w / 2, h / 2 - 24, 24, '#ffd740');
+    text('measuring where they rest…', w / 2, h / 2 + 6, 12, '#e0e0e0', 'center', false);
+    ctx.fillStyle = '#2a2140'; ctx.fillRect(cx + 40, h / 2 + 30, cw - 80, 12); ctx.fillStyle = '#76ff03'; ctx.fillRect(cx + 40, h / 2 + 30, (cw - 80) * (calib.k || 0), 12);
+    return;
+  }
   if (!setup) {
-    panel(cx, Math.min(cy, h - 130), cw, 96, '#5a4a7a');
-    const yy = Math.min(cy, h - 130);
+    const yy = h - 118, pw = Math.min(600, w - 20), px = (w - pw) / 2;
+    panel(px, yy - 24, pw, 100, '#5a4a7a');
+    if (pads.length) {   // live sticks: grey = where it really is, green = what the game uses, ring = dead zone
+      const si = Input.stickInfo(pads[0]), R = 26;
+      [[0, 1, 'LEFT'], [2, 3, 'RIGHT']].forEach(([ix, iy, nm], k) => {
+        const sx = px + 40 + k * 70, sy = yy + 18;
+        ctx.strokeStyle = '#5a4a7a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, R, 0, 7); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,215,64,0.5)'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(sx + (si.rest[ix] || 0) * R, sy + (si.rest[iy] || 0) * R, Input.deadZone * R, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = '#90a4ae'; ctx.beginPath(); ctx.arc(sx + (si.raw[ix] || 0) * R, sy + (si.raw[iy] || 0) * R, 4, 0, 7); ctx.fill();
+        ctx.fillStyle = '#76ff03'; ctx.beginPath(); ctx.arc(sx + (si.out[ix] || 0) * R, sy + (si.out[iy] || 0) * R, 5, 0, 7); ctx.fill();
+        text(nm, sx, sy + R + 12, 9, '#8a8fa8', 'center', false);
+      });
+      const drift = Math.max(...[0, 1, 2, 3].map(i => Math.abs(si.raw[i] || 0)));
+      const tx = px + 190;
+      text(pads[0].id.replace(/\s*\(.*$/, '').slice(0, 34) + (Input.hasCustom(pads[0].id) ? ' · your buttons' : ' · standard buttons'), tx, yy - 4, 11, '#76ff03', 'left', false);
+      text('grey dot = the stick, green dot = what the game uses', tx, yy + 16, 11, '#8a8fa8', 'left', false);
+      text(drift > 0.08 ? `stick drifting ${Math.round(drift * 100)}%: hands off, green should sit centred` : 'sticks centred', tx, yy + 36, 11, drift > 0.08 ? '#ffd740' : '#8a8fa8', 'left', false);
+      text('Still moving? FIX STICK DRIFT or raise the DEAD ZONE', tx, yy + 56, 11, '#8a8fa8', 'left', false);
+      return;
+    }
     text(pads.length ? '🎮 ' + pads[0].id.slice(0, 44) : 'No controller yet: press any button on it to wake it up', w / 2, yy + 26, 12, pads.length ? '#76ff03' : '#ff8a65', 'center', false);
     text(pads.length ? (Input.hasCustom(pads[0].id) ? 'Using your saved buttons' : 'Using standard buttons') : 'Then choose START SETUP', w / 2, yy + 48, 12, '#e0e0e0', 'center', false);
     text('Setup asks you to press the button you want for each action,', w / 2, yy + 70, 11, '#8a8fa8', 'center', false);

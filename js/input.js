@@ -112,25 +112,64 @@ const Input = (function () {
     pause: [{ t: 'b', i: 9 }]
   };
   let maps = Store.get('padmaps', {});   // controller name -> map
+  // ---- stick drift ----
+  // Every stick is read relative to where it RESTS (not the true centre), then a dead zone is cut out
+  // around that. The rest point comes from: a calibration you saved, what the stick read when the
+  // controller connected, and it keeps learning while you're not touching anything.
+  let cals = Store.get('padcal', {});                 // controller name -> { rest: [], noise: [] }
+  let DZ = Store.get('stickDZ', 0.25);                // dead zone (0..1 of the throw)
+  let stickLean = Store.get('stickLean', true);       // sticks lean (off = d-pad / buttons only)
   const padState = {};   // per gamepad index: rest values, stuck buttons, previous presses
   function ps(gp) {
     let s = padState[gp.index];
     if (!s || s.id !== gp.id) {
-      s = padState[gp.index] = { id: gp.id, stuck: new Set(), restA: gp.axes.map(a => Math.abs(a) > 0.5 ? a : 0), prev: {} };
+      const c = cals[gp.id];
+      s = padState[gp.index] = { id: gp.id, stuck: new Set(), prev: {},
+        restA: c ? c.rest.slice() : gp.axes.map(a => Math.abs(a) < 0.9 ? a : 0),
+        noise: c ? c.noise.slice() : gp.axes.map(() => 0), hist: gp.axes.map(() => []), still: 0 };
       gp.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) s.stuck.add(i); });
     }
     // a stuck button that's released starts working normally
     for (const i of [...s.stuck]) { const b = gp.buttons[i]; if (b && !b.pressed && b.value < 0.2) s.stuck.delete(i); }
     return s;
   }
+  // keeps learning the rest point: when no button is pressed and the sticks sit still (not pushed to the edge)
+  // for 2.5 seconds, wherever they sit is the new "centre"
+  function learnRest(gp, s) {
+    if (s.calib) return;
+    const anyBtn = gp.buttons.some((b, i) => !s.stuck.has(i) && (b.pressed || b.value > 0.15));
+    gp.axes.forEach((a, i) => { const h = s.hist[i] || (s.hist[i] = []); h.push(a); if (h.length > 150) h.shift(); });
+    if (anyBtn) { s.hist.forEach(h => h.length = 0); return; }
+    if (!s.hist.length || s.hist[0].length < 150) return;
+    const ok = s.hist.every(h => { let lo = 1, hi = -1; for (const v of h) { lo = Math.min(lo, v); hi = Math.max(hi, v); } return hi - lo < 0.06 && Math.abs(h[h.length - 1]) < 0.85; });
+    if (!ok) return;
+    s.hist.forEach((h, i) => { let m = 0, lo = 1, hi = -1; for (const v of h) { m += v; lo = Math.min(lo, v); hi = Math.max(hi, v); } s.restA[i] = m / h.length; s.noise[i] = Math.max(s.noise[i] * 0.8, (hi - lo) / 2 + 0.04); h.length = 0; });
+  }
   addEventListener('gamepaddisconnected', e => { delete padState[e.gamepad.index]; });
   function btnVal(gp, s, i) { if (s.stuck.has(i)) return 0; const b = gp.buttons[i]; return b ? (b.value || (b.pressed ? 1 : 0)) : 0; }
-  function axisVal(gp, s, i, sign) { const v = (gp.axes[i] || 0) - (s.restA[i] || 0); return Math.max(0, v * sign); }
+  // a stick axis: -1..1 measured from its rest point, scaled so the full throw still reaches 1, with the dead zone removed
+  function axisN(gp, s, i) {
+    const r = s.restA[i] || 0, a = gp.axes[i] || 0; let d = a - r;
+    d = d > 0 ? d / Math.max(0.2, 1 - r) : d / Math.max(0.2, 1 + r);
+    const dz = Math.min(0.8, Math.max(DZ, (s.noise[i] || 0) * 1.5));
+    const m = Math.abs(d); return m < dz ? 0 : Math.sign(d) * Math.min(1, (m - dz) / (1 - dz));
+  }
+  function axisVal(gp, s, i, sign) { return Math.max(0, axisN(gp, s, i) * sign); }
   function bindVal(gp, s, bd) {
     if (bd.t === 'b') return btnVal(gp, s, bd.i);
-    const v = axisVal(gp, s, bd.i, bd.s);
-    return v < 0.2 ? 0 : Math.min(1, (v - 0.2) / 0.6);
+    return Math.min(1, axisVal(gp, s, bd.i, bd.s) / 0.8);
   }
+  // CALIBRATE: hands off for a second; records where each stick rests and how much it wobbles
+  function calibrate(gp) { const s = ps(gp); s.calib = { n: 0, sum: gp.axes.map(() => 0), lo: gp.axes.map(() => 1), hi: gp.axes.map(() => -1) }; }
+  function calibStep(gp) {
+    const s = ps(gp), c = s.calib; if (!c) return 1;
+    gp.axes.forEach((a, i) => { c.sum[i] += a; c.lo[i] = Math.min(c.lo[i], a); c.hi[i] = Math.max(c.hi[i], a); });
+    if (++c.n < 75) return c.n / 75;
+    s.restA = c.sum.map(v => v / c.n); s.noise = c.hi.map((h, i) => (h - c.lo[i]) / 2 + 0.04); s.calib = null;
+    cals[gp.id] = { rest: s.restA.slice(), noise: s.noise.slice() }; Store.set('padcal', cals);
+    return 1;
+  }
+  function stickInfo(gp) { const s = ps(gp); return { rest: s.restA.slice(0, 4), raw: gp.axes.slice(0, 4), out: [0, 1, 2, 3].map(i => axisN(gp, s, i)) }; }
   function mapFor(gp) { return maps[gp.id] || DEFAULT_MAP; }
   function act(gp, s, name) { let m = 0; for (const bd of mapFor(gp)[name] || []) m = Math.max(m, bindVal(gp, s, bd)); return m; }
   function pads() { return (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(g => g && g.connected !== false); }
@@ -138,13 +177,13 @@ const Input = (function () {
   // ---- capture (controller setup): returns the next fresh press on that pad ----
   function captureFrom(gp) {
     const s = ps(gp);
-    if (!s.capBase) { s.capBase = { b: gp.buttons.map((b, i) => btnVal(gp, s, i) > 0.4), a: gp.axes.map(a => a) }; return null; }
+    if (!s.capBase) { s.capBase = { b: gp.buttons.map((b, i) => btnVal(gp, s, i) > 0.4), a: gp.axes.map((a, i) => axisN(gp, s, i)) }; return null; }
     for (let i = 0; i < gp.buttons.length; i++) { const v = btnVal(gp, s, i) > 0.5; if (v && !s.capBase.b[i]) return { t: 'b', i }; if (!v) s.capBase.b[i] = false; }
-    for (let i = 0; i < gp.axes.length; i++) { const d = (gp.axes[i] || 0) - (s.restA[i] || 0); if (Math.abs(d) > 0.65 && Math.abs((s.capBase.a[i] || 0) - (s.restA[i] || 0)) < 0.4) return { t: 'a', i, s: Math.sign(d) }; }
+    for (let i = 0; i < gp.axes.length; i++) { const d = axisN(gp, s, i); if (Math.abs(d) > 0.6 && Math.abs(s.capBase.a[i] || 0) < 0.3) return { t: 'a', i, s: Math.sign(d) }; }
     return null;
   }
   function resetCapture(gp) { const s = ps(gp); s.capBase = null; }
-  function anyHeld(gp) { const s = ps(gp); return gp.buttons.some((b, i) => btnVal(gp, s, i) > 0.4) || gp.axes.some((a, i) => Math.abs(a - (s.restA[i] || 0)) > 0.5); }
+  function anyHeld(gp) { const s = ps(gp); return gp.buttons.some((b, i) => btnVal(gp, s, i) > 0.4) || gp.axes.some((a, i) => Math.abs(axisN(gp, s, i)) > 0.4); }
   function saveMap(id, m) { maps[id] = m; Store.set('padmaps', maps); }
   function clearMap(id) { delete maps[id]; Store.set('padmaps', maps); }
 
@@ -163,12 +202,15 @@ const Input = (function () {
     nav.cp = nav.cp || !!touch.cp; nav.pause = nav.pause || !!touch.pause;
     for (const gp of pads()) {
       const s = ps(gp), b = i => btnVal(gp, s, i) > 0.5;
+      learnRest(gp, s);
       ride.gas = Math.max(ride.gas, act(gp, s, 'gas')); ride.brake = Math.max(ride.brake, act(gp, s, 'brake'));
-      ride.lean += act(gp, s, 'fwd') - act(gp, s, 'back');
+      const onlyBtn = bd => stickLean || bd.t === 'b';
+      const lean = name => { let m = 0; for (const bd of mapFor(gp)[name] || []) if (onlyBtn(bd)) m = Math.max(m, bindVal(gp, s, bd)); return m; };
+      ride.lean += lean('fwd') - lean('back');
       if (act(gp, s, 'cp') > 0.5) nav.cp = true;
       if (act(gp, s, 'pause') > 0.5) nav.pause = true;
       // menus: any stick / d-pad moves, A or GAS = ok, B or BRAKE = back, START = ok too
-      const ax = (gp.axes[0] || 0) - (s.restA[0] || 0), ay = (gp.axes[1] || 0) - (s.restA[1] || 0);
+      const ax = axisN(gp, s, 0), ay = axisN(gp, s, 1);
       if (ay < -0.6 || b(12)) nav.up = true; if (ay > 0.6 || b(13)) nav.down = true;
       if (ax < -0.6 || b(14)) nav.left = true; if (ax > 0.6 || b(15)) nav.right = true;
       if (b(0) || b(9) || act(gp, s, 'gas') > 0.6) nav.ok = true;
@@ -188,7 +230,9 @@ const Input = (function () {
   }
 
   return {
-    poll, pads, captureFrom, resetCapture, anyHeld, saveMap, clearMap, touchButtons, wakeHooks,
+    poll, pads, captureFrom, calibrate, calibStep, stickInfo,
+    get deadZone() { return DZ; }, setDeadZone(v) { DZ = clamp(v, 0.1, 0.6); Store.set('stickDZ', DZ); },
+    get stickLean() { return stickLean; }, setStickLean(v) { stickLean = v; Store.set('stickLean', v); }, resetCapture, anyHeld, saveMap, clearMap, touchButtons, wakeHooks,
     tilt, tiltEnable, tiltSet, tiltCenter, tiltLean, get tiltOK() { return tiltOK; }, get tiltStrength() { return tiltStrength; },
     get touch() { return touch; }, get isTouch() { return isTouch; }, get usedTouch() { return usedTouch; },
     hasCustom: id => !!maps[id], get padName() { return lastPadName; },
