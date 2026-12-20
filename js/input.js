@@ -125,7 +125,7 @@ const Input = (function () {
     if (!s || s.id !== gp.id) {
       const c = cals[gp.id];
       s = padState[gp.index] = { id: gp.id, stuck: new Set(), prev: {},
-        restA: c ? c.rest.slice() : gp.axes.map(a => Math.abs(a) < 0.9 ? a : 0),
+        restA: c ? c.rest.slice() : gp.axes.slice(),   // wherever every axis sits when we first see it is its rest (pedals rest at the END of their travel)
         noise: c ? c.noise.slice() : gp.axes.map(() => 0), hist: gp.axes.map(() => []), still: 0 };
       gp.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.5) s.stuck.add(i); });
     }
@@ -141,7 +141,7 @@ const Input = (function () {
     gp.axes.forEach((a, i) => { const h = s.hist[i] || (s.hist[i] = []); h.push(a); if (h.length > 150) h.shift(); });
     if (anyBtn) { s.hist.forEach(h => h.length = 0); return; }
     if (!s.hist.length || s.hist[0].length < 150) return;
-    const ok = s.hist.every(h => { let lo = 1, hi = -1; for (const v of h) { lo = Math.min(lo, v); hi = Math.max(hi, v); } return hi - lo < 0.06 && Math.abs(h[h.length - 1]) < 0.85; });
+    const ok = s.hist.every(h => { let lo = 1, hi = -1; for (const v of h) { lo = Math.min(lo, v); hi = Math.max(hi, v); } return hi - lo < 0.06; });
     if (!ok) return;
     s.hist.forEach((h, i) => { let m = 0, lo = 1, hi = -1; for (const v of h) { m += v; lo = Math.min(lo, v); hi = Math.max(hi, v); } s.restA[i] = m / h.length; s.noise[i] = Math.max(s.noise[i] * 0.8, (hi - lo) / 2 + 0.04); h.length = 0; });
   }
@@ -171,8 +171,10 @@ const Input = (function () {
   }
   function stickInfo(gp) { const s = ps(gp); return { rest: s.restA.slice(0, 4), raw: gp.axes.slice(0, 4), out: [0, 1, 2, 3].map(i => axisN(gp, s, i)) }; }
   function mapFor(gp) { return maps[gp.id] || DEFAULT_MAP; }
-  function act(gp, s, name) { let m = 0; for (const bd of mapFor(gp)[name] || []) m = Math.max(m, bindVal(gp, s, bd)); return m; }
-  function pads() { return (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(g => g && g.connected !== false); }
+  function act(gp, s, name) { let m = 0; for (const bd of mapFor(gp)[name] || []) if (bd.t === 'b' || sticksOK(gp)) m = Math.max(m, bindVal(gp, s, bd)); return m; }
+  // real game controllers first (wheels, pedals and flight sticks report a non-standard layout)
+  function pads() { return (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(g => g && g.connected !== false).sort((a, b) => (b.mapping === 'standard') - (a.mapping === 'standard')); }
+  const sticksOK = gp => gp.mapping === 'standard' || !!maps[gp.id];   // only trust the sticks of a real gamepad, or a device you set up yourself
 
   // ---- capture (controller setup): returns the next fresh press on that pad ----
   function captureFrom(gp) {
@@ -204,13 +206,13 @@ const Input = (function () {
       const s = ps(gp), b = i => btnVal(gp, s, i) > 0.5;
       learnRest(gp, s);
       ride.gas = Math.max(ride.gas, act(gp, s, 'gas')); ride.brake = Math.max(ride.brake, act(gp, s, 'brake'));
-      const onlyBtn = bd => stickLean || bd.t === 'b';
+      const onlyBtn = bd => bd.t === 'b' || (stickLean && sticksOK(gp));
       const lean = name => { let m = 0; for (const bd of mapFor(gp)[name] || []) if (onlyBtn(bd)) m = Math.max(m, bindVal(gp, s, bd)); return m; };
       ride.lean += lean('fwd') - lean('back');
       if (act(gp, s, 'cp') > 0.5) nav.cp = true;
       if (act(gp, s, 'pause') > 0.5) nav.pause = true;
       // menus: any stick / d-pad moves, A or GAS = ok, B or BRAKE = back, START = ok too
-      const ax = axisN(gp, s, 0), ay = axisN(gp, s, 1);
+      const ax = sticksOK(gp) ? axisN(gp, s, 0) : 0, ay = sticksOK(gp) ? axisN(gp, s, 1) : 0;
       if (ay < -0.6 || b(12)) nav.up = true; if (ay > 0.6 || b(13)) nav.down = true;
       if (ax < -0.6 || b(14)) nav.left = true; if (ax > 0.6 || b(15)) nav.right = true;
       if (b(0) || b(9) || act(gp, s, 'gas') > 0.6) nav.ok = true;
