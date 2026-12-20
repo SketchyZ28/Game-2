@@ -9,7 +9,10 @@ const RIDERS = [
   { id: 'hound', name: 'HOUND', head: 'hound', color: '#00e5ff', accent: '#ffd740', line: 'Loyal, fast and always sniffing out the shortcut.' },
   { id: 'beanie', name: 'BEANIE', head: 'beanie', color: '#ff4081', accent: '#00e5ff', line: 'Pom-pom hat, zero fear. Loves big air.' },
   { id: 'cube', name: 'CUBE', head: 'cube', color: '#00e676', accent: '#ffd740', line: 'Crystal brain. Calm, careful, rarely crashes.' },
-  { id: 'visor', name: 'VISOR', head: 'visor', color: '#ffd740', accent: '#ff4081', line: 'Cool shades, cooler wheelies.' }
+  { id: 'visor', name: 'VISOR', head: 'visor', color: '#ffd740', accent: '#ff4081', line: 'Cool shades, cooler wheelies.' },
+  { id: 'amelia', name: 'AMELIA', head: 'amelia', color: '#c5e063', accent: '#d9b48a', line: 'Brown tabby with a crooked white blaze. Fearless.' },
+  { id: 'tommy', name: 'TOMMY', head: 'tommy', color: '#f2d770', accent: '#cfd8dc', line: 'Big gold eyes. Sees every landing coming.' },
+  { id: 'buddy', name: 'BUDDY DUDE', head: 'bunny', color: '#64b5f6', accent: '#1e56c8', line: 'Designed by the kids. Ears back, full send.' }
 ];
 
 // stats are 1-5 stars. 3 = normal.
@@ -57,9 +60,70 @@ function drawWheel(x, y, r, spin, fat) {
 }
 
 // heads: the four from Spare Parts Smash. (x forward, y down, centred on the head)
+// ---- the family's riders: Amelia and Tommy (the cats) and Buddy Dude (the kids' bunny) ----
+// Front-facing cartoon heads, nudged forward. Ears sweep back with speed and in the air, eyes go wide when it's scary,
+// whiskers sway, Buddy's ears bounce.
+function drawCritterHead(kind, v, t, scared, hype) {
+  const sp = Math.min(1, (v.speed || 0) / 8), back = Math.min(0.9, sp * 0.5 + (v.air ? 0.35 : 0));
+  ctx.save(); ctx.translate(2, -1); ctx.scale(1.15, 1.15); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (kind === 'bunny') {
+    const BL = '#1e56c8', FACE = '#93c5f3', bob = Math.sin(t * 0.35) * 0.06 * sp + (v.air ? 0 : Math.sin(t * 0.9) * 0.02);
+    ctx.lineWidth = 1.6; ctx.strokeStyle = BL; ctx.fillStyle = FACE;
+    [[-5.5, -1], [4.5, 1]].forEach(([ex, side], k) => {   // tall rounded ears, swept back by the wind
+      ctx.save(); ctx.translate(ex, -7); ctx.rotate(-back * 0.9 - bob * (k ? 1.4 : 1));
+      ctx.beginPath(); ctx.moveTo(-3.4, 2); ctx.lineTo(-3.4, -12); ctx.quadraticCurveTo(-3.4, -17, 0, -17); ctx.quadraticCurveTo(3.4, -17, 3.4, -12); ctx.lineTo(3.4, 2); ctx.fill(); ctx.stroke();
+      if (k) { ctx.strokeStyle = '#4f8de0'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(0.6, -11, 1.8, 2.4, 3.6); ctx.stroke(); ctx.beginPath(); ctx.arc(-0.8, -11, 1.8, -0.6, 0.6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-1.4, -8.6); ctx.quadraticCurveTo(0, -9.4, 1.2, -8.4); ctx.stroke(); }   // the cross mark
+      ctx.restore();
+    });
+    ctx.strokeStyle = BL; ctx.lineWidth = 1.6; ctx.fillStyle = FACE;
+    ctx.beginPath(); ctx.moveTo(-10, 2); ctx.quadraticCurveTo(-12, -6, -5, -8.5); ctx.lineTo(5, -8.5); ctx.quadraticCurveTo(12.5, -6, 11.5, 2); ctx.quadraticCurveTo(10, 9, 0.5, 9.5); ctx.quadraticCurveTo(-9, 9, -10, 2); ctx.fill(); ctx.stroke();
+    const big = scared ? 1.25 : 1;
+    [[-4.6, 0], [4.8, 0]].forEach(([ex, ey]) => {   // white eyes, pupils with the deep blue ring, glancing forward
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, ey, 3.6 * big, 2.7 * big, 0, 0, 7); ctx.fill(); ctx.strokeStyle = BL; ctx.lineWidth = 1.1; ctx.stroke();
+      ctx.fillStyle = '#1a1a22'; ctx.beginPath(); ctx.arc(ex + 1.6, ey, 2.1 * big, 0, 7); ctx.fill(); ctx.strokeStyle = BL; ctx.lineWidth = 0.9; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 1.1, ey - 0.8, 0.55, 0, 7); ctx.fill();
+    });
+    ctx.strokeStyle = '#1a1a22'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-5.6, -4.4); ctx.lineTo(-4.6, -4.2); ctx.moveTo(3.8, -4.8); ctx.lineTo(4.8, -5.3); ctx.stroke();   // little brows
+    ctx.strokeStyle = BL; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-1.6, 4.6); ctx.lineTo(-0.6, 4.2); ctx.moveTo(0.6, 6.6); ctx.quadraticCurveTo(2.4, 5.8, 3.4, 3.8); ctx.stroke();   // the smirk
+    ctx.restore(); return;
+  }
+  const cat = kind === 'amelia'
+    ? { fur: '#6e5c47', dark: '#3a2e22', line: '#1c1712', inner: '#c98a8a', eye: '#c3dc62', nose: '#9c6262', muzzle: '#b89a78' }
+    : { fur: '#8f969d', dark: '#4f565d', line: '#1d2024', inner: '#d39a9e', eye: '#efd977', nose: '#d58a8e', muzzle: '#d9dcdf' };
+  ctx.lineWidth = 1.5; ctx.strokeStyle = cat.line;
+  [-1, 1].forEach(s => {   // pointed ears, swept back with speed
+    ctx.save(); ctx.translate(s * 6.5, -6.5); ctx.rotate(s * 0.15 - back * 0.7);
+    ctx.fillStyle = cat.fur; ctx.beginPath(); ctx.moveTo(-4, 2); ctx.lineTo(s * 1.2, -8.5); ctx.lineTo(4, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = cat.inner; ctx.beginPath(); ctx.moveTo(-2.3, 1); ctx.lineTo(s * 1, -5.6); ctx.lineTo(2.3, 1); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  });
+  ctx.fillStyle = cat.fur; ctx.beginPath();   // the face
+  ctx.moveTo(-10, -3); ctx.quadraticCurveTo(-10, -9, -3, -9); ctx.lineTo(3, -9); ctx.quadraticCurveTo(10, -9, 10, -3); ctx.lineTo(11, 3); ctx.quadraticCurveTo(8, 10, 0, 10); ctx.quadraticCurveTo(-8, 10, -11, 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = cat.dark; ctx.lineWidth = 1.1; for (const sx of [-2.6, 0, 2.6]) { ctx.beginPath(); ctx.moveTo(sx, -8.6); ctx.lineTo(sx * 0.8, -5.6); ctx.stroke(); }   // tabby stripes
+  if (kind === 'amelia') {   // her tan nose stripe and the crooked white blaze
+    ctx.fillStyle = cat.muzzle; ctx.beginPath(); ctx.moveTo(-1.4, -6); ctx.lineTo(1.4, -6); ctx.lineTo(1.8, 3); ctx.lineTo(-1.8, 3); ctx.fill();
+    ctx.fillStyle = '#f2efe8'; ctx.beginPath(); ctx.moveTo(1, 4); ctx.quadraticCurveTo(7, 1, 8, 4); ctx.quadraticCurveTo(5, 7, 3, 9.6); ctx.quadraticCurveTo(0, 7, 1, 4); ctx.fill();
+  } else { ctx.fillStyle = cat.muzzle; ctx.beginPath(); ctx.ellipse(-2, 5, 3.6, 2.6, 0, 0, 7); ctx.ellipse(2, 5, 3.6, 2.6, 0, 0, 7); ctx.fill(); }
+  const big = kind === 'tommy' ? 1.25 : 1, wide = scared ? 1.25 : 1;
+  [-4.6, 4.6].forEach(ex => {
+    ctx.fillStyle = cat.eye; ctx.strokeStyle = cat.line; ctx.lineWidth = 1;
+    ctx.beginPath(); kind === 'tommy' ? ctx.arc(ex, -1, 3.2 * wide, 0, 7) : ctx.ellipse(ex, -1, 3.4 * wide, 2.4 * wide, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#121214'; ctx.beginPath();
+    if (kind === 'tommy') ctx.arc(ex + 0.4, -1, 2.2 * wide * (hype ? 0.8 : 1), 0, 7); else ctx.ellipse(ex + 0.3, -1, (scared ? 1.6 : 1) * 0.95, 2.2 * wide, 0, 0, 7);
+    ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 1.1, -2.1, 0.75 * big, 0, 7); ctx.fill();
+  });
+  ctx.fillStyle = cat.nose; ctx.beginPath(); ctx.moveTo(-1.6, 2.6); ctx.lineTo(1.6, 2.6); ctx.lineTo(0, 4.4); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = cat.line; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(0, 4.4); ctx.quadraticCurveTo(-1.2, 6, -2.4, 5.2); ctx.moveTo(0, 4.4); ctx.quadraticCurveTo(1.2, 6, 2.4, 5.2); ctx.stroke();
+  const sw = Math.sin(t * 0.25) * sp * 1.4 - sp * 1.2;   // whiskers sway and stream back
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 0.6;
+  for (const s of [-1, 1]) for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(s * 3.5, 4.6 + k * 0.6); ctx.quadraticCurveTo(s * 8, 4 + k * 1.2 + sw * 0.4, s * 13, 3.4 + k * 2 + sw); ctx.stroke(); }
+  ctx.restore();
+}
+
 function drawHead(rider, v, t) {
   const neon = rider.color, metal = '#b0bec5', edge = '#15171c';
   const scared = Math.abs(v.a) > 1.2 && v.air, hype = v.air && v.airF > 30;
+  if (rider.head === 'amelia' || rider.head === 'tommy' || rider.head === 'bunny') { drawCritterHead(rider.head, v, t, scared, hype); return; }
   if (rider.head === 'cube') {
     ctx.fillStyle = metal; ctx.fillRect(-10, -10, 20, 18); ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.strokeRect(-10, -10, 20, 18);
     ctx.fillStyle = '#4fc3f7'; ctx.beginPath(); ctx.moveTo(1, -6); ctx.lineTo(11, -6); ctx.lineTo(11, 1); ctx.lineTo(4, 1); ctx.closePath(); ctx.fill();
