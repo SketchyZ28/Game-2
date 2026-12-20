@@ -223,7 +223,8 @@ const SCREENS = {
     { label: 'TOUCH & TILT (iPad / phone)', ok: () => openScreen('tilt') },
     { label: 'VIBRATION & RUMBLE', ok: () => openScreen('haptics') },
     { label: 'RECORDS', ok: () => openScreen('records') },
-    { label: () => 'SOUND MIXER' + (Sound.muted ? ': OFF' : ''), ok: () => openScreen('mixer') }
+    { label: () => 'SOUND MIXER' + (Sound.muted ? ': OFF' : ''), ok: () => openScreen('mixer') },
+    { label: () => 'SKY: ' + (window.SKYFX && SKYFX.on ? 'SHADER' : 'CLASSIC'), ok: () => window.SKYFX && SKYFX.set(!SKYFX.on) }
   ] }),
   track: () => ({ title: 'PICK A TRACK', back: () => openScreen('title'), rows: [
     { carousel: 'track', label: () => TRACKS[trackIdx].name, left: () => { loadTrack((trackIdx + TRACKS.length - 1) % TRACKS.length); }, right: () => { loadTrack((trackIdx + 1) % TRACKS.length); }, ok: () => openScreen('rider') },
