@@ -347,11 +347,12 @@ function buildTempleTiers() {
   b.drop(60).flat(120, 'dirt');
   const pit0 = b.x;
   // [gap before it, how much higher than the last kicker's lip, length]: gentle at first, then longer and higher
-  const tiers = [[0, 0, 420], [95, 12, 380], [100, 16, 360], [105, 18, 340], [100, 22, 320], [110, 20, 360], [112, 22, 320], [115, 24, 300], [115, 24, 300]];
+  // [gap, rise, length, water?]: water tiers have to be skimmed at speed (slow down and you sink: back to the bottom)
+  const tiers = [[0, 0, 420], [95, 12, 380], [100, 16, 420, 1], [100, 14, 340], [100, 22, 320], [105, 16, 440, 1], [112, 22, 320], [110, 18, 420, 1], [115, 24, 300]];
   let lipY = y;
-  tiers.forEach(([gap, rise, len], i) => {
+  tiers.forEach(([gap, rise, len, water], i) => {
     if (i) { x += gap; y = lipY - rise; }
-    b.tier(x, y, len, 120, 45);
+    b.tier(x, y, len, 120, 45, 'tier', !!water);
     lipY = y - 45; x += len;
   });
   const sx = x + 100, sy = lipY - 18;            // the summit
@@ -372,7 +373,7 @@ const TRACKS = [
   { id: 'charm', name: 'CHARM CITY', sub: 'MEDIUM · BALTIMORE HIGHWAY · 12 O\'CLOCK', theme: 'city', build: buildCharmCity, gold: 1080, silver: 1440 },
   { id: 'frost', name: 'FROSTBITE PASS', sub: 'MEDIUM · SNOW + SLIPPERY ICE', theme: 'snow', build: buildFrostbitePass, gold: 900, silver: 1200 },
   { id: 'moon', name: 'MOON BASE', sub: 'MEDIUM · LOW GRAVITY · BIG FLOATS', theme: 'moon', build: buildMoonBase, gold: 1380, silver: 1860 },
-  { id: 'tiers', name: 'TEMPLE TIERS', sub: 'HARD · JUMP UP · FALL = START AGAIN', theme: 'tropic', build: buildTempleTiers, gold: 660, silver: 960 },
+  { id: 'tiers', name: 'TEMPLE TIERS', sub: 'HARD · JUMP UP · SKIM THE WATER TIERS', theme: 'tropic', build: buildTempleTiers, gold: 660, silver: 960 },
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · HUGE JUMPS', theme: 'sunset', build: buildBigAir, gold: 720, silver: 1020 },
   { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · MOTOCROSS JUMPS', theme: 'sunset', build: buildCanyonDoubles, gold: 840, silver: 1140 },

@@ -149,7 +149,7 @@ function rideUpdate(inp) {
   for (const e of sim.events) {
     if (e.k === 'crash') { tricks.pending = 0; Haptics.hit('crash'); const l = CRASH_LINES[e.why] || CRASH_LINES.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
     if (e.k === 'respawn') { debris = []; addPop('REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
-    if (e.k === 'splash') { Haptics.hit('land', e.big ? 0.5 : 0.2); const pd = sim.pondAt(e.x); if (pd) for (let k = 0; k < (e.big ? 30 : 16); k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * (e.big ? 7 : 4), life: 40, max: 40, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); Sound.noise(0.25, 0.1, 2500); }
+    if (e.k === 'splash') { Haptics.hit('land', e.big ? 0.5 : 0.2); const pd = sim.pondAt(e.x, sim.mid().y); if (pd) for (let k = 0; k < (e.big ? 30 : 16); k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * (e.big ? 7 : 4), life: 40, max: 40, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); Sound.noise(0.25, 0.1, 2500); }
     if (e.k === 'sink') { addPop('TOO SLOW! SINKING!', '#40c4ff', 70, 0.9); Sound.blip(160, 0.3, 'sine', 0.08); }
     if (e.k === 'jetpack') { Haptics.hit('big'); addPop(e.had ? 'JETPACK REFUELLED!' : 'JETPACK!', '#00e5ff', 90, 1.3); if (!e.had) addPop('LEAN BACK + GAS TO FLY', '#ffffff', 120, 0.8); Sound.blip(660, 0.1, 'triangle'); setTimeout(() => Sound.blip(990, 0.2, 'triangle'), 100); }
     if (e.k === 'ring') { Haptics.hit('tap'); addPop('+ FUEL', '#ffd740', 45, 0.9); Sound.blip(1200, 0.08, 'triangle'); }
@@ -178,7 +178,7 @@ function rideUpdate(inp) {
     const m = sim.mid();
     if (!sim.crashed && ((sim.contact[0] && sim.onSurf[0] === 'pit') || (sim.contact[1] && sim.onSurf[1] === 'pit'))) {
       sim.place(M.climb.x); sim.lastCp = M.checkpoints[0] || null; climbTop = 0;
-      addPop('MISSED! BACK TO THE BOTTOM', '#ff5252', 80, 1); Haptics.hit('crash'); Sound.blip(160, 0.25, 'sawtooth');
+      addPop('SPLASH! BACK TO THE BOTTOM', '#ff5252', 80, 1); Haptics.hit('crash'); Sound.blip(160, 0.25, 'sawtooth');
     }
     (M.tiers || []).forEach((q, i) => { if (i + 1 > climbTop && sim.contact[0] && m.x > q.x1 + 20 && m.x < q.x2 && Math.abs(m.y - q.y) < 60) { climbTop = i + 1; addPop(`TIER ${i + 1} / ${M.tiers.length}`, '#ffd740', 50, 0.8); Sound.blip(500 + i * 60, 0.08); } });
     if (M.summit && climbTop < 99 && sim.contact[0] && m.x > M.summit.x + 30 && Math.abs(m.y - M.summit.y) < 60) { climbTop = 99; addPop('THE SUMMIT!', '#76ff03', 80, 1.1); }
@@ -189,7 +189,7 @@ function rideUpdate(inp) {
   if (sim.contact[0] && sim.gas && sim.speed < 2.5 && Math.random() < 0.6) puff(R.x - 8, R.y + 14, dustCol, 2, 2, 2, 25, 4);
   if (sim.inWind && Math.random() < 0.6) parts.push({ x: cam.x + W / SC + 20, y: cam.y + Math.random() * H / SC, vx: -9 - Math.random() * 6, vy: 0.3, life: 80, max: 80, col: 'rgba(255,255,255,0.35)', sz: 0, streak: 1, g: 0 });
   for (let i = 0; i < 2; i++) if (sim.skim[i] && sim.contact[i]) {   // skimming: spray rooster-tail + a wake on the water
-    const q = sim.p[i], pd = sim.pondAt(q.x);
+    const q = sim.p[i], pd = sim.pondAt(q.x, q.y);
     if (pd) { if (frame % 3 === 0) wakes.push({ x: q.x, y: pd.y, life: 70, max: 70 }); if (i === 0) for (let k = 0; k < 3; k++) parts.push({ x: q.x - 12, y: pd.y - 2, vx: -2 - Math.random() * 4, vy: -1.5 - Math.random() * 3.5, life: 30, max: 30, col: 'rgba(230,248,255,0.85)', sz: 3, g: 0.2 }); if (frame % 8 === 0) Sound.noise(0.12, 0.035, 3200); }
   }
   if (sim.jetOn) { const f = sim.frame(); for (let k = 0; k < 2; k++) parts.push({ x: f.ox - f.ux * 18 + f.nx * 30, y: f.oy - f.uy * 18 + f.ny * 30 - 40, vx: f.nx * 4 + (Math.random() - 0.5), vy: f.ny * 4 + Math.random(), life: 22, max: 22, col: Math.random() < 0.5 ? '#ff9100' : '#ffd740', sz: 3.5, g: 0 }); if (frame % 5 === 0) Sound.noise(0.1, 0.05, 900); }

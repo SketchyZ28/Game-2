@@ -335,6 +335,11 @@ function drawTerrain(t) {
   for (let i = 0; i < P.length - 1; i++) {
     const [x1, y1] = P[i], [x2, y2] = P[i + 1]; if (x2 < viewL || x1 > viewR) continue;
     const ty = track.surf[i], s = T.surf[ty] || T.surf.dirt;
+    if (ty === 'pit') {   // the river at the bottom of the climb
+      ctx.fillStyle = '#1e88e5'; ctx.fillRect(x1, Math.min(y1, y2) - 6, x2 - x1 + 1, 40);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)'; if (i % 2 === 0) ctx.fillRect(x1 + ((t * 2 + i * 17) % 40), y1 - 4, 14, 2);
+      continue;
+    }
     if (ty === 'cliff' || ty === 'water' || ty === 'pond') continue;
     ctx.lineCap = 'round';
     ctx.strokeStyle = s.top; ctx.lineWidth = ty === 'bridge' ? 9 : 12; ctx.beginPath(); ctx.moveTo(x1, y1 + 5); ctx.lineTo(x2, y2 + 5); ctx.stroke();
@@ -446,7 +451,7 @@ function pondColors() { return theme === THEMES.sunset ? ['#3a5fa8', '#13284f', 
 function drawPonds(t) {
   const [c1, c2, glint] = pondColors();
   for (const p of M.ponds) {
-    if (p.x2 < cam.x - 100 || p.x1 > cam.x + W / SC + 100) continue;
+    if (p.sky || p.x2 < cam.x - 100 || p.x1 > cam.x + W / SC + 100) continue;
     const g = ctx.createLinearGradient(0, p.y, 0, p.bottom); g.addColorStop(0, c1); g.addColorStop(1, c2);
     ctx.fillStyle = g; ctx.fillRect(p.x1, p.y, p.x2 - p.x1, p.bottom - p.y);
     ctx.fillStyle = '#3e2a1a'; ctx.fillRect(p.x1 - 6, p.bottom, p.x2 - p.x1 + 12, 14);   // muddy bottom
@@ -461,7 +466,7 @@ function drawPonds(t) {
 function drawPondFront(t) {
   const [c1] = pondColors();
   for (const p of M.ponds) {
-    if (p.x2 < cam.x - 100 || p.x1 > cam.x + W / SC + 100) continue;
+    if (p.sky || p.x2 < cam.x - 100 || p.x1 > cam.x + W / SC + 100) continue;
     ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = c1; ctx.fillRect(p.x1, p.y + 2, p.x2 - p.x1, p.bottom - p.y - 2); ctx.restore();
     ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2; ctx.beginPath();
     for (let x = p.x1; x <= p.x2; x += 12) { const y = p.y + Math.sin(x * 0.05 + t * 0.08) * 1.5; x === p.x1 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
@@ -481,6 +486,20 @@ function drawWakes(wakes) {
 function drawSkyRoute(t, simT, ringsGot) {
   const inView = (x1, x2) => x2 > cam.x - 300 && x1 < cam.x + W / SC + 300;
   // TEMPLE TIERS: carved stone ledges with mossy tops, numbered, each with a kicker at its end
+  // waterfalls first (behind the stone): water pours off the low end of every tier, down to the tier below or the river
+  (M.tiers || []).forEach((q, i) => {
+    if (!inView(q.x1 - 60, q.x2)) return;
+    const fx = q.x1 + 6, top = q.y + (q.water ? 2 : 16), below = i ? M.tiers[i - 1] : null;
+    const bot = below && fx > below.x1 && fx < below.x2 ? below.y : groundY(fx) + 10, w = q.water ? 34 : 18;
+    if (!isFinite(bot) || bot <= top) return;
+    const wg = ctx.createLinearGradient(0, top, 0, bot); wg.addColorStop(0, 'rgba(150,220,255,0.9)'); wg.addColorStop(1, 'rgba(90,170,240,0.75)');
+    ctx.fillStyle = wg; ctx.beginPath(); ctx.moveTo(fx, top); ctx.quadraticCurveTo(fx - 26, top + 6, fx - 30, top + 30); ctx.lineTo(fx - 30 - w * 0.2, bot); ctx.lineTo(fx - 30 + w, bot); ctx.lineTo(fx - 30 + w * 0.8, top + 30); ctx.quadraticCurveTo(fx - 10, top + 8, fx + 10, top); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2;
+    for (let k = 0; k < 7; k++) { const lx = fx - 28 + (k * 13) % w, yy = top + 30 + ((t * (4 + k % 3) + k * 47) % Math.max(1, bot - top - 30)); ctx.beginPath(); ctx.moveTo(lx, yy); ctx.lineTo(lx, Math.min(bot, yy + 26)); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(255,255,255,0.8)'; for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.arc(fx - 32 + k * (w + 8) / 5, bot - 2 + Math.sin(t * 0.12 + k + i) * 3, 7 + (k % 3) * 3, 0, 7); ctx.fill(); }   // foam
+    if (Math.random() < 0.25) puff(fx - 30 + Math.random() * w, bot - 4, 'rgba(255,255,255,0.45)', 1, 0.8, 1.2, 60, 8);   // mist
+    if (i % 2 === 0 || q.water) { ctx.save(); ctx.globalAlpha = 0.18 + 0.06 * Math.sin(t * 0.02 + i); ['#ff1744', '#ff9100', '#ffd740', '#76ff03', '#00b0ff', '#d500f9'].forEach((c, k) => { ctx.strokeStyle = c; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(fx - 30 + w / 2, bot + 10, 70 + k * 4, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }); ctx.restore(); }   // rainbow in the spray
+  });
   (M.tiers || []).forEach((q, i) => {
     if (!inView(q.x1, q.x2)) return;
     const base = q.y + 22, d = 60 + (i % 3) * 14;
@@ -489,6 +508,12 @@ function drawSkyRoute(t, simT, ringsGot) {
     ctx.beginPath(); ctx.moveTo(q.x1 + 20, base + 8); ctx.lineTo(q.x2 - 10, base + 8); ctx.stroke();
     ctx.strokeStyle = '#7cb342'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(q.x1 + 10, q.y + 1); ctx.lineTo(q.f, q.y + 1); ctx.quadraticCurveTo(q.f + (q.x2 - q.f) * 0.6, q.y + 1, q.x2, q.lip + 1); ctx.stroke();
     ctx.strokeStyle = '#3f7d22'; ctx.lineWidth = 2; for (let k = 0; k < 4; k++) { const vx = q.x1 + 40 + k * (q.x2 - q.x1 - 80) / 3; ctx.beginPath(); ctx.moveTo(vx, base); ctx.quadraticCurveTo(vx + 6, base + 20, vx + Math.sin(t * 0.03 + k + i) * 4, base + 30 + (k % 2) * 16); ctx.stroke(); }
+    if (q.water) {   // a pool to skim: keep your speed up!
+      const wx1 = q.x1 + 12, wx2 = q.f, g = ctx.createLinearGradient(0, q.y - 3, 0, q.y + 18); g.addColorStop(0, '#4fc3f7'); g.addColorStop(1, '#0277bd');
+      ctx.fillStyle = g; ctx.fillRect(wx1, q.y - 3, wx2 - wx1, 21);
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5; for (let k = 0; k < 6; k++) { const rx = wx1 + ((t * 0.8 + k * 53) % (wx2 - wx1 - 30)); ctx.beginPath(); ctx.moveTo(rx, q.y + 2); ctx.quadraticCurveTo(rx + 8, q.y - 1, rx + 18, q.y + 2); ctx.stroke(); }
+      ctx.fillStyle = '#80deea'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'; ctx.fillText('SKIM IT!', (wx1 + wx2) / 2, q.y - 14);
+    }
     ctx.fillStyle = '#ffd740'; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), q.x1 + 40, base + 30);
   });
   for (const p of M.platforms) {

@@ -43,13 +43,14 @@ function makeTrackBuilder() {
       return B;
     },
     // a climbing tier (absolute position): a floating ledge with a kicker at its far end to launch you UP to the next one
-    tier(px, py, len, kickLen = 120, kickH = 45, t = 'tier') {
+    tier(px, py, len, kickLen = 120, kickH = 45, t = 'tier', water = false) {
       const e = (x1, y1, x2, y2, tt) => M.extraSegs.push({ x1, y1, x2, y2, t: tt });
       const f = px + len - kickLen;
-      e(px, py + 22, px + 12, py, t); e(px + 12, py, f, py, t);
+      e(px, py + 22, px + 12, py, t); e(px + 12, py, f, py, water ? 'pond' : t);
+      if (water) M.ponds.push({ x1: px + 12, x2: f, y: py, bottom: py + 22, sky: true });   // a water tier: skim it or sink
       let lx = f, ly = py; for (let k = 1; k <= 6; k++) { const u = k / 6, nx = f + kickLen * u, ny = py - kickH * u * u; e(lx, ly, nx, ny, t); lx = nx; ly = ny; }
       e(lx, ly, lx, py + 22, 'under'); e(lx, py + 22, px, py + 22, 'under');
-      M.tiers = M.tiers || []; M.tiers.push({ x1: px, x2: px + len, y: py, f, kickH, lip: ly });
+      M.tiers = M.tiers || []; M.tiers.push({ x1: px, x2: px + len, y: py, f, kickH, lip: ly, water });
       return B;
     },
     jetpack(px, py) { M.jetpacks.push({ x: px, y: py }); return B; },
@@ -257,11 +258,12 @@ function createSim(track, bike) {
   // ---------- WATER ----------
   // Ponds: fast enough and the wheels skim on top (hydroplaning), too slow and they sink in.
   const SKIM_ON = 3.4, SKIM_OFF = 2.8;
-  function pondAt(x) { for (const p of T.M.ponds) if (x > p.x1 && x < p.x2) return p; return null; }
+  // the pond at x (and, given y, only if you're actually at its height: water tiers float high above other things)
+  function pondAt(x, y) { for (const p of T.M.ponds) if (x > p.x1 && x < p.x2 && (y == null || (y > p.y - 90 && y < p.bottom + 40))) return p; return null; }
   function waterForces() {
     S.wet = false;
     for (let i = 0; i < S.p.length; i++) {
-      const q = S.p[i], pd = pondAt(q.x); if (!pd) continue;
+      const q = S.p[i], pd = pondAt(q.x, q.y); if (!pd) continue;
       const depth = q.y + (i < 2 ? q.r * 0.4 : 0) - pd.y; if (depth <= 0) continue;
       if (i < 2 && S.skim[i] && depth < q.r * 0.6) continue;   // skimming wheels ride on the surface
       S.wet = true;
@@ -427,11 +429,12 @@ function createSim(track, bike) {
     // water
     for (const g of T.M.gaps) if (md.x > g.x1 - 20 && md.x < g.x2 + 20 && Math.min(R.y, F.y) > g.water - 70) { crash('water'); break; }
     if (!S.crashed && !S.finished) {
-      const ph = pondAt(H.x); if (ph && H.y > ph.y + 2) crash('water');   // head went under
-      const pr = pondAt(R.x); S.sunkF = pr && R.y > pr.y + 26 && S.speed < 2 ? S.sunkF + 1 : 0;
+      const ph = pondAt(H.x, H.y); if (ph && H.y > ph.y + 2) crash('water');   // head went under
+      const pr = pondAt(R.x, R.y); S.sunkF = pr && R.y > pr.y + 26 && S.speed < 2 ? S.sunkF + 1 : 0;
+      if (pr && pr.sky) { S.sunkF = 0; S.sinkSky = !S.skim[0] && S.speed < SKIM_OFF ? (S.sinkSky || 0) + 1 : 0; if (S.sinkSky > 45) { S.sinkSky = 0; crash('water'); } }   // a water tier is shallow: too slow and you sink through it
       if (S.sunkF > 50) crash('water');   // stuck at the bottom
     }
-    if (!pondAt(R.x) && !pondAt(F.x)) { S.splashF = 0; S.sinkEv = 0; }
+    if (!pondAt(R.x, R.y) && !pondAt(F.x, F.y)) { S.splashF = 0; S.sinkEv = 0; }
     // air time + flips
     const a = angle(); let da = a - S.lastAng; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; S.lastAng = a;
     const air = !S.contact[0] && !S.contact[1];
