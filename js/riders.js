@@ -12,7 +12,8 @@ const RIDERS = [
   { id: 'visor', name: 'VISOR', head: 'visor', color: '#ffd740', accent: '#ff4081', line: 'Cool shades, cooler wheelies.' },
   { id: 'amelia', name: 'AMELIA', head: 'amelia', color: '#c5e063', accent: '#d9b48a', line: 'Brown tabby with a crooked white blaze. Fearless.' },
   { id: 'tommy', name: 'TOMMY', head: 'tommy', color: '#f2d770', accent: '#cfd8dc', line: 'Big gold eyes. Sees every landing coming.' },
-  { id: 'buddy', name: 'BUDDY DUDE', head: 'bunny', color: '#64b5f6', accent: '#1e56c8', line: 'Designed by the kids. Ears back, full send.' }
+  { id: 'buddy', name: 'BUDDY DUDE', head: 'bunny', color: '#64b5f6', accent: '#1e56c8', line: 'Designed by the kids. Ears back, full send.' },
+  { id: 'maniac', name: 'MASKED MANIAC', head: 'maniac', color: '#2ee0d0', accent: '#f2c12e', cape: true, line: 'Flaming blue hair, a cape that never stops flying.' }
 ];
 
 // stats are 1-5 stars. 3 = normal.
@@ -120,10 +121,57 @@ function drawCritterHead(kind, v, t, scared, hype) {
   ctx.restore();
 }
 
+// ---- MASKED MANIAC: dark helmet, teal visor, gold crown band, living blue flame hair ----
+function drawManiacHead(v, t, scared, hype) {
+  const sp = Math.min(1, (v.speed || 0) / 8), back = sp * 0.9 + (v.air ? 0.3 : 0);
+  ctx.save(); ctx.translate(1, -1); ctx.scale(1.1, 1.1); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // aura
+  const au = ctx.createRadialGradient(0, -6, 4, 0, -6, 26); au.addColorStop(0, 'rgba(90,170,255,0.35)'); au.addColorStop(1, 'rgba(90,170,255,0)');
+  ctx.fillStyle = au; ctx.beginPath(); ctx.arc(0, -6, 26 + Math.sin(t * 0.2) * 2, 0, 7); ctx.fill();
+  // flame hair: tapered tendrils rising off the top, licking and streaming back with speed
+  for (let i = 0; i < 7; i++) {
+    const bx = -8 + i * 2.7, by = -8 + Math.abs(i - 3) * 0.6, len = 16 + (i % 3) * 5 + (i === 4 ? 6 : 0);
+    const g = ctx.createLinearGradient(bx, by, bx - back * len * 0.8, by - len); g.addColorStop(0, '#1c4fc0'); g.addColorStop(0.6, '#2f7fe0'); g.addColorStop(1, '#8fd0ff');
+    ctx.strokeStyle = g; let px = bx, py = by;
+    for (let k = 1; k <= 6; k++) {
+      const u = k / 6, wig = Math.sin(t * 0.18 + i * 1.3 + u * 4) * (2 + u * 3);
+      const nx = bx - back * len * 0.8 * u + wig * (1 - back * 0.4), ny = by - len * u * (1 - back * 0.35) + back * u * 3;
+      ctx.lineWidth = 4.2 * (1 - u) + 0.8; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(nx, ny); ctx.stroke(); px = nx; py = ny;
+    }
+  }
+  // helmet
+  const hg = ctx.createRadialGradient(-2, -4, 2, 0, 0, 12); hg.addColorStop(0, '#454a5c'); hg.addColorStop(1, '#22242e');
+  ctx.fillStyle = hg; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-9, -6); ctx.quadraticCurveTo(-10, -11, 0, -11); ctx.quadraticCurveTo(10, -11, 9.5, -5); ctx.lineTo(9.5, 4); ctx.lineTo(6, 9); ctx.lineTo(-6, 9); ctx.lineTo(-9.5, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#111'; for (const [dx, dy, rd] of [[-2.2, -7.6, 0.8], [0, -8, 0.8], [2.2, -7.6, 0.8], [-1.2, -6, 0.55], [1.2, -6, 0.55], [0, -4.8, 0.45]]) { ctx.beginPath(); ctx.arc(dx, dy, rd, 0, 7); ctx.fill(); }
+  // gold wavy crown band over the top
+  ctx.strokeStyle = '#f2c12e'; ctx.lineWidth = 1.6; ctx.beginPath(); for (let k = 0; k <= 12; k++) { const a = Math.PI * (1 + k / 12), x = Math.cos(a) * 9.6, y = -3 + Math.sin(a) * 8.6 + (k % 2 ? -0.7 : 0.4); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+  // the teal visor slits (wider and brighter when it's hype or scary)
+  const glow = 0.75 + 0.25 * Math.sin(t * 0.15) + (hype || scared ? 0.3 : 0);
+  ctx.fillStyle = '#2ee0d0'; ctx.shadowColor = '#2ee0d0'; ctx.shadowBlur = 6 * glow;
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 1.4, -3.2); ctx.lineTo(s * 6, -5.6); ctx.lineTo(s * 5.6, -1.2); ctx.lineTo(s * 3.6, -0.6); ctx.lineTo(s * 3.4, 6.4); ctx.lineTo(s * 1.6, 6.4); ctx.closePath(); ctx.fill(); }
+  ctx.shadowBlur = 0; ctx.restore();
+}
+// his cape: off the shoulders, pointing away from the wind (in the world, so it whips round in flips), fluttering
+function drawCape(sh, v, t, a) {
+  const sp = Math.min(1, (v.speed || 0) / 7) + (v.air ? 0.25 : 0), wx = -(0.25 + sp * 1.2), wy = 1 - Math.min(0.85, sp * 0.7);
+  const wl = Math.hypot(wx, wy), c = Math.cos(-a), s = Math.sin(-a), dx = (wx * c - wy * s) / wl, dy = (wx * s + wy * c) / wl, nx = -dy, ny = dx, L = 46;
+  const P = (u, side) => { const fl = Math.sin(t * (0.25 + sp * 0.2) - u * 5 + side) * (1.5 + u * 5 * (0.4 + sp)); const wdt = (5 + u * 12) * side; return [sh[0] + dx * L * u + nx * (wdt + fl), sh[1] + dy * L * u + ny * (wdt + fl)]; };
+  const g = ctx.createLinearGradient(sh[0], sh[1], sh[0] + dx * L, sh[1] + dy * L); g.addColorStop(0, '#8a46d0'); g.addColorStop(1, '#341258');
+  ctx.fillStyle = g; ctx.strokeStyle = '#120a1c'; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+  ctx.beginPath(); let p = P(0, -1); ctx.moveTo(p[0], p[1]);
+  for (let k = 1; k <= 8; k++) { p = P(k / 8, -1); ctx.lineTo(p[0], p[1]); }
+  for (let k = 0; k <= 6; k++) { const u = k / 6, a1 = P(1, -1 + u * 2), j = k % 2 ? 0 : 5; ctx.lineTo(a1[0] - dx * j, a1[1] - dy * j); }   // ragged hem
+  for (let k = 8; k >= 0; k--) { p = P(k / 8, 1); ctx.lineTo(p[0], p[1]); }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(20,8,30,0.5)'; ctx.lineWidth = 1; for (const sd of [-0.4, 0.3]) { ctx.beginPath(); const q0 = P(0.35, sd), q1 = P(0.95, sd); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.stroke(); }
+}
+
 function drawHead(rider, v, t) {
   const neon = rider.color, metal = '#b0bec5', edge = '#15171c';
   const scared = Math.abs(v.a) > 1.2 && v.air, hype = v.air && v.airF > 30;
   if (rider.head === 'amelia' || rider.head === 'tommy' || rider.head === 'bunny') { drawCritterHead(rider.head, v, t, scared, hype); return; }
+  if (rider.head === 'maniac') { drawManiacHead(v, t, scared, hype); return; }
   if (rider.head === 'cube') {
     ctx.fillStyle = metal; ctx.fillRect(-10, -10, 20, 18); ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.strokeRect(-10, -10, 20, 18);
     ctx.fillStyle = '#4fc3f7'; ctx.beginPath(); ctx.moveTo(1, -6); ctx.lineTo(11, -6); ctx.lineTo(11, 1); ctx.lineTo(4, 1); ctx.closePath(); ctx.fill();
@@ -263,12 +311,17 @@ function drawRig(v, rider, bike, t, opts = {}) {
     const nearFoot = [pedalTip[0] - 2, pedalTip[1] - 2];
     const k2 = ik(hip[0], hip[1], peg[0] + 2, peg[1], 16, 17, -1); capsule(hip[0], hip[1], k2[0], k2[1], 6, '#37474f'); capsule(k2[0], k2[1], peg[0] + 2, peg[1], 5, '#37474f');
     const e2 = ik(sh[0], sh[1], grip[0] - 2, grip[1], 15, 15, 1); capsule(sh[0], sh[1], e2[0], e2[1], 5, '#37474f'); capsule(e2[0], e2[1], grip[0] - 2, grip[1], 4.5, '#37474f');
+    if (rider.cape && !opts.ghost) drawCape(sh, v, t, a);
     if (v.jet) { const bx = (hip[0] + sh[0]) / 2 - 12, by = (hip[1] + sh[1]) / 2; ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.atan2(sh[1] - hip[1], sh[0] - hip[0]) + Math.PI / 2); drawJetpackShape(0, 0, 0.75, v.jetOn, t); ctx.restore(); }
     const tx = sh[0] - hip[0], ty = sh[1] - hip[1], ta = Math.atan2(ty, tx), tl = Math.hypot(tx, ty);
     ctx.save(); ctx.translate(hip[0], hip[1]); ctx.rotate(ta);
     rr(-2, -8, tl + 4, 16, 4); ctx.fillStyle = '#78909c'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#546e7a'; rr(4, -6, tl - 8, 6, 2); ctx.fill();
     ctx.fillStyle = neon; ctx.fillRect(5, 3.5, tl - 10, 1.6);
+    if (rider.cape) {   // Masked Maniac: glowing chest gem and the gold collar spikes
+      ctx.fillStyle = '#2ee0d0'; ctx.shadowColor = '#2ee0d0'; ctx.shadowBlur = 5 + Math.sin(t * 0.15) * 2; ctx.beginPath(); ctx.moveTo(tl * 0.62, -4.5); ctx.lineTo(tl * 0.62 + 4, 0); ctx.lineTo(tl * 0.62, 4.5); ctx.lineTo(tl * 0.62 - 4, 0); ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.fillStyle = '#f2c12e'; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(tl - 2, -9); ctx.lineTo(tl + 6, -12); ctx.lineTo(tl + 3, -5); ctx.lineTo(tl + 8, -2); ctx.lineTo(tl + 2, 0); ctx.lineTo(tl + 7, 5); ctx.lineTo(tl - 2, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
     ctx.fillStyle = '#cfd8dc'; [[4, -4], [tl - 4, -4], [4, 5], [tl - 4, 5]].forEach(([bx, by]) => { ctx.beginPath(); ctx.arc(bx, by, 1.2, 0, 7); ctx.fill(); });
     ctx.restore();
     servo(hip[0], hip[1], 4.5);
