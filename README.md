@@ -4,6 +4,10 @@ Throttle Bots is a side-view dirtbike trials game starring the Spare Parts Smash
 
 **Play:** https://sketchyz28.github.io/Game-2/ (once GitHub Pages is on)
 
+## Charm City (Baltimore)
+
+Elevated highway into downtown Baltimore: long straights for wheelies, a broken overpass to jump, an exit ramp into rowhouse streets, and back up the on-ramp. Hold a wheelie past 75° for **12 O'CLOCK**: full gas, lean back, and cover the rear brake to pull it back down when it goes past the balance point. The rider rests a boot on the left-side brake pedal (red when braking).
+
 ## Install it as an app
 - **iPhone / iPad (Safari):** open the link, tap **Share → Add to Home Screen**.
 - **Android (Chrome):** open the link, tap **⋮ → Install app** (or Add to Home screen).

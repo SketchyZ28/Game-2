@@ -279,6 +279,30 @@ function buildKelingking() {
   return b.finish(900, 'sand');
 }
 
+function buildCharmCity() {
+  // Baltimore: the elevated highway into downtown (long straights for wheelies, 12 o'clock if you dare),
+  // an overpass gap, then down the exit ramp into the rowhouse streets and back up to the highway.
+  const b = makeTrackBuilder();
+  b.flat(480, 'hwy').sign('I-83 S', 'DOWNTOWN ➜').flat(300, 'hwy');
+  b.flat(1500, 'hwy');                                                         // the big straight: wheelie it
+  for (let i = 0; i < 3; i++) b.log(4, 'hwy').flat(260, 'hwy');                 // expansion joints
+  b.cp();
+  b.hills(700, 18, 1, 'hwy').flat(300, 'hwy');                                  // a gentle crest
+  b.ramp(140, -40, 'hwy').gap(180, 420, 30, false, true).flat(200, 'hwy');      // the broken overpass: jump it
+  b.flat(900, 'hwy');
+  b.cp();
+  b.slope(420, 170, 'hwy').flat(120, 'street');                                 // exit ramp down to the streets
+  b.flat(500, 'street').log(7, 'street').flat(300, 'street').log(7, 'street');  // speed bumps
+  b.flat(260, 'street').slope(30, 10, 'street').flat(40, 'street').slope(30, -10, 'street');   // a pothole
+  b.flat(600, 'street').stairs(1, -10, 30, 'street').flat(160, 'street').stairs(1, 10, 30, 'street');   // up a curb and off it
+  b.flat(900, 'street');                                                        // long block: rowhouses, traffic lights
+  b.cp();
+  b.slope(460, -190, 'hwy').flat(200, 'hwy');                                   // the on-ramp back up
+  b.ramp(120, -34, 'hwy').flat(60, 'hwy').slope(200, 34, 'hwy');                // a little hop off the ramp joint
+  b.flat(1400, 'hwy');                                                          // last straight: show off to the finish
+  return b.finish(900, 'hwy');
+}
+
 const TRACKS = [
   { id: 'first', name: 'FIRST RIDE', sub: 'SUPER EASY · KIDS', theme: 'tropic', build: buildFirstRide, gold: 420, silver: 600 },
   { id: 'palm', name: 'PALM VALLEY', sub: 'EASY · TROPICAL MORNING', theme: 'tropic', build: buildPalmValley, gold: 900, silver: 1260 },
@@ -286,6 +310,7 @@ const TRACKS = [
   { id: 'rock', name: 'ROCK GARDEN', sub: 'MEDIUM · TECHNICAL + RIVER', theme: 'tropic', build: buildRockGarden, gold: 780, silver: 1080 },
   { id: 'water', name: 'WATER SKIP', sub: 'MEDIUM · SKIM THE LAKES', theme: 'tropic', build: buildWaterSkip, gold: 660, silver: 900 },
   { id: 'kelingking', name: 'KELINGKING CLIFFS', sub: 'MEDIUM · DOWN THE RIDGE TO THE BEACH', theme: 'cliffs', build: buildKelingking, gold: 1500, silver: 2040, rev: 2 },
+  { id: 'charm', name: 'CHARM CITY', sub: 'MEDIUM · BALTIMORE HIGHWAY · 12 O\'CLOCK', theme: 'city', build: buildCharmCity, gold: 1080, silver: 1440 },
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · HUGE JUMPS', theme: 'sunset', build: buildBigAir, gold: 720, silver: 1020 },
   { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · MOTOCROSS JUMPS', theme: 'sunset', build: buildCanyonDoubles, gold: 840, silver: 1140 },

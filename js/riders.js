@@ -26,7 +26,14 @@ const STAT_NAMES = [['power', 'POWER'], ['speed', 'TOP SPEED'], ['grip', 'GRIP']
 function simView(sim) {
   const [R, F] = sim.p, f = sim.frame();
   return { R: { x: R.x, y: R.y }, F: { x: F.x, y: F.y }, O: { x: f.ox, y: f.oy }, a: sim.angle(), spin: [sim.spin[0], sim.spin[1]], body: sim.body, speed: sim.speed,
-    air: !sim.contact[0] && !sim.contact[1], airF: sim.airF, gas: sim.gas && !sim.crashed ? 1 : 0, crashed: !!sim.crashed, comp: sim.comp, jet: sim.jet > 0, jetOn: sim.jetOn };
+    air: !sim.contact[0] && !sim.contact[1], airF: sim.airF, gas: sim.gas && !sim.crashed ? 1 : 0, crashed: !!sim.crashed, comp: sim.comp, jet: sim.jet > 0, jetOn: sim.jetOn,
+    brake: sim.brakeIn || 0, up: wheelieUp(sim) };
+}
+// how high the front is up in a wheelie (radians above the ground's slope), 0 when not wheelieing
+function wheelieUp(sim) {
+  if (!sim.contact[0] || sim.contact[1]) return 0;
+  const m = sim.mid(), a = sim.groundY(m.x - 30), b = sim.groundY(m.x + 30), sl = isFinite(a) && isFinite(b) ? Math.atan2(b - a, 60) : 0;
+  return Math.max(0, sl - sim.angle());
 }
 
 function drawWheel(x, y, r, spin, fat) {
@@ -152,7 +159,23 @@ function drawRig(v, rider, bike, t, opts = {}) {
   ctx.restore();
   if (!v.crashed) {
     const crouch = v.air ? 3 : (v.speed > 6 ? 2 : 0);
-    const hip = [-13 * sx + L * 12, -38 * sy + crouch + Math.abs(L) * 2], sh = [-2 * sx + L * 21, -58 * sy + Math.abs(L) * 7 + crouch], grip = [15 * sx, -47 * sy], peg = [-5 * sx, -13 * sy];
+    let hip = [-13 * sx + L * 12, -38 * sy + crouch + Math.abs(L) * 2], sh = [-2 * sx + L * 21, -58 * sy + Math.abs(L) * 7 + crouch];
+    const grip = [15 * sx, -47 * sy], peg = [-5 * sx, -13 * sy];
+    // wheelies: the torso stays fairly upright in the WORLD (reclined back a bit) while the bike rises under it,
+    // and the hips slide back along the seat the higher the nose goes (like the 12 O'Clock riders)
+    const upA = v.up || 0, hi = clamp((upA - 0.9) / 0.4, 0, 1);
+    if (upA > 0.15) {
+      const hb = clamp((upA - 0.15) / 0.35, 0, 1), slide = clamp((upA - 0.3) / 1.0, 0, 1);
+      const hipT = [(-13 - 15 * slide) * sx, (-38 - 2 * slide) * sy];
+      const rec = 0.3 + 0.25 * slide, wdx = -Math.sin(rec), wdy = -Math.cos(rec);
+      const ca2 = Math.cos(-a), sa2 = Math.sin(-a), bdx = wdx * ca2 - wdy * sa2, bdy = wdx * sa2 + wdy * ca2;
+      const shT = [hipT[0] + bdx * 24, hipT[1] + bdy * 24];
+      hip = [hip[0] + (hipT[0] - hip[0]) * hb, hip[1] + (hipT[1] - hip[1]) * hb];
+      sh = [sh[0] + (shT[0] - sh[0]) * hb, sh[1] + (shT[1] - sh[1]) * hb];
+    }
+    // rear brake pedal (left foot, the side we see): the boot always covers it and presses it when you brake
+    const brk = clamp(v.brake || 0, 0, 1), pedalPiv = [-3 * sx, -11 * sy], pedalTip = [pedalPiv[0] + 9 * Math.cos(0.15 + brk * 0.45), pedalPiv[1] + 9 * Math.sin(0.15 + brk * 0.45)];
+    const nearFoot = [pedalTip[0] - 2, pedalTip[1] - 2];
     const k2 = ik(hip[0], hip[1], peg[0] + 2, peg[1], 16, 17, -1); capsule(hip[0], hip[1], k2[0], k2[1], 6, '#37474f'); capsule(k2[0], k2[1], peg[0] + 2, peg[1], 5, '#37474f');
     const e2 = ik(sh[0], sh[1], grip[0] - 2, grip[1], 15, 15, 1); capsule(sh[0], sh[1], e2[0], e2[1], 5, '#37474f'); capsule(e2[0], e2[1], grip[0] - 2, grip[1], 4.5, '#37474f');
     if (v.jet) { const bx = (hip[0] + sh[0]) / 2 - 12, by = (hip[1] + sh[1]) / 2; ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.atan2(sh[1] - hip[1], sh[0] - hip[0]) + Math.PI / 2); drawJetpackShape(0, 0, 0.75, v.jetOn, t); ctx.restore(); }
@@ -164,22 +187,31 @@ function drawRig(v, rider, bike, t, opts = {}) {
     ctx.fillStyle = '#cfd8dc'; [[4, -4], [tl - 4, -4], [4, 5], [tl - 4, 5]].forEach(([bx, by]) => { ctx.beginPath(); ctx.arc(bx, by, 1.2, 0, 7); ctx.fill(); });
     ctx.restore();
     servo(hip[0], hip[1], 4.5);
-    const k1 = ik(hip[0], hip[1], peg[0], peg[1], 16, 17, -1);
-    capsule(hip[0], hip[1], k1[0], k1[1], 7, '#90a4ae'); capsule(k1[0], k1[1], peg[0], peg[1], 6, '#90a4ae');
-    capsule(k1[0] - 1, k1[1] + 2, peg[0] - 1, peg[1] - 3, 2.5, '#ffb300', '#3e2723');
+    capsule(pedalPiv[0], pedalPiv[1], pedalTip[0], pedalTip[1], 2.5, brk > 0.1 ? '#ff5252' : '#b0bec5');   // brake pedal
+    const k1 = ik(hip[0], hip[1], nearFoot[0], nearFoot[1], 16 + hi * 2, 17 + hi * 2, -1);
+    capsule(hip[0], hip[1], k1[0], k1[1], 7, '#90a4ae'); capsule(k1[0], k1[1], nearFoot[0], nearFoot[1], 6, '#90a4ae');
+    capsule(k1[0] - 1, k1[1] + 2, nearFoot[0] - 1, nearFoot[1] - 3, 2.5, '#ffb300', '#3e2723');
     servo(k1[0], k1[1], 3.6);
-    ctx.fillStyle = '#263238'; rr(peg[0] - 5, peg[1] - 2, 11, 5, 2); ctx.fill();
-    const hd = [sh[0] + 4 + L * 4, sh[1] - 13];
+    ctx.fillStyle = '#263238'; rr(nearFoot[0] - 4, nearFoot[1] - 2, 11, 5, 2); ctx.fill();   // boot
+    const tdx = sh[0] - hip[0], tdy = sh[1] - hip[1], tdl = Math.hypot(tdx, tdy) || 1;
+    const hu = clamp(((v.up || 0) - 0.15) / 0.35, 0, 1);   // in a wheelie the head sits on top of the (world-upright) torso
+    const hd = [sh[0] + (4 + L * 4) * (1 - hu) + tdx / tdl * 13 * hu, sh[1] - 13 * (1 - hu) + tdy / tdl * 13 * hu];
     capsule(sh[0], sh[1], hd[0] - 1, hd[1] + 6, 4, '#546e7a');
     ctx.save(); ctx.translate(hd[0], hd[1]); ctx.rotate(L * 0.15 - (v.air ? 0.08 : 0));
     drawHead(rider, v, t);
     ctx.restore();
-    const e1 = ik(sh[0], sh[1], grip[0], grip[1], 15, 15, 1);
+    // near hand: on the bars, or (way up high, holding steady) off the bars waving, like the riders in the photos
+    let hand = grip;
+    if (hi > 0.85 && (v.speed || 0) > 1) {
+      const wave = Math.sin(t * 0.12) * 0.5, ww = [-Math.sin(0.9 + wave), -Math.cos(0.9 + wave) * 0.4 + 0.6];   // out to the side and down-ish, swinging
+      const ca2 = Math.cos(-a), sa2 = Math.sin(-a); hand = [sh[0] + (ww[0] * ca2 - ww[1] * sa2) * 28, sh[1] + (ww[0] * sa2 + ww[1] * ca2) * 28];
+    }
+    const e1 = ik(sh[0], sh[1], hand[0], hand[1], 15, 15, 1);
     servo(sh[0], sh[1], 4.5);
-    capsule(sh[0], sh[1], e1[0], e1[1], 6, '#90a4ae'); capsule(e1[0], e1[1], grip[0], grip[1], 5.5, '#90a4ae');
-    capsule(e1[0] + 1, e1[1] + 1.5, grip[0] - 1, grip[1] + 1.5, 1.2, neon, 'rgba(0,0,0,0)');
+    capsule(sh[0], sh[1], e1[0], e1[1], 6, '#90a4ae'); capsule(e1[0], e1[1], hand[0], hand[1], 5.5, '#90a4ae');
+    capsule(e1[0] + 1, e1[1] + 1.5, hand[0] - 1, hand[1] + 1.5, 1.2, neon, 'rgba(0,0,0,0)');
     servo(e1[0], e1[1], 3.4);
-    ctx.fillStyle = '#263238'; ctx.beginPath(); ctx.arc(grip[0], grip[1], 3.4, 0, 7); ctx.fill();
+    ctx.fillStyle = hand === grip ? '#263238' : neon; ctx.beginPath(); ctx.arc(hand[0], hand[1], 3.4, 0, 7); ctx.fill();
   }
   ctx.restore();
   if (opts.tag && !v.crashed) {

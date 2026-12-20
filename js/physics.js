@@ -25,8 +25,8 @@ function makeTrackBuilder() {
     hills(len, amp, waves, t = 'dirt') { const n = Math.max(2, Math.round(len / 20)), y0 = y; for (let i = 1; i <= n; i++) { const k = i / n; push(x + len * k, y0 - amp * Math.sin(Math.PI * 2 * waves * k), t); } x += len; return B; },
     bumps(len, t = 'rock') { const n = Math.round(len / 34); for (let i = 1; i <= n; i++) push(x + len * i / n, y - (i % 2 ? 7 + (i * 37 % 6) : 0), t); x += len; return B; },
     // a gap with water at the bottom (a waterfall pours into it)
-    gap(w, depth, landDy, windy) {
-      const top = y, g = { x1: x, x2: x + w, top, land: y + landDy, water: top + depth, windy };
+    gap(w, depth, landDy, windy, road) {
+      const top = y, g = { x1: x, x2: x + w, top, land: y + landDy, water: top + depth, windy, road };
       M.gaps.push(g);
       if (windy) M.wind.push({ x1: x - 260, x2: x + w + 120, top });
       push(x + 2, top + depth, 'cliff'); push(x + w - 2, top + depth, 'water'); push(x + w, y + landDy, 'cliff');
@@ -95,7 +95,8 @@ function createSim(track, bike) {
   const SY = 1 + (WB / 70 - 1) * 0.45, SX = WB / 70;   // a longer bike also sits the rider a little higher
   const FADE = 0.75, F0 = 0.05, FB = 0.5, FA = 0.42, FA2 = 0.3, KP = 0.01, KW = 0.09;
   const BS = 0.045, SHIFT = 18, GL = 0.006;
-  const FLIP_BUILD = 1.0;   // holding a lean in the air speeds the spin up to +70% (tune this for flips)   // how far the rider's weight slides fore/aft, and how much direct ground lean torque is left
+  const FLIP_BUILD = 1.0;
+  const PULL_MAX = 1.05, PULL_RATE = 1 / 180, BRAKE_PITCH = 0.0016;   // 12 o'clock wheelies: how high a held pull can go, how fast it builds, how hard the brake brings the nose down   // holding a lean in the air speeds the spin up to +70% (tune this for flips)   // how far the rider's weight slides fore/aft, and how much direct ground lean torque is left
   const HEAD = { x: -2, y: -62 * SY };   // the rider's weight: a little high, and it slides fore/aft with the lean (the head itself is checked separately)
 
   // ---------- SUSPENSION ----------
@@ -142,7 +143,7 @@ function createSim(track, bike) {
     t: 0, started: false, finished: false, faults: 0, flips: 0, bestAir: 0, cpIdx: 0,
     contact: [false, false], normals: [null, null], spin: [0, 0], spinV: [0, 0], wind: 0, inWind: false,
     events: [], speed: 0, gas: 0, lean: 0, body: 0, drive: 0, accS: 0, onSurf: ['dirt', 'dirt'],
-    comp: [0.3, 0.3], bottomed: 0, rev: 0, leanHold: 0, leanDir: 0, skim: [false, false], wet: false, sunkF: 0,
+    comp: [0.3, 0.3], bottomed: 0, rev: 0, leanHold: 0, leanDir: 0, pull: 0, skim: [false, false], wet: false, sunkF: 0,
     jet: 0, jetOn: false, lastCp: null, skyIdx: 0, ringsGot: new Set()
   };
   // the bike frame's position + direction
@@ -272,6 +273,7 @@ function createSim(track, bike) {
     waterForces();
     jetThrust(S.crashed || S.finished ? 0 : inp.gas);
     const alive = !S.crashed && !S.finished;
+    S.brakeIn = alive ? inp.brake : 0;
     const gas = alive ? inp.gas : 0, brake = alive ? inp.brake : 0, lean = alive ? inp.lean : 0;
     const air = !S.contact[0] && !S.contact[1];
     // angular control: lean steers how fast the bike rotates
@@ -307,8 +309,14 @@ function createSim(track, bike) {
         const fade = Math.max(0, Math.min(1, 1 - up / FADE));   // past the balance point the throttle stops lifting it further
         // how high the front wants to ride: gas, how hard you're accelerating, and where your weight is
         const wb = -S.body;   // +1 = weight all the way back, -1 = all the way forward
-        const want = Math.max(0, Math.min(1.3, gas * (F0 + FB * wb + S.accS * (FA + FA2 * wb) * PWR / GRIP)));
-        if (want > 0.02 || up > 0.02) dw += (-(want - up) * KP - w * KW) * (up > want ? 0.5 : 1);   // (positive w = nose going down)
+        // holding full gas + sitting way back keeps pulling the nose higher (the 12 o'clock wheelie)
+        const want = Math.max(0, Math.min(1.55, gas * (F0 + FB * wb + S.accS * (FA + FA2 * wb) * PWR / GRIP) + S.pull * PULL_MAX * gas));
+        const high = up > 1.0 ? 0.35 : 1;   // way up high the bike balances on its own weight: gravity (and the brake) decide
+        if (want > 0.02 || up > 0.02) dw += (-(want - up) * KP - w * KW) * (up > want ? 0.5 : 1) * high;   // (positive w = nose going down)
+      }
+      { const wheelieing = S.contact[0] && !S.contact[1] && alive;
+        if (wheelieing && gas > 0.7 && lean < -0.5) S.pull = Math.min(1, S.pull + PULL_RATE); else S.pull = Math.max(0, S.pull - PULL_RATE * 3);
+        if (wheelieing && brake) dw += brake * BRAKE_PITCH;   // rear brake on a wheelie: the nose comes down
       }
       // a heavy bike: rotation settles on its own unless you're steering it
       dw -= w * (air ? (Math.abs(lean) < 0.05 ? 0.006 : 0) : (Math.abs(lean) < 0.05 ? 0.03 : 0.02));

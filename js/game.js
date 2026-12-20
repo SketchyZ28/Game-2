@@ -72,7 +72,7 @@ function startRide() {
   ghost = loadGhost(trackDef.id);
   ghosts = ghostMode === 'off' ? [] : (ghostMode === 'best' ? (ghost ? [ghost] : []) : allGhosts(trackDef.id));
   rec = { frames: [], cpT: [] };
-  wh = { on: false, f: 0, x0: 0, grace: 0, best: 0, bestM: 0 };
+  wh = { on: false, f: 0, x0: 0, grace: 0, best: 0, bestM: 0, hi: 0, bestHi: 0, ang: 0 };
   tricks = { pts: 0, perfect: 0, pending: 0 };
   debris = []; popups = []; parts = []; wakes = [];
   state = 'ride';
@@ -93,7 +93,7 @@ function medalFor(t, f) {
 function finishRide() {
   const wm = trackDef.mode === 'wheelie';
   endWheelie();
-  const entry = { rider: RIDERS[riderIdx].id, bike: BIKES[bikeIdx].id, t: sim.t, f: sim.faults, kid: assist, flips: sim.flips, wh: +(wh.best / 60).toFixed(2), whm: Math.round(wh.bestM), perf: tricks.perfect, pts: tricks.pts };
+  const entry = { rider: RIDERS[riderIdx].id, bike: BIKES[bikeIdx].id, t: sim.t, f: sim.faults, kid: assist, flips: sim.flips, wh: +(wh.best / 60).toFixed(2), whm: Math.round(wh.bestM), perf: tricks.perfect, pts: tricks.pts, twelve: +(Math.max(wh.bestHi || 0, wh.hi || 0) / 60).toFixed(1) };
   const prevBest = board(trackDef.id)[0];
   const place = addToBoard(trackDef.id, entry);
   const fm = trackDef.mode === 'flips';
@@ -114,6 +114,10 @@ function wheelieUpdate() {
   const m = sim.mid(), slope = Math.atan2(groundY(m.x + 30) - groundY(m.x - 30), 60);
   const up = sim.contact[0] && !sim.contact[1] && !sim.crashed && sim.angle() - (isFinite(slope) ? slope : 0) < -0.12;
   if (up) { if (!wh.on) { wh.on = true; wh.f = 0; wh.x0 = m.x; } wh.f++; wh.grace = 10; }
+  // 12 o'clock: the front way up (over 75 degrees)
+  wh.ang = up ? wheelieUp(sim) : 0;
+  if (up && wh.ang > 1.31) { wh.hi = (wh.hi || 0) + 1; if (wh.hi === 30) { addPop("12 O'CLOCK!", '#ff5252', 70, 1.2); Haptics.hit('tap'); } }
+  else if (wh.hi) { if (wh.hi >= 30) addPop(`12 O'CLOCK ${(wh.hi / 60).toFixed(1)}s`, '#ffd740', 80, 0.9); wh.bestHi = Math.max(wh.bestHi || 0, wh.hi); wh.hi = 0; }
   else if (wh.on) { if (sim.crashed || sim.contact[1] || --wh.grace <= 0) endWheelie(); else wh.f++; }   // little hops off the back wheel don't end it
 }
 function endWheelie() {
@@ -503,7 +507,7 @@ function drawResultsCard(w, h) {
   text(R.isRecord ? '★ NEW TRACK RECORD ★' : (R.place >= 0 ? `#${R.place + 1} ON THE BOARD` : 'FINISHED!'), w / 2, cy + 22, 16, R.isRecord ? '#76ff03' : '#ffd740');
   text(r.name, w / 2, cy + 46, 20, r.color);
   text(`TIME ${fmt(R.entry.t)}   FAULTS ${R.entry.f}`, w / 2, cy + 74, 16, '#e0e0e0');
-  text(`FLIPS ${R.entry.flips}${R.entry.kid ? '   ★ KID ASSIST' : ''}`, w / 2, cy + 96, 12, '#ea80fc');
+  text(`FLIPS ${R.entry.flips}${R.entry.twelve >= 0.5 ? `   12 O'CLOCK ${R.entry.twelve}s` : ''}${R.entry.kid ? '   ★ KID ASSIST' : ''}`, w / 2, cy + 96, 12, '#ea80fc');
   if (R.wm) text(`LONGEST WHEELIE ${R.entry.wh.toFixed(1)}s · ${R.entry.whm} m`, w / 2, cy + 126, 17, '#76ff03');
   else if (R.fm) text(`TRICK SCORE ${R.entry.pts} · ${R.entry.perf} PERFECT LANDINGS`, w / 2, cy + 126, 15, '#ea80fc');
   else if (R.medal) text(R.medal[0] + ' MEDAL', w / 2, cy + 126, 20, R.medal[1]);
@@ -579,10 +583,11 @@ function drawHUD() {
     text('JET FUEL', 18, 170, 11, '#00e5ff', 'left'); ctx.fillStyle = '#2a2140'; ctx.fillRect(90, 161, 160, 10);
     const fu = sim.jet / sim.JET_MAX; ctx.fillStyle = fu < 0.25 ? '#ff5252' : '#00e5ff'; ctx.fillRect(90, 161, 160 * fu, 10);
   }
-  if (wh && (wh.on && wh.f > 20 || trackDef.mode === 'wheelie')) {
+  if (wh && (wh.on && wh.f > 20 || trackDef.mode === 'wheelie' || trackDef.id === 'charm')) {
     const live = wh.on ? wh.f : 0, bestS = Math.max(wh.best, 0) / 60, rec2 = Store.get('wh_' + trackDef.id, 0);
     ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 126, 250, 24, 5); ctx.fill();
-    text(`WHEELIE ${(live / 60).toFixed(1)}s ${wh.on ? Math.round((sim.mid().x - wh.x0) * PX_TO_M) + 'm' : ''}`, 18, 142, 12, wh.on ? '#76ff03' : '#8a8fa8', 'left');
+    const deg = Math.round((wh.ang || 0) * 57.3), twelve = deg >= 75;
+    text(`WHEELIE ${(live / 60).toFixed(1)}s ${wh.on ? (deg >= 30 ? deg + '°' : Math.round((sim.mid().x - wh.x0) * PX_TO_M) + 'm') : ''}`, 18, 142, 12, twelve ? `rgba(255,82,82,${0.7 + 0.3 * Math.sin(frame * 0.4)})` : (wh.on ? '#76ff03' : '#8a8fa8'), 'left');
     text(`BEST ${bestS.toFixed(1)}s · REC ${(+rec2).toFixed(1)}s`, 252, 142, 10, '#ffd740', 'right');
   }
   if (sim.inWind && windStrength(frame) > 0.55 && !sim.crashed) text('⟵ GUST! LEAN INTO IT', w / 2, 92, 16, `rgba(255,255,255,${0.6 + 0.4 * Math.sin(frame * 0.3)})`);
