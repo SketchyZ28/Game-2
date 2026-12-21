@@ -57,7 +57,7 @@ const THEMES = {
       }
     },
     far(t) {
-      const base = H * 0.62 + (-cam.y - 200) * SC * 0.05;
+      const base = H * 0.62 + camYP() * SC * 0.05;
       // the volcano, with a lazy smoke plume
       const span = W * 2.4, vx = ((W * 0.35 - cam.x * 0.03 * SC) % span + span) % span - W * 0.5, vh = 270 * SC, vw = 330 * SC;
       ctx.fillStyle = '#7d93b0'; ctx.beginPath(); ctx.moveTo(vx - vw, base); ctx.lineTo(vx - 34 * SC, base - vh); ctx.lineTo(vx + 34 * SC, base - vh); ctx.lineTo(vx + vw, base); ctx.fill();
@@ -78,7 +78,7 @@ const THEMES = {
       ctx.fillStyle = 'rgba(255,255,255,0.45)'; for (let k = 0; k < 10; k++) ctx.fillRect(W * 0.78 - 50 + Math.sin(t * 0.03 + k) * 18 - k * 3, sea + 3 + k * 5, 100 + k * 6, 1.4);
     },
     mid(t) {
-      const base = H * 0.74 + (-cam.y - 200) * SC * 0.18;
+      const base = H * 0.74 + camYP() * SC * 0.18;
       for (const p of midHills) {
         const x = (p.x - cam.x * 0.38) * SC; if (x < -320 || x > W + 320) continue;
         const hh = p.h * SC;
@@ -126,7 +126,7 @@ const THEMES = {
     },
     far(t) {
       // the ocean fills most of the view (you're high on a cliff): deep blue far out, turquoise near the coast
-      const hz = H * 0.3 + (-cam.y - 200) * SC * 0.04;
+      const hz = H * 0.3 + camYP() * SC * 0.04;
       const og = ctx.createLinearGradient(0, hz, 0, H); og.addColorStop(0, '#1a6fc4'); og.addColorStop(0.55, '#0d63b8'); og.addColorStop(1, '#0a57a6');
       ctx.fillStyle = og; ctx.fillRect(0, hz, W, H - hz);
       ctx.fillStyle = 'rgba(200,235,255,0.5)'; ctx.fillRect(0, hz, W, 2);
@@ -140,12 +140,12 @@ const THEMES = {
       }
     },
     mid(t) {
-      const hz = H * 0.3 + (-cam.y - 200) * SC * 0.04;
+      const hz = H * 0.3 + camYP() * SC * 0.04;
       // the great headland (the "T-rex"): a green-topped limestone ridge with sheer grey cliffs,
       // a white crescent beach in the cove and turquoise shallows
       for (let i = 0; i < 8; i++) {
         const x0 = (i * 2600 + 900 - cam.x * 0.22) * SC; if (x0 < -900 * SC || x0 > W + 400 * SC) continue;
-        const s = SC * 1.1, sea = hz + 250 * s + (-cam.y - 200) * SC * 0.08;
+        const s = SC * 1.1, sea = hz + 250 * s + camYP() * SC * 0.08;
         // turquoise shallows + beach + foam
         const sh = ctx.createRadialGradient(x0 + 230 * s, sea + 10 * s, 10, x0 + 230 * s, sea + 10 * s, 260 * s);
         sh.addColorStop(0, 'rgba(64,224,230,0.95)'); sh.addColorStop(1, 'rgba(64,224,230,0)'); ctx.fillStyle = sh; ctx.beginPath(); ctx.ellipse(x0 + 230 * s, sea + 10 * s, 300 * s, 90 * s, 0, 0, 7); ctx.fill();
@@ -206,7 +206,7 @@ const THEMES = {
       for (let k = 0; k < 6; k++) { const y = H * (0.05 + k * 0.07), x = ((-cam.x * 0.01 + t * 0.05 + k * 300) % (W + 800)) - 400; ctx.beginPath(); ctx.ellipse(x + 400, y, 520, 22, 0, 0, 7); ctx.fill(); }
     },
     far(t) {
-      const base = H * 0.62 + (-cam.y - 200) * SC * 0.05;
+      const base = H * 0.62 + camYP() * SC * 0.05;
       ctx.fillStyle = 'rgba(150,158,168,0.55)';   // hazy distant city
       for (let i = 0; i < 60; i++) {
         const x = (i * 90 - cam.x * 0.05) * SC % (W + 400) ; const xx = (x + W + 400) % (W + 400) - 200;
@@ -241,7 +241,7 @@ const THEMES = {
       ctx.fillStyle = 'rgba(255,200,120,0.12)'; ctx.beginPath(); ctx.arc(sx, sy, r * 1.5, 0, 7); ctx.fill();
     },
     far(t) {
-      const base = H * 0.78 + (-cam.y - 200) * SC * 0.05;
+      const base = H * 0.78 + camYP() * SC * 0.05;
       ctx.fillStyle = '#2a0f3d';
       for (const p of farPeaks) {
         const x = (p.x - cam.x * 0.12) * SC; if (x < -400 * SC || x > W + 400 * SC) continue;
@@ -259,7 +259,7 @@ const THEMES = {
       ctx.fillStyle = 'rgba(255,180,120,0.35)'; for (let k = 0; k < 14; k++) { const yy = base + 4 + k * 6; ctx.fillRect(W * 0.62 - 60 + Math.sin(t * 0.03 + k) * 20 - k * 4, yy, 120 + k * 8, 1.5); }
     },
     mid(t) {
-      const base = H * 0.86 + (-cam.y - 200) * SC * 0.18;
+      const base = H * 0.86 + camYP() * SC * 0.18;
       for (const p of midHills) {
         const x = (p.x - cam.x * 0.38) * SC; if (x < -300 || x > W + 300) continue;
         ctx.fillStyle = '#1d0b2a'; ctx.beginPath(); ctx.ellipse(x, base, 130 * SC, p.h * SC, 0, Math.PI, 0); ctx.fill();
@@ -281,9 +281,10 @@ const THEMES = {
 let terrainPath = null;
 function buildTerrainPath() {
   terrainPath = new Path2D();
-  const P = track.pts; terrainPath.moveTo(P[0][0], 3000);
+  const P = track.pts, bot = Math.max(3000, ...P.map(p => p[1])) + 3000;   // close it well below the lowest point (Drop Zone goes down thousands)
+  terrainPath.moveTo(P[0][0], bot);
   for (const [x, y] of P) terrainPath.lineTo(x, y);
-  terrainPath.lineTo(P[P.length - 1][0], 3000); terrainPath.closePath();
+  terrainPath.lineTo(P[P.length - 1][0], bot); terrainPath.closePath();
 }
 function windStrength(t) { return 0.5 + 0.5 * Math.sin(t * 0.021) * Math.sin(t * 0.0073 + 1); }
 
@@ -639,7 +640,7 @@ function buildingSprite(kind, w, h, seed) {
   skyCache[key] = c; return c;
 }
 function drawSkyline(t) {
-  const base = H * 0.72 + (-cam.y - 200) * SC * 0.12, f = 0.22, span = SKY_W * SC;
+  const base = H * 0.72 + camYP() * SC * 0.12, f = 0.22, span = SKY_W * SC;
   const off = ((cam.x * f * SC) % span + span) % span;
   for (const rep of [-1, 0, 1, 2]) {
     for (const [kind, x, w, h] of SKYLINE) {

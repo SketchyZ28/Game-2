@@ -319,6 +319,28 @@ function buildMoonBase() {
   const tr = b.finish(900, 'moon'); tr.M.grav = 0.4; return tr;
 }
 
+function buildDropZone() {
+  // out the back of the cargo plane: a whole mountain of drops that build speed into huge gaps,
+  // each one caught by a long ski-jump lander shaped to the flight (see lander() in physics.js)
+  const b = makeTrackBuilder(), J = DZ.jumps;
+  b.vterm(DZ.vt).airStart(DZ.plane.oy, DZ.plane.vx, DZ.plane.vy).flat(200, 'snow');   // a little summit under the plane (you respawn up here and get dropped again)
+  b.lander(DZ.plane.vx, DZ.plane.vy, DZ.plane.hang, DZ.plane.clear, DZ.plane.out, 'snow', DZ.plane.oy, 80).flat(140, 'snow').sign('DROP ZONE', 'SEND IT ➜').cp().flat(60, 'snow');
+  J.forEach((j, n) => {
+    b.ramp(j.kLen, -j.kH, 'snow');   // each landing's run-out feeds straight into the next kicker: the drops are the speed
+    b.lander(j.vx, j.vy, j.hang, j.clear, j.out, 'snow').flat(n === J.length - 1 ? 60 : 160, n === 1 ? 'ice' : 'snow');
+    if (n < J.length - 1) b.cp();
+  });
+  return b.finish(900, 'snow');
+}
+// Drop Zone's numbers: take-off speeds (px per frame) measured with a test rider, hang time in frames (60 = 1 s)
+const DZ = { vt: 28,
+  plane: { oy: 220, vx: 21, vy: -2, hang: 150, clear: 300, out: 1500 },
+  jumps: [
+    { kLen: 220, kH: 100, vx: 18.8, vy: -15.1, hang: 105, clear: 180, out: 1100 },
+    { kLen: 240, kH: 115, vx: 17.6, vy: -15.8, hang: 112, clear: 190, out: 1200 },
+    { kLen: 260, kH: 130, vx: 17.6, vy: -16.3, hang: 120, clear: 210, out: 1300 }
+  ] };
+
 function buildFrostbitePass() {
   // snow grips almost like dirt; the blue ice doesn't: no traction to climb, no brakes to stop
   const b = makeTrackBuilder();
@@ -373,6 +395,7 @@ const TRACKS = [
   { id: 'charm', name: 'CHARM CITY', sub: 'MEDIUM · BALTIMORE HIGHWAY · 12 O\'CLOCK', theme: 'city', build: buildCharmCity, gold: 1080, silver: 1440 },
   { id: 'frost', name: 'FROSTBITE PASS', sub: 'MEDIUM · SNOW + SLIPPERY ICE', theme: 'snow', build: buildFrostbitePass, gold: 900, silver: 1200 },
   { id: 'moon', name: 'MOON BASE', sub: 'MEDIUM · LOW GRAVITY · BIG FLOATS', theme: 'moon', build: buildMoonBase, gold: 1380, silver: 1860 },
+  { id: 'drop', name: 'DROP ZONE', sub: 'HARD · OUT THE BACK OF A CARGO PLANE · HUGE AIR', theme: 'snow', build: buildDropZone, gold: 840, silver: 1020 },
   { id: 'tiers', name: 'TEMPLE TIERS', sub: 'HARD · JUMP UP · SKIM THE WATER TIERS', theme: 'tropic', build: buildTempleTiers, gold: 660, silver: 960 },
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · HUGE JUMPS', theme: 'sunset', build: buildBigAir, gold: 720, silver: 1020 },

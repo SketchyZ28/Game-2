@@ -163,6 +163,8 @@ function startRide() {
   state = 'ride';
   if (Input.tilt.on) { Input.tiltCenter(); addPop('TILT CENTRED: HOLD HOW YOU LIKE', '#80deea', 90, 0.7); }
   try { if (navigator.wakeLock && !wakeLock) navigator.wakeLock.request('screen').then(l => { wakeLock = l; l.addEventListener('release', () => { wakeLock = null; }); }).catch(() => {}); } catch (e) {}
+  sceneRef = null;
+  if (M.airStart) { state = 'intro'; intro = { f: 0 }; zoom = 1; Sound.noise(3.2, 0.06, 110); return; }   // Drop Zone: the cargo plane first
   addPop(trackDef.name, '#ffd740', 90, 1.3);
   addPop('HOLD GAS TO GO!', '#ffffff', 90, 0.8);
 }
@@ -473,6 +475,65 @@ function menuUpdate(inp) {
 }
 let menuLock = 0;
 
+// how far up the background layers sit. Normally straight from the camera height; on a giant descent (Drop Zone)
+// the scenery mostly follows the slope you're on, so the mountains stay in view all the way down
+let sceneRef = null;
+function camYP() {
+  if (!M || !M.vterm) return -cam.y - 200;
+  const gx = cam.x + W / SC * 0.4, gy = groundY(gx);
+  if (isFinite(gy)) sceneRef = sceneRef == null ? gy : sceneRef + (gy - sceneRef) * 0.02;
+  return clamp(-(cam.y - (sceneRef || 0)) - 200, -250, 520);   // (a little rise and fall as you swoop, never off the screen)
+}
+
+// ---------------- the cargo plane drop (Drop Zone's intro) ----------------
+// The plane flies left; its rear ramp is on the right. Your rider rolls out the back and leaves at exactly
+// where (and how fast) the real ride starts, so the hand-over is seamless. Any button skips it.
+let intro = null;
+const IN_EXIT = 210, PLANE_V = 8;   // frames until you leave the ramp; the plane's own speed (to the left)
+function introPos() {
+  const a = M.airStart, exitX = M.start + 4, my = groundY(M.start) - (BIKES[bikeIdx].wr || 18) - 1 - a.dy;   // the bike's middle when the ride takes over
+  const f = intro.f, doorX = exitX - PLANE_V * (f - IN_EXIT), floorY = my + (BIKES[bikeIdx].wr || 18) + 1;
+  // on the cargo floor: parked, then a hard launch down the bay (relative speed ends at the launch speed + the plane's)
+  const RUN = 280, D = Math.round(2 * RUN / (M.airStart.vx + PLANE_V)), go = Math.max(0, f - (IN_EXIT - D)), rel = -RUN + Math.min(1, go / D) ** 2 * RUN;   // hits launch speed right at the door
+  return { exitX, my, doorX, floorY, bikeX: doorX + rel, ramp: clamp((f - 70) / 50, 0, 1) };
+}
+function introUpdate(inp) {
+  intro.f++;
+  const n = inp.nav, P = introPos();
+  if (intro.f === 120) addPop('GREEN LIGHT!', '#76ff03', 70, 1.2);
+  if (intro.f > 150 && intro.f < IN_EXIT) Sound.engine(6, 1, false, BIKES[bikeIdx].style === 'electric', true);
+  const skip = intro.f > 20 && (n.ok || n.back || inp.taps.length);
+  if (intro.f >= IN_EXIT || skip) {
+    const a = M.airStart; sim.launch(a.dy, a.vx, a.vy); state = 'ride'; intro = null;
+    addPop('SEND IT!', '#ffd740', 70, 1.3); Sound.noise(0.6, 0.16, 900); Haptics.hit('big');
+  }
+}
+function drawPlane(P, t) {
+  const x = P.doorX, y = P.floorY;
+  ctx.save(); ctx.translate(x, y);
+  // wing + engines behind the fuselage
+  ctx.fillStyle = '#5d6670'; ctx.beginPath(); ctx.moveTo(-330, -100); ctx.lineTo(-170, -110); ctx.lineTo(-120, -96); ctx.lineTo(-300, -88); ctx.closePath(); ctx.fill();
+  for (const ex of [-300, -220]) { ctx.fillStyle = '#4a525b'; rr(ex - 22, -122, 52, 18, 6); ctx.fill(); ctx.fillStyle = 'rgba(220,230,240,0.35)'; ctx.beginPath(); ctx.ellipse(ex - 24, -113, 3, 30 + 8 * Math.sin(t * 0.9 + ex), 0, 0, 7); ctx.fill(); }
+  // fuselage (nose on the left, the tail sweeping up over the open rear)
+  const g = ctx.createLinearGradient(0, -150, 0, 26); g.addColorStop(0, '#9aa4ae'); g.addColorStop(0.6, '#6f7983'); g.addColorStop(1, '#4b535c');
+  ctx.fillStyle = g; ctx.beginPath();
+  ctx.moveTo(-520, -40); ctx.quadraticCurveTo(-540, -120, -470, -138); ctx.lineTo(-60, -140); ctx.lineTo(60, -150); ctx.lineTo(150, -250); ctx.lineTo(190, -250);
+  ctx.lineTo(170, -140); ctx.lineTo(20, -96); ctx.lineTo(8, 0); ctx.lineTo(0, 26); ctx.lineTo(-440, 26); ctx.quadraticCurveTo(-505, 20, -520, -40); ctx.closePath(); ctx.fill();
+  // the open cargo bay (dark, lit red), cut into the back of the fuselage
+  ctx.fillStyle = '#16121c'; ctx.beginPath(); ctx.moveTo(-300, -92); ctx.lineTo(4, -92); ctx.lineTo(8, 0); ctx.lineTo(-300, 0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = `rgba(255,40,40,${0.25 + 0.15 * Math.sin(t * 0.15)})`; ctx.fillRect(-300, -92, 304, 92);
+  ctx.fillStyle = t % 40 < 20 && intro && intro.f > 120 ? '#76ff03' : '#ff1744'; ctx.beginPath(); ctx.arc(-20, -80, 5, 0, 7); ctx.fill();   // jump light: red, then green
+  ctx.fillStyle = '#2b2f36'; ctx.fillRect(-300, 0, 308, 5);   // the cargo floor
+  // cockpit windows, a stripe, the tail beacon
+  ctx.fillStyle = '#1d2a36'; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(-505 + k * 22, -100); ctx.lineTo(-486 + k * 22, -116); ctx.lineTo(-470 + k * 22, -116); ctx.lineTo(-480 + k * 22, -100); ctx.fill(); }
+  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(-440, -60, 140, 6);
+  ctx.fillStyle = t % 50 < 6 ? '#ff5252' : '#5a2020'; ctx.beginPath(); ctx.arc(180, -254, 5, 0, 7); ctx.fill();
+  // the rear ramp, hinged at the floor: swings from shut (up) to open (sloping down behind)
+  const a = -Math.PI / 2 * (1 - P.ramp) + 0.32 * P.ramp;
+  ctx.save(); ctx.translate(8, 2); ctx.rotate(a); ctx.fillStyle = '#5a636c'; ctx.fillRect(0, -4, 110, 10); ctx.fillStyle = '#ffd740'; for (let k = 10; k < 110; k += 24) ctx.fillRect(k, -4, 10, 3); ctx.restore();
+  ctx.restore();
+}
+
 // ---------------- weather: each tropical track gets its own time of day ----------------
 // sky = which shader sky; tint = a wash over the scenery (only where something is drawn); rain = 0..1; bolts = lightning chance per frame
 const WEATHER = {
@@ -481,7 +542,8 @@ const WEATHER = {
   rock:    { sky: 'golden',    tint: 'rgba(255,160,70,0.13)' },
   water:   { sky: 'storm',     tint: 'rgba(28,34,52,0.30)', rain: 0.35, bolts: 0.0035 },
   jet:     { sky: 'storm',     tint: 'rgba(22,26,44,0.36)', rain: 0.9, bolts: 0.007 },
-  tiers:   { sky: 'afterrain', tint: 'rgba(255,140,110,0.12)' }
+  tiers:   { sky: 'afterrain', tint: 'rgba(255,140,110,0.12)' },
+  drop:    { sky: 'snownight', tint: 'rgba(25,40,90,0.42)' }
 };
 const wx = () => WEATHER[trackDef.id] || null;
 window.SKYFX_THEME = () => (wx() && wx().sky) || trackDef.theme;
@@ -521,7 +583,9 @@ function drawWeather() {
 function drawWorld(followSim) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const rv = state === 'replay' && replay ? replay.view : null;
-  if (rv) {
+  if (state === 'intro' && intro) {
+    const P = introPos(); cam.x += (P.doorX - W / SC * 0.6 - cam.x) * (intro.f < 2 ? 1 : 0.12); cam.y += (P.my - H / SC * 0.5 - cam.y) * (intro.f < 2 ? 1 : 0.12);
+  } else if (rv) {
     const mx = (rv.R.x + rv.F.x) / 2, my = (rv.R.y + rv.F.y) / 2;
     const tx = mx - W / SC * 0.36 + Math.max(-60, Math.min(160, (rv.vx || 0) * 22)), ty = my - H / SC * 0.56;
     cam.x += (tx - cam.x) * 0.1; cam.y += (ty - cam.y) * 0.08;
@@ -553,6 +617,11 @@ function drawWorld(followSim) {
     if (sim.crashed) drawDebris(debris, RIDERS[riderIdx]);
   }
   if (rv) drawRig(rv, replay.rider, replay.bike, frame, { groundY, tag: replay.rider.name });
+  if (state === 'intro' && intro) {
+    const P = introPos(), b = BIKES[bikeIdx], wb = b.wb || 70, wr = b.wr || 18, yy = P.floorY - wr - 1;
+    drawPlane(P, frame);
+    drawRig({ R: { x: P.bikeX - wb / 2, y: yy }, F: { x: P.bikeX + wb / 2, y: yy }, a: 0, spin: [P.bikeX / wr, P.bikeX / wr], body: 0.35, speed: 3, air: false, airF: 0, gas: intro.f > 140 ? 1 : 0, crashed: false }, RIDERS[riderIdx], b, frame, { tag: RIDERS[riderIdx].name });
+  }
   drawPondFront(frame);
   ctx.restore();
 }
@@ -833,16 +902,26 @@ function update() {
   if (state === 'tune') demoStep();
   if (state === 'ride') rideUpdate(inp);
   else if (state === 'replay') replayUpdate(inp);
+  else if (state === 'intro') introUpdate(inp);
   else menuUpdate(inp);
   updateFx(); weatherUpdate();
 }
+let zoom = 1;
 function render() {
   const riding = state === 'ride' || state === 'pause';
+  // big air: the camera pulls back so you can see the whole fall (and where you'll land)
+  let zt = 1;
+  if (riding && sim && !sim.crashed) { const m = sim.mid(), hgt = groundY(m.x) - m.y, v = Math.hypot(sim.p[0].x - sim.p[0].px, sim.p[0].y - sim.p[0].py) * 2; if (isFinite(hgt)) zt = clamp(1 - Math.max(0, hgt - 160) / 1400 - Math.max(0, v - 16) / 50, 0.55, 1); }
+  if (state === 'intro') zt = 0.8;
+  zoom += (zt - zoom) * (zt < zoom ? 0.04 : 0.025);
+  const SC0 = SC; SC = SC0 * zoom;
   drawWorld(riding && sim);
+  SC = SC0;
   drawWeather();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (riding) drawHUD();
   if (state === 'replay') { drawReplayHUD(); drawPopupsOnly(); return; }
+  if (state === 'intro') { drawPopupsOnly(); return; }
   if (state !== 'ride') {
     ctx.fillStyle = state === 'pause' ? 'rgba(5,3,13,0.55)' : 'rgba(5,3,13,0.25)'; ctx.fillRect(0, 0, W, H);
     drawMenu(); drawPopupsOnly();

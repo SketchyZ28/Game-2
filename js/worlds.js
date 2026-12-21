@@ -41,12 +41,12 @@ addLayer(THEMES.tropic, 'sky', t => {
   ctx.restore();
 });
 addLayer(THEMES.tropic, 'far', t => {   // morning haze sitting in the valleys
-  const base = H * 0.66 + (-cam.y - 200) * SC * 0.08, g = ctx.createLinearGradient(0, base - 60 * SC, 0, base + 40 * SC);
+  const base = H * 0.66 + camYP() * SC * 0.08, g = ctx.createLinearGradient(0, base - 60 * SC, 0, base + 40 * SC);
   g.addColorStop(0, 'rgba(235,246,255,0)'); g.addColorStop(0.6, 'rgba(235,246,255,0.45)'); g.addColorStop(1, 'rgba(235,246,255,0)');
   ctx.fillStyle = g; ctx.fillRect(0, base - 60 * SC, W, 100 * SC);
 });
 THEMES.tropic.near = function (t) {
-  const base = H * 0.72 + (-cam.y - 200) * SC * 0.32, f = 0.62, span = 900;
+  const base = H * 0.72 + camYP() * SC * 0.32, f = 0.62, span = 900;
   for (let i = -1; i < W / (span * 0.5 * SC) + 2; i++) {
     const wx = Math.floor(cam.x * f / (span * 0.5)) + i, x = (wx * span * 0.5 - cam.x * f) * SC;
     const s = SC * (0.8 + seeded(wx + 70) * 0.5);
@@ -72,7 +72,7 @@ THEMES.tropic.near = function (t) {
 
 // ---- Kelingking: fishing boats with wakes, seabirds riding the updraft ----
 addLayer(THEMES.cliffs, 'far', t => {
-  const hz = H * 0.3 + (-cam.y - 200) * SC * 0.04;
+  const hz = H * 0.3 + camYP() * SC * 0.04;
   for (let i = 0; i < 6; i++) {
     const span = W + 400, x = wrapX(seeded(i + 160) * span + t * (0.12 + seeded(i + 161) * 0.2) - cam.x * 0.1 * SC, span) - 200, y = hz + (30 + seeded(i + 162) * 180) * SC, s = SC * (0.5 + (y - hz) / (H - hz) * 1.3);
     ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.5;
@@ -106,7 +106,7 @@ addLayer(THEMES.city, 'sky', t => {
   for (let k = 0; k < 9; k++) { const a = t * 0.012 + k * 0.7, x = cx + Math.cos(a) * (40 + k * 6), y = cy + Math.sin(a * 1.3) * (14 + k * 2); drawBirdV(x, y, 1.5 + Math.sin(t * 0.3 + k) * 2, 0.7); }
 });
 addLayer(THEMES.city, 'mid', t => {
-  const base = H * 0.72 + (-cam.y - 200) * SC * 0.12, f = 0.22, span = SKY_W * SC, off = ((cam.x * f * SC) % span + span) % span;
+  const base = H * 0.72 + camYP() * SC * 0.12, f = 0.22, span = SKY_W * SC, off = ((cam.x * f * SC) % span + span) % span;
   for (const rep of [-1, 0, 1, 2]) for (const [kind, x, w, h] of SKYLINE) {
     const sx = rep * span + x * SC - off; if (sx > W + 50 || sx + w * SC < -50) continue;
     if (h >= 300) { ctx.fillStyle = Math.floor(t / 45 + x) % 2 ? '#ff1744' : 'rgba(120,20,20,0.6)'; ctx.beginPath(); ctx.arc(sx + w * SC / 2, base - h * SC - (kind === 'clock' ? 42 : kind === 'green' ? 12 : 16) * SC, 2.2 * SC + 1, 0, 7); ctx.fill(); }
@@ -128,7 +128,7 @@ addLayer(THEMES.sunset, 'sky', t => {
     ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 90, y - 33); ctx.lineTo(x, y); ctx.stroke(); }
 });
 addLayer(THEMES.sunset, 'far', t => {
-  const base = H * 0.78 + (-cam.y - 200) * SC * 0.05, span = W * 2.2, lx = wrapX(W * 0.2 - cam.x * 0.12 * SC, span) - W * 0.3, top = base - 70 * SC;
+  const base = H * 0.78 + camYP() * SC * 0.05, span = W * 2.2, lx = wrapX(W * 0.2 - cam.x * 0.12 * SC, span) - W * 0.3, top = base - 70 * SC;
   if (lx < -200 || lx > W + 200) return;
   const a = Math.sin(t * 0.02) * 1.3;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -140,7 +140,7 @@ addLayer(THEMES.sunset, 'far', t => {
   ctx.fillStyle = '#fff3c4'; ctx.fillRect(lx - 5 * SC, top - 8 * SC, 10 * SC, 8 * SC); ctx.fillStyle = '#2a0f3d'; ctx.beginPath(); ctx.moveTo(lx - 7 * SC, top - 8 * SC); ctx.lineTo(lx, top - 16 * SC); ctx.lineTo(lx + 7 * SC, top - 8 * SC); ctx.fill();
 });
 THEMES.sunset.near = function (t) {
-  const base = H * 0.86 + (-cam.y - 200) * SC * 0.25;
+  const base = H * 0.86 + camYP() * SC * 0.25;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (let k = 0; k < 18; k++) {
     const x = wrapX(seeded(k + 1400) * W * 2 - cam.x * 0.5 * SC + Math.sin(t * 0.01 + k) * 30, W + 60) - 30, y = base - seeded(k + 1401) * H * 0.35 + Math.sin(t * 0.017 + k * 3) * 12, on = 0.5 + 0.5 * Math.sin(t * 0.06 + k * 1.7);
@@ -196,7 +196,7 @@ THEMES.moon = {
     ctx.fillStyle = Math.floor(t / 20) % 4 ? '#ffffff' : '#ff5252'; ctx.fillRect(sx, sy, 2, 2);
   },
   far(t) {
-    const base = H * 0.66 + (-cam.y - 200) * SC * 0.05;
+    const base = H * 0.66 + camYP() * SC * 0.05;
     for (const [k, col, lit, f] of [[0, '#3a3a40', '#5a5a62', 0.05], [1, '#4c4c52', '#76767e', 0.09]]) {
       for (const p of farPeaks) {
         const x = (p.x * 1.3 + k * 170 - cam.x * f) * SC; if (x < -500 * SC || x > W + 500 * SC) continue;
@@ -208,7 +208,7 @@ THEMES.moon = {
     }
   },
   mid(t) {
-    const base = H * 0.78 + (-cam.y - 200) * SC * 0.16, f = 0.3;
+    const base = H * 0.78 + camYP() * SC * 0.16, f = 0.3;
     const g = ctx.createLinearGradient(0, base - 40 * SC, 0, H); g.addColorStop(0, '#6a6a70'); g.addColorStop(1, '#3a3a40');
     ctx.fillStyle = g; ctx.fillRect(0, base, W, H - base);
     // craters on the plain
@@ -284,7 +284,7 @@ THEMES.snow = {
     }
   },
   far(t) {
-    const base = H * 0.64 + (-cam.y - 200) * SC * 0.05;
+    const base = H * 0.64 + camYP() * SC * 0.05;
     for (const [k, col, f] of [[0, '#7f9cbc', 0.05], [1, '#5f7fa3', 0.09]]) {
       for (const p of farPeaks) {
         const x = (p.x * 1.2 + k * 150 - cam.x * f) * SC; if (x < -500 * SC || x > W + 500 * SC) continue;
@@ -299,7 +299,7 @@ THEMES.snow = {
     ctx.fillStyle = hz; ctx.fillRect(0, base - 30 * SC, W, 90 * SC);
   },
   mid(t) {
-    const base = H * 0.78 + (-cam.y - 200) * SC * 0.18;
+    const base = H * 0.78 + camYP() * SC * 0.18;
     for (const p of midHills) {
       const x = (p.x - cam.x * 0.38) * SC; if (x < -320 || x > W + 320) continue;
       const hh = p.h * SC;

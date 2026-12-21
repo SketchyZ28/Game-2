@@ -34,6 +34,31 @@ function makeTrackBuilder() {
     },
     bridge(len) { M.bridges.push({ x1: x, x2: x + len }); B.hills(len, -14, 0.5, 'bridge'); return B; },
     cp() { M.checkpoints.push({ x: x - 40, y }); return B; },
+    vterm(v) { M.vterm = v; return B; },
+    // a ski-jump lander shaped to the flight: (vx, vy) = take-off speed in px per frame (up = negative), hang = frames in the air.
+    // It traces the fall with the game's own gravity and wind drag, stays a little under you (clear at the top, closing to 0),
+    // meets you at the landing point, then curves out to flat over outLen.
+    lander(vx, vy, hang, clear = 160, outLen = 900, t = 'snow', oy = 0, ox = 0) {   // (oy, ox: take-off this far above / behind the edge, for the plane)
+      const G2 = 0.105 * (M.grav || 1), VT = (M.vterm || 34) / 2, x0 = x, y0 = y, path = [];
+      (M.lips = M.lips || []).push(x0);
+      let px = -ox, py = -oy, sx = vx / 2, sy = vy / 2;
+      for (let k = 0; k <= hang; k++) {
+        path.push([px, py]);
+        for (let u = 0; u < 2; u++) {
+          sx *= 0.9995; sy *= 0.9995;
+          if (VT) { const v = Math.hypot(sx, sy); if (v > VT) { const kk = 1 - 0.02 * (v - VT) / VT; sx *= kk; sy *= kk; } }
+          px += sx; py += sy + G2; sy += G2;
+        }
+      }
+      const RIDE = 34;   // the bike's middle rides about this far above the snow
+      push(x0 + 2, y0 + Math.max(40, clear + RIDE - oy), 'cliff');   // the edge falls away under the lip
+      for (let k = 4; k <= hang; k += 3) { if (path[k][0] < 6) continue; const [a, b2] = path[k], [pa, pb] = path[k - 1], dip = 47 * Math.sin(Math.atan2(b2 - pb, a - pa)), c = clear * Math.pow(1 - k / hang, 2); push(x0 + a, y0 + b2 + RIDE + Math.max(0, dip) * (1 - k / hang) + c, t); }
+      const [ex, ey] = path[hang], [qx, qy] = path[hang - 1], sl = (ey - qy) / (ex - qx);
+      const bx = x0 + ex, by = y0 + ey + RIDE, n = Math.max(4, Math.round(outLen / 24));
+      for (let i = 1; i <= n; i++) { const u = outLen * i / n; push(bx + u, by + sl * u - sl * u * u / (2 * outLen), t); }
+      x = bx + outLen; y = by + sl * outLen / 2; return B;
+    },   // a soft top speed in px per frame (wind resistance), for the giant downhills
+    airStart(dy, vx, vy = 0) { M.airStart = { dy, vx, vy }; return B; },   // the ride starts this high up, already moving
     // ---- sky route pieces (absolute positions; up = negative y) ----
     // a floating platform you can ride on (with sloped ends so you can't snag the corners)
     platform(px, py, len, t = 'sky') {
@@ -102,7 +127,7 @@ function createSim(track, bike) {
   }
 
   // per-substep units (2 substeps per 60Hz frame)
-  const SUB = 2, G = 0.105 * (track.M.grav || 1), MAXV = 5.4 * TOP, WB = bike.wb || 70, WR = bike.wr || 18;
+  const SUB = 2, VTERM = (track.M.vterm || 34) / 2, G = 0.105 * (track.M.grav || 1), MAXV = 5.4 * TOP, WB = bike.wb || 70, WR = bike.wr || 18;
   const SY = 1 + (WB / 70 - 1) * 0.45, SX = WB / 70;   // a longer bike also sits the rider a little higher
   const FADE = 0.75, F0 = 0.05, FB = 0.5, FA = 0.42, FA2 = 0.3, KP = 0.01, KW = 0.09;
   const BS = 0.045, SHIFT = 18, GL = 0.006;
@@ -188,6 +213,7 @@ function createSim(track, bike) {
   function respawn() {
     const c = S.lastCp;
     if (c && c.sky) { place(c.x + 40, c.y); S.jet = Math.max(S.jet, JET_MAX * 0.5); }
+    else if (!c && T.M.airStart) { place(T.M.start); S.jet = 0; const a = T.M.airStart; S.launch(a.dy, a.vx, a.vy); }   // back out of the plane
     else { place(c ? c.x + 30 : T.M.start); S.jet = 0; }
     S.events.push({ k: 'respawn' });
   }
@@ -290,9 +316,11 @@ function createSim(track, bike) {
     const [R, F, H, Cr, Cf] = S.p;
     const md = mid();
     S.wind = windAt(md.x, S.t); S.inWind = S.wind !== 0;
-    // integrate
+    // integrate (tucked in = leaning forward on the ground: less frontal area, so the wind holds you back a little later)
+    const TUCK = 1 + 0.1 * (S.contact[0] && S.contact[1] && S.lean > 0.3 ? S.lean : 0);
     for (const q of S.p) {
-      const vx = (q.x - q.px) * 0.9995, vy = (q.y - q.py) * 0.9995;
+      let vx = (q.x - q.px) * 0.9995, vy = (q.y - q.py) * 0.9995;
+      if (VTERM) { const vt = VTERM * TUCK, v = Math.hypot(vx, vy); if (v > vt) { const k = 1 - 0.02 * (v - vt) / vt; vx *= k; vy *= k; } }   // wind resistance at huge speed
       q.px = q.x; q.py = q.y;
       q.x += vx + S.wind * (q === H ? 1.6 : 1); q.y += vy + G;
     }
@@ -404,7 +432,8 @@ function createSim(track, bike) {
         const slick = c.s.t === 'ice' ? 0.2 + 0.1 * GRIP : (c.s.t === 'snow' ? 0.75 + 0.1 * GRIP : 1);   // ice: the brakes barely bite
         if (brake) vt *= 1 - 0.12 * brake * GRIP * slick;
         else if (!(i === 0 && gas)) vt *= c.s.t === 'road' || c.s.t === 'hwy' ? 0.9992 : (c.s.t === 'ice' ? 0.9997 : (c.s.t === 'snow' ? 0.997 : 0.998));
-        if (i === 0 && !gas && !brake && vt > 0.5) vt -= ENG_BRAKE * 0.5;   // engine braking on the ground (a little)
+        // engine braking off the gas... except way past the engine's own top speed (a giant drop): then it's clutch in and coast, no over-revving
+        if (i === 0 && !gas && !brake && vt > 0.5 && vt < MAXV * 1.1) vt -= ENG_BRAKE * 0.5;
         if (i === 0) S.rev = Math.min(1, Math.abs(vt / q.r) / W_LIMIT + (gas ? 0.08 : 0));
         vx = nx * vnOut + tx * vt; vy = ny * vnOut + ty * vt;
         q.px = q.x - vx; q.py = q.y - vy;
@@ -491,6 +520,8 @@ function createSim(track, bike) {
     return S;
   }
   S.wb = WB; S.wr = WR; S.SY = SY; S.frame = frame; S.geo = { HEADF, PIV, FD, CY, F_EXT, F_COMP, TRAVEL_F, TRAVEL_R }; S.pondAt = pondAt; S.JET_MAX = JET_MAX; S.place = place; S.step = step; S.angle = angle; S.mid = mid; S.respawn = respawn;
+  // start in mid-air (the cargo plane drop): lift the bike dy and give it a speed in px per frame
+  S.launch = (dy, vx, vy = 0) => { for (const q of S.p) { q.y -= dy; q.px = q.x - vx / SUB; q.py = q.y - vy / SUB; } S.started = true; S.events.push({ k: 'launch' }); };
   S.restart = () => { S.t = 0; S.started = false; S.finished = false; S.faults = 0; S.flips = 0; S.bestAir = 0; S.cpIdx = 0; place(T.M.start); };
   place(T.M.start);
   return S;
