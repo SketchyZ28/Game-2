@@ -36,8 +36,24 @@ const okGhost = g => g && g.v === 2 && g.frames && g.frames.length && (g.rev || 
 function loadGhost(id) { return okGhost(Store.get('ghost_' + id, null)); }               // the track record
 function riderGhost(id, rider) { const g = okGhost(Store.get('ghost_' + id + '_' + rider, null)); if (g) return g; const best = loadGhost(id); return best && best.rider === rider ? best : null; }
 function allGhosts(id) { return RIDERS.map(r => riderGhost(id, r.id)).filter(Boolean); }
-let ghostMode = Store.get('ghostMode', 'all');   // all / best / off
-function cycleGhosts(d) { const m = ['all', 'best', 'off']; ghostMode = m[(m.indexOf(ghostMode) + d + 3) % 3]; Store.set('ghostMode', ghostMode); }
+// how many ghosts ride along: everyone's best, the fastest 5 or 3, the track record only, or none
+const GHOST_STEPS = [99, 5, 3, 1, 0];
+let ghostN = Store.get('ghostN', null);
+if (ghostN === null) ghostN = { all: 99, best: 1, off: 0 }[Store.get('ghostMode', 'all')] ?? 99;   // carry over the old setting
+function cycleGhosts(d) { const i = Math.max(0, GHOST_STEPS.indexOf(ghostN)); ghostN = GHOST_STEPS[(i + d + GHOST_STEPS.length) % GHOST_STEPS.length]; Store.set('ghostN', ghostN); }
+const ghostLabel = () => ghostN >= 99 ? 'EVERYONE\'S BEST' : ghostN === 0 ? 'OFF' : ghostN === 1 ? 'TRACK RECORD ONLY' : 'FASTEST ' + ghostN;
+function pickGhosts(id) {
+  if (!ghostN) return [];
+  const best = loadGhost(id); if (ghostN === 1) return best ? [best] : [];
+  return allGhosts(id).sort((a, b) => score(a) - score(b)).slice(0, ghostN);
+}
+// delete ghosts (times and medals stay): one track, or every track
+function clearGhosts(id) {
+  const keys = []; for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+  let n = 0;
+  for (const k of keys) if (k && (id ? (k === 'game2_ghost_' + id || k.startsWith('game2_ghost_' + id + '_')) : k.startsWith('game2_ghost_'))) { localStorage.removeItem(k); n++; }
+  return n;
+}
 function ghostView(g, tFrame) {
   const n = g.frames.length / GS, k = Math.min(n - 1, tFrame / 2), i = Math.floor(k), j = Math.min(n - 1, i + 1), u = k - i;
   const at = (ix, o) => g.frames[ix * GS + o];
@@ -45,6 +61,73 @@ function ghostView(g, tFrame) {
   const R = { x: L(0), y: L(1) }, F = { x: L(2), y: L(3) }, O = { x: L(4), y: L(5) }, fl = at(i, 8), bk = BIKES.find(b => b.id === g.bike) || BIKES[0];
   const dist = R.x / (bk.wr || 18);
   return { R, F, O, a: L(6, 1000), spin: [dist, dist], body: at(i, 7) / 100, speed: 3, air: !!(fl & 2), airF: 0, gas: fl & 1, crashed: !!(fl & 4), done: k >= n - 1 };
+}
+
+// ---------------- replays: play a recorded run back as a solid rider ----------------
+// (the same recording the ghosts use, so any saved ghost can be watched too)
+let replay = null, lastRun = null, rpHits = [];
+const RP_SPEEDS = [-2, -1, 0, 0.25, 0.5, 1, 2];
+const RP_NAMES = ['◀◀ REWIND ×2', '◀ REWIND', '❚❚ PAUSED', 'SLOW-MO ¼', 'SLOW-MO ½', '▶ PLAY', '▶▶ FAST ×2'];
+function startReplay(g, label, back) {
+  HAND_EASY = trackDef.mode === 'wheelie' || trackDef.id === 'charm';
+  replay = { g, label, back, t: 0, sp: 5, handT: 0, endHold: 0, end: (g.frames.length / GS - 1) * 2, rider: RIDERS.find(r => r.id === g.rider) || RIDERS[0], bike: BIKES.find(b => b.id === g.bike) || BIKES[0] };
+  popups = []; parts = []; debris = []; wakes = [];
+  rpStep(0);
+  const v = replay.view; cam.x = (v.R.x + v.F.x) / 2 - W / SC * 0.36; cam.y = (v.R.y + v.F.y) / 2 - H / SC * 0.56;
+  state = 'replay'; Haptics.hold(0);
+}
+function rpStep(dt) {
+  const rp = replay, v = ghostView(rp.g, rp.t), nx = ghostView(rp.g, Math.min(rp.end, rp.t + 2));
+  v.done = false;
+  const wr = rp.bike.wr || 18, speed = Math.abs(nx.R.x - v.R.x) / 2;
+  // the hand off the bars on a big wheelie: worked out from the bike's angle while only the back wheel is down
+  const gyR = groundY(v.R.x), gyF = groundY(v.F.x), frontUp = !v.air && isFinite(gyF) && v.F.y < gyF - wr - 6 && isFinite(gyR) && v.R.y > gyR - wr - 6;
+  const sl = Math.atan2(groundY(v.R.x + 30) - groundY(v.R.x - 30), 60), up = frontUp ? Math.max(0, (isFinite(sl) ? sl : 0) - v.a) : 0;
+  const hold = up > (HAND_EASY ? 0.5 : 1.24) && speed > 1 && !v.crashed, a = Math.abs(dt);
+  rp.handT = hold ? Math.min(45, rp.handT + a) : Math.max(0, rp.handT - a * (up > 0.2 ? 0.7 : 3));
+  Object.assign(v, { speed, up, hand: clamp((rp.handT - 25) / 12, 0, 1), vx: (nx.R.x - v.R.x) / 2 });
+  rp.view = v;
+}
+function replayUpdate(inp) {
+  const rp = replay, n = inp.nav;
+  const exit = () => { state = 'results'; replay = null; rp.back(); };
+  if (n.left) { rp.sp = Math.max(0, rp.sp - 1); Sound.blip(520, 0.05); }
+  if (n.right) { rp.sp = Math.min(RP_SPEEDS.length - 1, rp.sp + 1); Sound.blip(620, 0.05); }
+  if (n.ok && frame > menuLock) { menuLock = frame + 12; rp.sp = RP_SPEEDS[rp.sp] === 0 ? 5 : 2; Sound.blip(780, 0.06); }
+  if (n.up && frame > menuLock) { menuLock = frame + 12; rp.t = 0; rp.handT = 0; rp.sp = 5; }
+  if (n.back || inp.ride.pause) { Sound.blip(300, 0.06); exit(); return; }
+  for (const tp of inp.taps) for (const h of rpHits) if (tp.x >= h.x && tp.x <= h.x + h.w && tp.y >= h.y && tp.y <= h.y + h.h) { Sound.blip(700, 0.05); if (h.fn === 'exit') { exit(); return; } h.fn(); break; }
+  const s = RP_SPEEDS[rp.sp];
+  rp.t = clamp(rp.t + s, 0, rp.end);
+  if (rp.t >= rp.end && s > 0) { if (++rp.endHold > 100) { rp.t = 0; rp.handT = 0; rp.endHold = 0; } }   // a moment at the finish, then it plays again
+  else rp.endHold = 0;
+  rpStep(s);
+  if (s > 0 && rp.view.gas && !rp.view.air && Math.random() < 0.35 * s) { const R = rp.view.R; parts.push({ x: R.x - 10, y: R.y + (rp.bike.wr || 18) - 2, vx: -1 - Math.random() * 2, vy: -Math.random() * 1.5, life: 26, max: 26, col: 'rgba(200,170,130,0.5)', sz: 3, g: 0.05 }); }
+}
+function drawReplayHUD() {
+  const rp = replay; rpHits = [];
+  const s = uiScale(), w = W / s;
+  ctx.save(); ctx.scale(s, s);
+  // letterbox bars, so it reads like a replay
+  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, w, SAFE.t / s + 46); ctx.fillRect(0, H / s - SAFE.b / s - 64, w, SAFE.b / s + 64);
+  const top = SAFE.t / s + 30;
+  text('● REPLAY', SAFE.l / s + 16, top, 16, Math.floor(frame / 30) % 2 ? '#ff5252' : '#ff8a80', 'left');
+  text(rp.label + ' · ' + rp.rider.name + ' · ' + rp.bike.name, w / 2, top, 14, '#ffffff');
+  text(fmt(Math.min(rp.t, rp.g.t || rp.t)), w - SAFE.r / s - 16, top, 16, '#ffd740', 'right');
+  // progress bar
+  const by = H / s - SAFE.b / s - 58, bx = SAFE.l / s + 20, bw = w - SAFE.l / s - SAFE.r / s - 40;
+  ctx.fillStyle = '#2a2140'; ctx.fillRect(bx, by, bw, 5); ctx.fillStyle = '#ffd740'; ctx.fillRect(bx, by, bw * (rp.t / Math.max(1, rp.end)), 5);
+  // buttons (tap) - and the controller: ◀ ▶ speed · OK pause · UP restart · BACK exit
+  const btns = [['◀', () => { rp.sp = Math.max(0, rp.sp - 1); }], [RP_SPEEDS[rp.sp] === 0 ? '▶' : '❚❚', () => { rp.sp = RP_SPEEDS[rp.sp] === 0 ? 5 : 2; }], ['▶', () => { rp.sp = Math.min(RP_SPEEDS.length - 1, rp.sp + 1); }], ['⟲', () => { rp.t = 0; rp.handT = 0; rp.sp = 5; }], ['EXIT', 'exit']];
+  const bwid = 62, gap = 10, total = btns.length * bwid + (btns.length - 1) * gap; let x = w / 2 - total / 2; const yb = by + 14;
+  for (const [lab, fn] of btns) {
+    ctx.fillStyle = 'rgba(20,12,40,0.9)'; rr(x, yb, bwid, 34, 8); ctx.fill(); ctx.strokeStyle = '#80deea'; ctx.lineWidth = 2; ctx.stroke();
+    text(lab, x + bwid / 2, yb + 23, lab.length > 2 ? 13 : 17, '#80deea');
+    rpHits.push({ x: x * s, y: yb * s, w: bwid * s, h: 34 * s, fn }); x += bwid + gap;
+  }
+  text(RP_NAMES[rp.sp], SAFE.l / s + 20, yb + 23, 14, '#ffffff', 'left');
+  if (!Input.isTouch) text('◀ ▶ SPEED · OK PAUSE · UP RESTART · BACK EXIT', w - SAFE.r / s - 20, yb + 23, 10, '#8a8fa8', 'right', false);
+  ctx.restore();
 }
 
 // ---------------- suspension tuning (saved per bike) ----------------
@@ -71,7 +154,7 @@ function startRide() {
   Store.set('track', trackIdx); Store.set('rider', riderIdx); Store.set('bike', bikeIdx); Store.set('assist', assist);
   sim = createSim(track, tunedBike(BIKES[bikeIdx])); sim.kid = assist;
   ghost = loadGhost(trackDef.id);
-  ghosts = ghostMode === 'off' ? [] : (ghostMode === 'best' ? (ghost ? [ghost] : []) : allGhosts(trackDef.id));
+  ghosts = pickGhosts(trackDef.id);
   rec = { frames: [], cpT: [] };
   wh = { on: false, f: 0, x0: 0, grace: 0, best: 0, bestM: 0, hi: 0, bestHi: 0, ang: 0 };
   tricks = { pts: 0, perfect: 0, pending: 0 };
@@ -106,6 +189,7 @@ function finishRide() {
   const pb = okGhost(Store.get('ghost_' + trackDef.id + '_' + entry.rider, null)), isPB = !pb || score(entry) < score(pb);
   if (isRecord) Store.set('ghost_' + trackDef.id, ghostData);
   if (isPB) Store.set('ghost_' + trackDef.id + '_' + entry.rider, ghostData);
+  lastRun = ghostData;
   lastResult = { entry, place, isRecord, isPB: isPB && !isRecord, medal: wm || fm ? null : medalFor(entry.t, entry.f), wm, fm };
   openScreen('results');
 }
@@ -237,7 +321,7 @@ const SCREENS = {
   bike: () => ({ title: 'PICK A BIKE', back: () => openScreen('rider'), rows: [
     { carousel: 'bike', label: () => BIKES[bikeIdx].name, left: () => { bikeIdx = (bikeIdx + BIKES.length - 1) % BIKES.length; }, right: () => { bikeIdx = (bikeIdx + 1) % BIKES.length; }, ok: () => startRide() },
     { label: 'TUNE SUSPENSION', ok: () => openScreen('tune') },
-    { label: () => 'GHOSTS: ' + { all: 'EVERYONE\'S BEST', best: 'TRACK RECORD ONLY', off: 'OFF' }[ghostMode], ok: () => cycleGhosts(1), left: () => cycleGhosts(-1), right: () => cycleGhosts(1) },
+    { label: () => 'GHOSTS & REPLAYS (' + ghostLabel() + ')', ok: () => openScreen('ghostmenu'), left: () => cycleGhosts(-1), right: () => cycleGhosts(1) },
     { label: () => 'KID ASSIST: ' + (assist ? 'ON (stays upright)' : 'OFF'), ok: () => { assist = !assist; }, left: () => { assist = !assist; }, right: () => { assist = !assist; } },
     { label: 'RIDE! ➜', ok: () => startRide() }
   ] }),
@@ -248,6 +332,14 @@ const SCREENS = {
     { label: 'RESET TO STOCK', ok: () => { delete tunes[BIKES[bikeIdx].id]; Store.set('tune', tunes); tuneDemo = null; addPop('STOCK SETTINGS', '#80deea', 50, 0.8); } },
     { label: 'TEST RIDE ➜', ok: () => startRide() }
   ] }),
+  ghostmenu: () => { let armed = null; const tn = () => TRACKS[trackIdx].name; return { title: 'REPLAYS & GHOSTS', sub: () => tn() + ' · clearing ghosts keeps your times and medals', back: () => openScreen('bike'), rows: [
+    { label: () => 'GHOSTS RIDING: ◀ ' + ghostLabel() + ' ▶', ok: () => cycleGhosts(1), left: () => cycleGhosts(-1), right: () => cycleGhosts(1) },
+    { label: () => 'WATCH THE TRACK RECORD' + (loadGhost(trackDef.id) ? ' ▶' : ' (none yet)'), ok: () => { const g = loadGhost(trackDef.id); if (g) startReplay(g, 'TRACK RECORD', () => openScreen('ghostmenu')); } },
+    { label: () => 'WATCH ' + RIDERS[riderIdx].name + '\'S BEST' + (riderGhost(trackDef.id, RIDERS[riderIdx].id) ? ' ▶' : ' (none yet)'), ok: () => { const g = riderGhost(trackDef.id, RIDERS[riderIdx].id); if (g) startReplay(g, RIDERS[riderIdx].name + '\'S BEST', () => openScreen('ghostmenu')); } },
+    { label: () => armed === 'one' ? 'PRESS AGAIN TO DELETE ' + tn() + ' GHOSTS' : 'CLEAR GHOSTS ON ' + tn(), ok: () => { if (armed !== 'one') { armed = 'one'; return; } armed = null; clearGhosts(trackDef.id); addPop('GHOSTS CLEARED: ' + tn(), '#76ff03', 80, 0.8); } },
+    { label: () => armed === 'all' ? 'PRESS AGAIN TO DELETE EVERY GHOST' : 'CLEAR GHOSTS ON EVERY TRACK', ok: () => { if (armed !== 'all') { armed = 'all'; return; } armed = null; clearGhosts(null); addPop('ALL GHOSTS CLEARED', '#76ff03', 80, 0.8); } },
+    { label: 'BACK', ok: () => openScreen('bike') }
+  ] }; },
   pause: () => ({ title: 'PAUSED', back: () => { state = 'ride'; }, rows: [
     { label: 'RESUME', ok: () => { state = 'ride'; } },
     { label: 'RESTART', ok: () => startRide() },
@@ -256,6 +348,7 @@ const SCREENS = {
   ] }),
   results: () => ({ title: 'RESULTS', back: () => openScreen('title'), rows: [
     { label: 'NEXT RIDER ➜', ok: () => openScreen('rider') },
+    { label: 'WATCH REPLAY ▶', ok: () => lastRun && startReplay(lastRun, 'YOUR RUN', () => openScreen('results')) },
     { label: 'RIDE AGAIN', ok: () => startRide() },
     { label: 'CHANGE TRACK', ok: () => openScreen('track') },
     { label: 'MENU', ok: () => openScreen('title') }
@@ -383,7 +476,12 @@ let menuLock = 0;
 // ---------------- drawing ----------------
 function drawWorld(followSim) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  if (followSim) {
+  const rv = state === 'replay' && replay ? replay.view : null;
+  if (rv) {
+    const mx = (rv.R.x + rv.F.x) / 2, my = (rv.R.y + rv.F.y) / 2;
+    const tx = mx - W / SC * 0.36 + Math.max(-60, Math.min(160, (rv.vx || 0) * 22)), ty = my - H / SC * 0.56;
+    cam.x += (tx - cam.x) * 0.1; cam.y += (ty - cam.y) * 0.08;
+  } else if (followSim) {
     const m = sim.mid(), vx = sim.p[0].x - sim.p[0].px;
     const tx = m.x - W / SC * 0.36 + Math.max(-60, Math.min(160, vx * 22)), ty = m.y - H / SC * 0.56;
     cam.x += (tx - cam.x) * 0.1; cam.y += (ty - cam.y) * 0.08;
@@ -410,6 +508,7 @@ function drawWorld(followSim) {
     drawRig(simView(sim), RIDERS[riderIdx], BIKES[bikeIdx], frame, { groundY, tag: RIDERS[riderIdx].name + (assist ? ' ★' : '') });
     if (sim.crashed) drawDebris(debris, RIDERS[riderIdx]);
   }
+  if (rv) drawRig(rv, replay.rider, replay.bike, frame, { groundY, tag: replay.rider.name });
   drawPondFront(frame);
   ctx.restore();
 }
@@ -689,6 +788,7 @@ function update() {
   const inp = Input.poll();
   if (state === 'tune') demoStep();
   if (state === 'ride') rideUpdate(inp);
+  else if (state === 'replay') replayUpdate(inp);
   else menuUpdate(inp);
   updateFx();
 }
@@ -697,6 +797,7 @@ function render() {
   drawWorld(riding && sim);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (riding) drawHUD();
+  if (state === 'replay') { drawReplayHUD(); drawPopupsOnly(); return; }
   if (state !== 'ride') {
     ctx.fillStyle = state === 'pause' ? 'rgba(5,3,13,0.55)' : 'rgba(5,3,13,0.25)'; ctx.fillRect(0, 0, W, H);
     drawMenu(); drawPopupsOnly();
