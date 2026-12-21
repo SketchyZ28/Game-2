@@ -473,6 +473,50 @@ function menuUpdate(inp) {
 }
 let menuLock = 0;
 
+// ---------------- weather: each tropical track gets its own time of day ----------------
+// sky = which shader sky; tint = a wash over the scenery (only where something is drawn); rain = 0..1; bolts = lightning chance per frame
+const WEATHER = {
+  palm:    { sky: 'morning',   tint: 'rgba(255,225,195,0.10)' },
+  terrace: { sky: 'rain',      tint: 'rgba(55,65,80,0.24)', rain: 0.55 },
+  rock:    { sky: 'golden',    tint: 'rgba(255,160,70,0.13)' },
+  water:   { sky: 'storm',     tint: 'rgba(28,34,52,0.30)', rain: 0.35, bolts: 0.0035 },
+  jet:     { sky: 'storm',     tint: 'rgba(22,26,44,0.36)', rain: 0.9, bolts: 0.007 },
+  tiers:   { sky: 'afterrain', tint: 'rgba(255,140,110,0.12)' }
+};
+const wx = () => WEATHER[trackDef.id] || null;
+window.SKYFX_THEME = () => (wx() && wx().sky) || trackDef.theme;
+let flash = 0, boltX = 0.5, drops = [];
+window.SKYFX_FLASH = [0, 0.5];
+function weatherUpdate() {
+  const w = wx();
+  if (w && w.bolts && flash < 0.05 && Math.random() < w.bolts) {
+    flash = 1; boltX = 0.15 + Math.random() * 0.7;
+    const far = 250 + Math.random() * 900;   // thunder rolls in a moment later
+    setTimeout(() => { if (state === 'ride' || state === 'replay') Sound.noise(1.4, 0.22, 150); }, far);
+  }
+  flash = flash > 0.05 ? flash * (Math.random() < 0.12 ? 1.25 : 0.88) : 0;   // decays with a flicker or two
+  flash = Math.min(1, flash);
+  window.SKYFX_FLASH[0] = flash; window.SKYFX_FLASH[1] = boltX;
+}
+function drawWeather() {
+  const w = wx(); if (!w) return;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (w.tint) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = w.tint; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
+  if (w.rain) {
+    const want = Math.round(w.rain * 170);
+    while (drops.length < want) drops.push({ x: Math.random() * W, y: Math.random() * H, l: 10 + Math.random() * 14, v: 13 + Math.random() * 7 });
+    drops.length = want;
+    ctx.strokeStyle = 'rgba(210,225,245,0.35)'; ctx.lineWidth = 1.2; ctx.beginPath();
+    for (const d of drops) {
+      d.y += d.v; d.x -= d.v * 0.22;
+      if (d.y > H) { d.y = -20; d.x = Math.random() * (W + 80); }
+      ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + d.l * 0.22, d.y - d.l);
+    }
+    ctx.stroke();
+  }
+  if (flash > 0.05) { ctx.fillStyle = `rgba(215,225,255,${flash * 0.28})`; ctx.fillRect(0, 0, W, H); }
+}
+
 // ---------------- drawing ----------------
 function drawWorld(followSim) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -790,11 +834,12 @@ function update() {
   if (state === 'ride') rideUpdate(inp);
   else if (state === 'replay') replayUpdate(inp);
   else menuUpdate(inp);
-  updateFx();
+  updateFx(); weatherUpdate();
 }
 function render() {
   const riding = state === 'ride' || state === 'pause';
   drawWorld(riding && sim);
+  drawWeather();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (riding) drawHUD();
   if (state === 'replay') { drawReplayHUD(); drawPopupsOnly(); return; }
