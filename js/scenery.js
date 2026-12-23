@@ -485,6 +485,26 @@ function drawPondFront(t) {
     for (let x = p.x1; x <= p.x2; x += 12) { const y = p.y + Math.sin(x * 0.05 + t * 0.08) * 1.5; x === p.x1 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
   }
 }
+// the ocean updraft over THE BIG ONE: streaks of wind and spray rising off the sea cliffs
+function drawLift(t) {
+  for (const L of M.lift || []) {
+    if (L.x2 < cam.x - 100 || L.x1 > cam.x + W / SC + 100) continue;
+    const vx0 = Math.max(L.x1, cam.x - 60), vx1 = Math.min(L.x2, cam.x + W / SC + 60), vy0 = cam.y - 40, vy1 = cam.y + H / SC + 40;
+    ctx.save(); ctx.lineCap = 'round';
+    for (let k = 0; k < 70; k++) {
+      const sx = seeded(k * 3.1 + 7), sp = 2 + seeded(k * 5.7) * 3, len = 40 + seeded(k * 9.3) * 90;
+      const x = vx0 + ((sx * (vx1 - vx0) + Math.sin(t * 0.01 + k) * 20) % Math.max(1, vx1 - vx0));
+      const span = vy1 - vy0 + len, y = vy1 - (((t * sp + seeded(k * 2.2) * span) % span));
+      const a = 0.12 + 0.18 * seeded(k * 4.4);
+      ctx.strokeStyle = k % 5 === 0 ? `rgba(255,215,170,${a})` : `rgba(235,245,255,${a})`; ctx.lineWidth = k % 7 === 0 ? 3 : 1.6;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 8 * Math.sin(k + t * 0.03), y - len / 2, x + 3, y - len); ctx.stroke();
+    }
+    // sea spray drifting up off the cliffs
+    for (let k = 0; k < 26; k++) { const x = vx0 + seeded(k * 1.7 + 3) * (vx1 - vx0), span = vy1 - vy0, y = vy1 - ((t * (1 + seeded(k)) * 1.2 + seeded(k * 6.1) * span) % span);
+      ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.arc(x, y, 6 + seeded(k * 8.8) * 10, 0, 7); ctx.fill(); }
+    ctx.restore();
+  }
+}
 // the foamy wake a skimming bike leaves behind
 function drawWakes(wakes) {
   for (const w of wakes) {

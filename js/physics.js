@@ -10,7 +10,7 @@
 // ---- track builder: tracks.js describes a course with these pieces ----
 function makeTrackBuilder() {
   const pts = [[-600, 0], [0, 0]], surf = ['road'];
-  const M = { checkpoints: [], gaps: [], wind: [], bridges: [], ponds: [], finish: 0, drop: null, start: 120, signs: [],
+  const M = { checkpoints: [], gaps: [], wind: [], lift: [], bridges: [], ponds: [], finish: 0, drop: null, start: 120, signs: [],
     platforms: [], extraSegs: [], jetpacks: [], rings: [], hazards: [], skyCps: [] };
   let x = 0, y = 0;
   const push = (nx, ny, t) => { pts.push([nx, ny]); surf.push(t); };
@@ -38,8 +38,8 @@ function makeTrackBuilder() {
     // a ski-jump lander shaped to the flight: (vx, vy) = take-off speed in px per frame (up = negative), hang = frames in the air.
     // It traces the fall with the game's own gravity and wind drag, stays a little under you (clear at the top, closing to 0),
     // meets you at the landing point, then curves out to flat over outLen.
-    lander(vx, vy, hang, clear = 160, outLen = 900, t = 'snow', oy = 0, ox = 0) {   // (oy, ox: take-off this far above / behind the edge, for the plane)
-      const G2 = 0.105 * (M.grav || 1), VT = (M.vterm || 34) / 2, x0 = x, y0 = y, path = [];
+    lander(vx, vy, hang, clear = 160, outLen = 900, t = 'snow', oy = 0, ox = 0, lift = 0, floor = 0) {   // (floor: the ground never comes up higher than this far below the lip)   // (lift: an updraft over the flight cancels this share of gravity)   // (oy, ox: take-off this far above / behind the edge, for the plane)
+      const G2 = 0.105 * (M.grav || 1) * (1 - lift), VT = (M.vterm || 34) / 2, x0 = x, y0 = y, path = [];
       (M.lips = M.lips || []).push(x0);
       let px = -ox, py = -oy, sx = vx / 2, sy = vy / 2;
       for (let k = 0; k <= hang; k++) {
@@ -51,9 +51,10 @@ function makeTrackBuilder() {
         }
       }
       const RIDE = 34;   // the bike's middle rides about this far above the snow
-      push(x0 + 2, y0 + Math.max(40, clear + RIDE - oy), 'cliff');   // the edge falls away under the lip
-      for (let k = 4; k <= hang; k += 3) { if (path[k][0] < 6) continue; const [a, b2] = path[k], [pa, pb] = path[k - 1], dip = 47 * Math.sin(Math.atan2(b2 - pb, a - pa)), c = clear * Math.pow(1 - k / hang, 2); push(x0 + a, y0 + b2 + RIDE + Math.max(0, dip) * (1 - k / hang) + c, t); }
+      push(x0 + 2, y0 + (floor || Math.max(40, clear + RIDE - oy)), 'cliff');   // the edge falls away under the lip
+      for (let k = 4; k <= hang; k += 3) { if (path[k][0] < 6) continue; const [a, b2] = path[k], [pa, pb] = path[k - 1], dip = 47 * Math.sin(Math.atan2(b2 - pb, a - pa)), c = clear * Math.pow(1 - k / hang, 2); push(x0 + a, Math.max(y0 + b2 + RIDE + Math.max(0, dip) * (1 - k / hang) + c, floor ? y0 + floor : -1e9), t); }
       const [ex, ey] = path[hang], [qx, qy] = path[hang - 1], sl = (ey - qy) / (ex - qx);
+      if (lift) M.lift.push({ x1: x0 - 30, x2: x0 + ex + 40, k: lift, top: y0 - 1400, bot: y0 + ey + 40 });
       const bx = x0 + ex, by = y0 + ey + RIDE, n = Math.max(4, Math.round(outLen / 24));
       for (let i = 1; i <= n; i++) { const u = outLen * i / n; push(bx + u, by + sl * u - sl * u * u / (2 * outLen), t); }
       x = bx + outLen; y = by + sl * outLen / 2; return B;
@@ -316,13 +317,15 @@ function createSim(track, bike) {
     const [R, F, H, Cr, Cf] = S.p;
     const md = mid();
     S.wind = windAt(md.x, S.t); S.inWind = S.wind !== 0;
+    let LIFT = 0; if (!S.contact[0] && !S.contact[1]) for (const L of T.M.lift) if (md.x > L.x1 && md.x < L.x2 && md.y > L.top && md.y < L.bot) LIFT = L.k;
+    S.inLift = LIFT > 0;
     // integrate (tucked in = leaning forward on the ground: less frontal area, so the wind holds you back a little later)
     const TUCK = 1 + 0.1 * (S.contact[0] && S.contact[1] && S.lean > 0.3 ? S.lean : 0);
     for (const q of S.p) {
       let vx = (q.x - q.px) * 0.9995, vy = (q.y - q.py) * 0.9995;
       if (VTERM) { const vt = VTERM * TUCK, v = Math.hypot(vx, vy); if (v > vt) { const k = 1 - 0.02 * (v - vt) / vt; vx *= k; vy *= k; } }   // wind resistance at huge speed
       q.px = q.x; q.py = q.y;
-      q.x += vx + S.wind * (q === H ? 1.6 : 1); q.y += vy + G;
+      q.x += vx + S.wind * (q === H ? 1.6 : 1); q.y += vy + G * (1 - LIFT);   // (an updraft holds you up)
     }
     waterForces();
     jetThrust(S.crashed || S.finished ? 0 : inp.gas); jetEnd();

@@ -356,16 +356,25 @@ function buildSkippingStone() {
   // 3: the big one: a long drop, the biggest kicker, a long lander onto the lagoon chain
   b.slope(SKS.in3, SKS.dr3, 'dirt').flat(40, 'dirt').ramp(K[2].len, -K[2].h, 'dirt');
   b.lander(K[2].vx, K[2].vy, K[2].hang, K[2].clear, K[2].out, 'sand').flat(40, 'sand').pond(SKS.lake3).flat(50, 'sand').slope(180, 45, 'sand').pond(SKS.lake3b).flat(140, 'sand');   // a dip between the lagoons gives you back your speed
+  b.cp();
+  // 4: rollers along the clifftops, then a long lagoon to skim
+  b.hills(SKS.roll, 24, 3, 'grass').slope(SKS.in4, SKS.dr4, 'dirt').flat(40, 'sand').pond(SKS.lake4).flat(220, 'sand');
+  b.cp();
+  // 5: THE BIG ONE - a giant drop-in, the mega kicker off the sea cliffs, and the ocean updraft holds you up for five seconds
+  b.flat(160, 'dirt').sign('THE BIG ONE', 'RIDE THE SEA WIND ➜').slope(SKS.in5, SKS.dr5, 'dirt').flat(60, 'dirt').ramp(K[3].len, -K[3].h, 'dirt');
+  b.lander(K[3].vx, K[3].vy, K[3].hang, K[3].clear, K[3].out, 'sand', 0, 0, K[3].lift, K[3].floor).flat(40, 'sand').pond(SKS.sea).flat(200, 'sand');
   return b.finish(900, 'sand');
 }
 // Skipping Stone's numbers (take-off speeds in px per frame, measured with a test rider; hang in frames)
 const SKS = {
   in1: 800, dr1: 330, in2: 1000, dr2: 170, in3: 1300, dr3: 480,
   lake1: 700, gap2: 300, fall2: 200, lake2: 1700, lake3: 500, lake3b: 340,
+  roll: 700, in4: 700, dr4: 260, lake4: 1100, in5: 2600, dr5: 1500, sea: 1800,
   kick: [
     { len: 200, h: 85, vx: 10.2, vy: -7.2, hang: 85, clear: 120, out: 950 },
     { len: 260, h: 35 },
-    { len: 240, h: 110, vx: 17.2, vy: -14.9, hang: 92, clear: 140, out: 1450 }
+    { len: 240, h: 110, vx: 17.2, vy: -14.9, hang: 92, clear: 140, out: 1450 },
+    { len: 520, h: 170, vx: 24.3, vy: -16.1, hang: 300, clear: 260, out: 3200, lift: 0.72, floor: 750 }
   ] };
 
 function buildFrostbitePass() {
@@ -423,7 +432,7 @@ const TRACKS = [
   { id: 'frost', name: 'FROSTBITE PASS', sub: 'MEDIUM · SNOW + SLIPPERY ICE', theme: 'snow', build: buildFrostbitePass, gold: 900, silver: 1200 },
   { id: 'moon', name: 'MOON BASE', sub: 'MEDIUM · LOW GRAVITY · BIG FLOATS', theme: 'moon', build: buildMoonBase, gold: 1380, silver: 1860 },
   { id: 'drop', name: 'DROP ZONE', sub: 'HARD · OUT THE BACK OF A CARGO PLANE · HUGE AIR', theme: 'snow', build: buildDropZone, gold: 840, silver: 1020 },
-  { id: 'skip', name: 'SKIPPING STONE', sub: 'HARD · HUGE JUMPS ONTO LAKES · SKIM AND SKIP', theme: 'tropic', build: buildSkippingStone, gold: 700, silver: 860 },
+  { id: 'skip', name: 'SKIPPING STONE', sub: 'HARD · HUGE JUMPS ONTO LAKES · SKIM, SKIP · 5 SECONDS OF AIR', theme: 'tropic', build: buildSkippingStone, gold: 1400, silver: 1700 },
   { id: 'tiers', name: 'TEMPLE TIERS', sub: 'HARD · JUMP UP · SKIM THE WATER TIERS', theme: 'tropic', build: buildTempleTiers, gold: 660, silver: 960 },
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · HUGE JUMPS', theme: 'sunset', build: buildBigAir, gold: 720, silver: 1020 },
