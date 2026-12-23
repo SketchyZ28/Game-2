@@ -33,7 +33,7 @@ function makeTrackBuilder() {
       x += w; y += landDy; return B;
     },
     bridge(len) { M.bridges.push({ x1: x, x2: x + len }); B.hills(len, -14, 0.5, 'bridge'); return B; },
-    cp() { M.checkpoints.push({ x: x - 40, y }); return B; },
+    cp(v = 0) { M.checkpoints.push({ x: x - 40, y, v }); return B; },   // (v: a rolling restart at this speed, for checkpoints right before a chained jump)
     vterm(v) { M.vterm = v; return B; },
     // a ski-jump lander shaped to the flight: (vx, vy) = take-off speed in px per frame (up = negative), hang = frames in the air.
     // It traces the fall with the game's own gravity and wind drag, stays a little under you (clear at the top, closing to 0),
@@ -215,7 +215,7 @@ function createSim(track, bike) {
     const c = S.lastCp;
     if (c && c.sky) { place(c.x + 40, c.y); S.jet = Math.max(S.jet, JET_MAX * 0.5); }
     else if (!c && T.M.airStart) { place(T.M.start); S.jet = 0; const a = T.M.airStart; S.launch(a.dy, a.vx, a.vy); }   // back out of the plane
-    else { place(c ? c.x + 30 : T.M.start); S.jet = 0; }
+    else { place(c ? c.x + 30 : T.M.start); S.jet = 0; if (c && c.v) S.launch(0, c.v); }
     S.events.push({ k: 'respawn' });
   }
   function crash(why) {

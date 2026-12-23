@@ -134,20 +134,32 @@ function buildWaterSkip() {
 }
 
 function buildBigAir() {
-  // huge kickers, a gap over a lake, drop-offs and tabletops
-  const b = makeTrackBuilder();
-  b.flat(480, 'road').sign('BIG AIR', 'SEND IT ➜').slope(400, 160, 'dirt').flat(160, 'dirt');
-  b.ramp(180, -80, 'dirt').flat(420, 'grass').slope(260, 80, 'dirt').flat(200, 'dirt');   // giant tabletop
+  // five huge jumps, each with a lander shaped to the flight, building to the canyon finale where the updraft holds you for 6 seconds
+  const b = makeTrackBuilder(), K = BGA.kick;
+  const roll = k => Math.round(Math.hypot(k.vx, k.vy, Math.sqrt(2 * 0.42 * k.h)));   // the speed you need rolling into a chained jump's kicker
+  const jump = (k, t = 'dirt') => { if (k.inLen) b.slope(k.inLen, k.inDrop, 'dirt'); b.flat(50, 'dirt').ramp(k.len, -k.h, 'dirt'); b.lander(k.vx, k.vy, k.hang, k.clear, k.out, t, 0, 0, k.lift || 0, k.floor || 0); };
+  b.flat(480, 'road').sign('BIG AIR', 'SEND IT ➜');
+  jump(K[0]); b.flat(160, 'dirt');                                                  // 1: the table
+  b.cp(roll(K[1]));
+  jump(K[1]); b.flat(40, 'sand').pond(BGA.lake1, 160).flat(160, 'sand');                  // 2: over the lake, the run-out skims across it
   b.cp();
-  b.slope(420, 160, 'dirt').flat(120, 'dirt').ramp(190, -70, 'dirt').gap(240, 340, 90, false).slope(380, 140, 'dirt').flat(160, 'dirt');
+  jump(K[2]); b.flat(160, 'dirt');                                                  // 3: the cliff wind: a gusty updraft stretches it out
+  b.cp(roll(K[3]));
+  jump(K[3], 'sand'); b.flat(30, 'sand').pond(BGA.lake2, 160).flat(160, 'sand');          // 4: the lake fly-in: straight into a splashdown
   b.cp();
-  b.slope(500, -250, 'dirt').flat(100, 'dirt').drop(140).flat(140, 'dirt');   // cliff drop
-  b.slope(320, 120, 'dirt').ramp(200, -90, 'dirt').flat(60, 'dirt');
-  b.drop(60).flat(40, 'sand').pond(600, 160).flat(160, 'sand');   // fly off the lip into the lake: land fast and skim out
-  b.cp();
-  b.slope(360, 140, 'dirt').flat(140, 'dirt').ramp(170, -64, 'dirt').gap(220, 300, 110, true).slope(400, 160, 'dirt');   // windy gap
+  b.flat(140, 'dirt').sign('THE CANYON', '6 SECONDS OF AIR ➜');
+  jump(K[4]); b.flat(200, 'dirt');                                                  // 5: the canyon: a giant drop-in and the thermal holds you up
   return b.finish(900, 'dirt');
 }
+// Big Air's numbers: take-off speeds (px per frame) measured with a test rider, hang time in frames (60 = 1 s), lift = updraft share of gravity
+const BGA = { lake1: 800, lake2: 900,
+  kick: [
+    { inLen: 800, inDrop: 330, len: 220, h: 90, vx: 10.4, vy: -7, hang: 95, clear: 130, out: 950 },
+    { inLen: 0, len: 240, h: 105, vx: 22, vy: -18.6, hang: 105, clear: 140, out: 1100 },
+    { inLen: 1500, inDrop: 420, len: 240, h: 105, vx: 18.5, vy: -15.4, hang: 160, clear: 160, out: 1300, lift: 0.45, floor: 500 },
+    { inLen: 0, len: 240, h: 100, vx: 20.1, vy: -14.9, hang: 100, clear: 140, out: 900 },
+    { inLen: 2600, inDrop: 1500, len: 520, h: 170, vx: 25.3, vy: -15, hang: 360, clear: 260, out: 2600, lift: 0.78, floor: 900 }
+  ] };
 
 function buildJetpackJungle() {
   // The long way: a tough ground route. The secret: a hidden kicker near the start (and another halfway)
@@ -435,7 +447,7 @@ const TRACKS = [
   { id: 'skip', name: 'SKIPPING STONE', sub: 'HARD · HUGE JUMPS ONTO LAKES · SKIM, SKIP · 5 SECONDS OF AIR', theme: 'tropic', build: buildSkippingStone, gold: 1400, silver: 1700 },
   { id: 'tiers', name: 'TEMPLE TIERS', sub: 'HARD · JUMP UP · SKIM THE WATER TIERS', theme: 'tropic', build: buildTempleTiers, gold: 660, silver: 960 },
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
-  { id: 'bigair', name: 'BIG AIR', sub: 'HARD · HUGE JUMPS', theme: 'sunset', build: buildBigAir, gold: 720, silver: 1020 },
+  { id: 'bigair', name: 'BIG AIR', sub: 'HARD · FIVE GIANT JUMPS · 6 SECONDS IN THE CANYON', theme: 'sunset', build: buildBigAir, gold: 1800, silver: 2200 },
   { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · MOTOCROSS JUMPS', theme: 'sunset', build: buildCanyonDoubles, gold: 840, silver: 1140 },
   { id: 'mega', name: 'MEGA RAMP', sub: 'HARD · ONE GIANT JUMP', theme: 'sunset', build: buildMegaRamp, gold: 840, silver: 1140 },
   { id: 'jet', name: 'JETPACK JUNGLE', sub: 'SECRET · FIND THE JETPACK', theme: 'tropic', build: buildJetpackJungle, gold: 1050, silver: 1380 },

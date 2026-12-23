@@ -290,7 +290,7 @@ function rideUpdate(inp) {
   }
   if (sim.jetOn) { const f = sim.frame(); for (let k = 0; k < 2; k++) parts.push({ x: f.ox - f.ux * 18 + f.nx * 30, y: f.oy - f.uy * 18 + f.ny * 30 - 40, vx: f.nx * 4 + (Math.random() - 0.5), vy: f.ny * 4 + Math.random(), life: 22, max: 22, col: Math.random() < 0.5 ? '#ff9100' : '#ffd740', sz: 3.5, g: 0 }); if (frame % 5 === 0) Sound.noise(0.1, 0.05, 900); }
   wakes.forEach(w => w.life--); wakes = wakes.filter(w => w.life > 0);
-  if (sim.inLift && !sim._liftWas) { addPop('SEA WIND!', '#ffe0b2', 80, 1.2); Haptics.hit('land', 0.25); Sound.noise(1.6, 0.07, 400); }   // the updraft catches you
+  if (sim.inLift && !sim._liftWas) { addPop(trackDef.id === 'bigair' ? 'CANYON WIND!' : 'SEA WIND!', '#ffe0b2', 80, 1.2); Haptics.hit('land', 0.25); Sound.noise(1.6, 0.07, 400); }   // the updraft catches you
   sim._liftWas = sim.inLift;
   // continuous buzz: locked brakes on the ground, jetpack thrust, skimming water
   const onGround = sim.contact[0] || sim.contact[1];
