@@ -341,6 +341,33 @@ const DZ = { vt: 28,
     { kLen: 260, kH: 130, vx: 17.6, vy: -16.3, hang: 120, clear: 210, out: 1300 }
   ] };
 
+function buildSkippingStone() {
+  // a sunset run down through the lagoons: huge kickers with shaped landers that run out onto lakes,
+  // a cliff jump onto flat water (skip, skip, skim), and the biggest one last
+  const b = makeTrackBuilder(), K = SKS.kick;
+  b.flat(420, 'road').sign('SKIPPING STONE', 'HIT THE WATER FAST ➜');
+  // 1: drop in, kick, land on the shaped sand lander, and the run-out carries you across the first lake
+  b.slope(SKS.in1, SKS.dr1, 'dirt').flat(40, 'dirt').ramp(K[0].len, -K[0].h, 'dirt');
+  b.lander(K[0].vx, K[0].vy, K[0].hang, K[0].clear, K[0].out, 'sand').flat(40, 'sand').pond(SKS.lake1).flat(160, 'sand');
+  b.cp();
+  // 2: the skip: off a cliff kicker and down flat onto a long lake - come in fast and flat and you bounce like a stone
+  b.slope(SKS.in2, SKS.dr2, 'dirt').flat(40, 'dirt').ramp(K[1].len, -K[1].h, 'rock').gap(SKS.gap2, 300, SKS.fall2, false).pond(SKS.lake2).flat(160, 'sand');
+  b.cp();
+  // 3: the big one: a long drop, the biggest kicker, a long lander onto the lagoon chain
+  b.slope(SKS.in3, SKS.dr3, 'dirt').flat(40, 'dirt').ramp(K[2].len, -K[2].h, 'dirt');
+  b.lander(K[2].vx, K[2].vy, K[2].hang, K[2].clear, K[2].out, 'sand').flat(40, 'sand').pond(SKS.lake3).flat(50, 'sand').slope(180, 45, 'sand').pond(SKS.lake3b).flat(140, 'sand');   // a dip between the lagoons gives you back your speed
+  return b.finish(900, 'sand');
+}
+// Skipping Stone's numbers (take-off speeds in px per frame, measured with a test rider; hang in frames)
+const SKS = {
+  in1: 800, dr1: 330, in2: 1000, dr2: 170, in3: 1300, dr3: 480,
+  lake1: 700, gap2: 300, fall2: 200, lake2: 1700, lake3: 500, lake3b: 340,
+  kick: [
+    { len: 200, h: 85, vx: 10.2, vy: -7.2, hang: 85, clear: 120, out: 950 },
+    { len: 260, h: 35 },
+    { len: 240, h: 110, vx: 17.2, vy: -14.9, hang: 92, clear: 140, out: 1450 }
+  ] };
+
 function buildFrostbitePass() {
   // snow grips almost like dirt; the blue ice doesn't: no traction to climb, no brakes to stop
   const b = makeTrackBuilder();
@@ -396,6 +423,7 @@ const TRACKS = [
   { id: 'frost', name: 'FROSTBITE PASS', sub: 'MEDIUM · SNOW + SLIPPERY ICE', theme: 'snow', build: buildFrostbitePass, gold: 900, silver: 1200 },
   { id: 'moon', name: 'MOON BASE', sub: 'MEDIUM · LOW GRAVITY · BIG FLOATS', theme: 'moon', build: buildMoonBase, gold: 1380, silver: 1860 },
   { id: 'drop', name: 'DROP ZONE', sub: 'HARD · OUT THE BACK OF A CARGO PLANE · HUGE AIR', theme: 'snow', build: buildDropZone, gold: 840, silver: 1020 },
+  { id: 'skip', name: 'SKIPPING STONE', sub: 'HARD · HUGE JUMPS ONTO LAKES · SKIM AND SKIP', theme: 'tropic', build: buildSkippingStone, gold: 1100, silver: 1400 },
   { id: 'tiers', name: 'TEMPLE TIERS', sub: 'HARD · JUMP UP · SKIM THE WATER TIERS', theme: 'tropic', build: buildTempleTiers, gold: 660, silver: 960 },
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · HUGE JUMPS', theme: 'sunset', build: buildBigAir, gold: 720, silver: 1020 },

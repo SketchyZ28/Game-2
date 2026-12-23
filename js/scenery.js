@@ -473,6 +473,14 @@ function drawPondFront(t) {
   for (const p of M.ponds) {
     if (p.sky || p.x2 < cam.x - 100 || p.x1 > cam.x + W / SC + 100) continue;
     ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = c1; ctx.fillRect(p.x1, p.y + 2, p.x2 - p.x1, p.bottom - p.y - 2); ctx.restore();
+    // at sunset, a glittering path of gold across the water
+    if (typeof wx === 'function' && wx() && wx().glitter) {
+      const gg = ctx.createLinearGradient(0, p.y, 0, p.y + 40); gg.addColorStop(0, 'rgba(255,175,95,0.6)'); gg.addColorStop(1, 'rgba(255,170,90,0)');
+      ctx.fillStyle = gg; ctx.fillRect(p.x1, p.y, p.x2 - p.x1, 40);
+      const x0 = Math.max(p.x1, Math.floor((cam.x - 40) / 7) * 7), x1 = Math.min(p.x2, cam.x + W / SC + 40), tk = Math.floor(t / 6);
+      for (let x = x0; x < x1; x += 7) { const r = seeded(x * 0.37 + tk * 13.1); if (r < 0.6) continue; const yy = p.y + 3 + seeded(x * 1.3 + tk) * 24, w = 3 + (r - 0.6) * 22;
+        ctx.fillStyle = r > 0.94 ? 'rgba(255,255,235,0.95)' : 'rgba(255,205,120,0.8)'; ctx.fillRect(x, yy, w, 1.6); }
+    }
     ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2; ctx.beginPath();
     for (let x = p.x1; x <= p.x2; x += 12) { const y = p.y + Math.sin(x * 0.05 + t * 0.08) * 1.5; x === p.x1 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
   }

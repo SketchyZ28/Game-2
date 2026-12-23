@@ -410,7 +410,7 @@ function createSim(track, bike) {
     }
     // wheels vs ground
     for (let i = 0; i < 2; i++) {
-      const q = S.p[i], c = closest(q.x, q.y);
+      const q = S.p[i], c = closest(q.x, q.y), hadC = S.contact[i];
       S.contact[i] = false;
       if (c.s && c.s.t === 'pond') {
         const vh = Math.abs(q.x - q.px);
@@ -426,7 +426,17 @@ function createSim(track, bike) {
         let vx = q.x - q.px, vy = q.y - q.py;
         const vn = vx * nx + vy * ny, tx = -ny, ty = nx;
         let vt = vx * tx + vy * ty;
-        const vnOut = vn < 0 ? -vn * 0.05 : vn;
+        let vnOut = vn < 0 ? -vn * 0.05 : vn;
+        // stone skipping: hit the water fast and flat and it throws you back up (a softer skip each time)
+        if (c.s.t === 'pond' && !hadC && vn < -1.1 && vt > 4 && Math.abs(vn) < vt * 0.8) {   // (only coming down out of the air)
+          const up = Math.min(-vn * 0.72, 2.8);
+          vnOut = up;
+          if (!S.skipCd) {
+            // the whole bike kicks back off the water (not just the wheel, or the suspension just soaks it up)
+            for (const p of S.p) if (p.y - p.py > -up) p.py = p.y + up;
+            S.skipCd = 14; S.skips = (S.skips || 0) + 1; S.events.push({ k: 'skip', x: q.x, n: S.skips });
+          }
+        }
         if (i === 0 && gas) { if (vt < MAXV) { const v0 = vt; vt = Math.min(MAXV, vt + ACC * gas * TRACTION(c.s.t)); S.drive += vt - v0; } }
         if (c.s.t === 'pond') { vt *= i === 1 ? 0.993 : 0.996; if (!S.splashF) { S.splashF = 1; S.events.push({ k: 'splash', x: q.x, big: Math.abs(vn) > 1.5 }); } }
         const slick = c.s.t === 'ice' ? 0.2 + 0.1 * GRIP : (c.s.t === 'snow' ? 0.75 + 0.1 * GRIP : 1);   // ice: the brakes barely bite
@@ -454,6 +464,7 @@ function createSim(track, bike) {
   }
 
   function step(inp) {
+    inp = { ...inp, gas: +inp.gas || 0, brake: +inp.brake || 0, lean: +inp.lean || 0 };   // a missing control reads as 'not pressed', never NaN
     S.events.length = 0;
     S.gas = inp.gas; S.lean = inp.lean;
     if (!S.started && (inp.gas || Math.abs(inp.lean) > 0.3)) S.started = true;
@@ -475,7 +486,8 @@ function createSim(track, bike) {
       if (pr && pr.sky) { S.sunkF = 0; S.sinkSky = !S.skim[0] && S.speed < SKIM_OFF ? (S.sinkSky || 0) + 1 : 0; if (S.sinkSky > 45) { S.sinkSky = 0; crash('water'); } }   // a water tier is shallow: too slow and you sink through it
       if (S.sunkF > 50) crash('water');   // stuck at the bottom
     }
-    if (!pondAt(R.x, R.y) && !pondAt(F.x, F.y)) { S.splashF = 0; S.sinkEv = 0; }
+    if (!pondAt(R.x, R.y) && !pondAt(F.x, F.y)) { S.splashF = 0; S.sinkEv = 0; if (S.contact[0] || S.contact[1]) S.skips = 0; }
+    if (S.skipCd) S.skipCd--;
     // air time + flips
     const a = angle(); let da = a - S.lastAng; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; S.lastAng = a;
     const air = !S.contact[0] && !S.contact[1];

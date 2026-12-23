@@ -237,7 +237,15 @@ function rideUpdate(inp) {
     if (e.k === 'zap') { addPop(['ZAPPED!', 'ZZZAP! -FUEL', 'SHOCKING!'][Math.floor(Math.random() * 3)], '#ffd740', 50, 0.9); Haptics.hit('bottom'); Sound.noise(0.2, 0.12, 3200); }
     if (e.k === 'crash') { tricks.pending = 0; Haptics.hit('crash'); const l = CRASH_LINES[e.why] || CRASH_LINES.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
     if (e.k === 'respawn') { debris = []; addPop('REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
+    if (e.k === 'splash' && e.big) { const pd = sim.pondAt(e.x, sim.mid().y), v = sim.speed; if (pd && v > 6) { for (let k = 0; k < 46; k++) { const a = -0.3 - Math.random() * 1.2; parts.push({ x: e.x, y: pd.y, vx: Math.cos(a) * (3 + Math.random() * 8) + v * 0.3, vy: Math.sin(a) * (5 + Math.random() * 9), life: 55, max: 55, col: 'rgba(235,250,255,0.9)', sz: 3 + Math.random() * 3, g: 0.2 }); } for (let k = 0; k < 14; k++) parts.push({ x: e.x + (Math.random() - 0.5) * 60, y: pd.y - 10, vx: v * 0.15 + (Math.random() - 0.5) * 2, vy: -0.5 - Math.random(), life: 80, max: 80, col: 'rgba(255,255,255,0.3)', sz: 12 + Math.random() * 10, g: -0.005 }); addPop('SPLASHDOWN!', '#80d8ff', 60, 1); } }
     if (e.k === 'splash') { Haptics.hit('land', e.big ? 0.5 : 0.2); const pd = sim.pondAt(e.x, sim.mid().y); if (pd) for (let k = 0; k < (e.big ? 30 : 16); k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * (e.big ? 7 : 4), life: 40, max: 40, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); Sound.noise(0.25, 0.1, 2500); }
+    if (e.k === 'skip') {   // stone skipping: count them up, each one a burst of spray
+      const pd = sim.pondAt(e.x, sim.mid().y), n = e.n;
+      addPop(n === 1 ? 'SKIP!' : 'SKIP ×' + n + '!', n >= 3 ? '#ffd740' : '#80d8ff', 60, 0.9 + Math.min(0.6, n * 0.12));
+      if (pd) for (let k = 0; k < 22; k++) parts.push({ x: e.x + (Math.random() - 0.5) * 30, y: pd.y, vx: (Math.random() - 0.2) * 7, vy: -2 - Math.random() * 6, life: 36, max: 36, col: 'rgba(230,248,255,0.95)', sz: 3, g: 0.24 });
+      Sound.blip(500 + n * 140, 0.08, 'triangle', 0.07); Haptics.hit('land', 0.3);
+      if (n >= 3) tricks.pts += 50 * n;
+    }
     if (e.k === 'sink') { addPop('TOO SLOW! SINKING!', '#40c4ff', 70, 0.9); Sound.blip(160, 0.3, 'sine', 0.08); }
     if (e.k === 'jetpack') { Haptics.hit('big'); addPop(e.had ? 'JETPACK REFUELLED!' : 'JETPACK!', '#00e5ff', 90, 1.3); if (!e.had) addPop('LEAN BACK + GAS TO FLY', '#ffffff', 120, 0.8); Sound.blip(660, 0.1, 'triangle'); setTimeout(() => Sound.blip(990, 0.2, 'triangle'), 100); }
     if (e.k === 'ring') { Haptics.hit('tap'); addPop('+ FUEL', '#ffd740', 45, 0.9); Sound.blip(1200, 0.08, 'triangle'); }
@@ -479,7 +487,7 @@ let menuLock = 0;
 // the scenery mostly follows the slope you're on, so the mountains stay in view all the way down
 let sceneRef = null;
 function camYP() {
-  if (!M || !M.vterm) return -cam.y - 200;
+  if (!M || !(M.vterm || M.lips)) return -cam.y - 200;   // (tracks built with big landers drop a long way too)
   const gx = cam.x + W / SC * 0.4, gy = groundY(gx);
   if (isFinite(gy)) sceneRef = sceneRef == null ? gy : sceneRef + (gy - sceneRef) * 0.02;
   return clamp(-(cam.y - (sceneRef || 0)) - 200, -250, 520);   // (a little rise and fall as you swoop, never off the screen)
@@ -543,7 +551,8 @@ const WEATHER = {
   water:   { sky: 'storm',     tint: 'rgba(28,34,52,0.30)', rain: 0.35, bolts: 0.0035 },
   jet:     { sky: 'storm',     tint: 'rgba(22,26,44,0.36)', rain: 0.9, bolts: 0.007 },
   tiers:   { sky: 'afterrain', tint: 'rgba(255,140,110,0.12)' },
-  drop:    { sky: 'snownight', tint: 'rgba(25,40,90,0.42)' }
+  drop:    { sky: 'snownight', tint: 'rgba(25,40,90,0.42)' },
+  skip:    { sky: 'sunset', tint: 'rgba(255,130,90,0.13)', glitter: true }
 };
 const wx = () => WEATHER[trackDef.id] || null;
 window.SKYFX_THEME = () => (wx() && wx().sky) || trackDef.theme;
