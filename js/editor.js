@@ -177,7 +177,7 @@ function edMouseDown(e) {
   const mx = e.clientX, my = e.clientY; ED.mouse = { x: mx, y: my };
   for (const h of ED.hits) if (mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h) { h.fn(e); Sound.blip(640, 0.04); e.preventDefault(); return; }
   const hd = edHandle(), z = edZ();
-  if (hd && Math.hypot((hd.x - ED.cx) * z - mx, (hd.y - ED.cy) * z - my) < 16) { edSnap(); ED.drag = { kind: 'handle', sx: mx, sy: my, p0: JSON.parse(JSON.stringify(ED.L.pieces[ED.sel])) }; return; }
+  if (hd && Math.hypot((hd.x - ED.cx) * z - mx, (hd.y - ED.cy) * z - my) < (ED.touch ? 34 : 16)) { edSnap(); ED.drag = { kind: 'handle', sx: mx, sy: my, p0: JSON.parse(JSON.stringify(ED.L.pieces[ED.sel])) }; return; }
   const w = edToWorld(mx, my), i = edPieceAt(w.x);
   ED.drag = { kind: 'pan', sx: mx, sy: my, cx: ED.cx, cy: ED.cy, moved: false, pick: i };
 }
@@ -239,6 +239,25 @@ function edKey(e) {
   addEventListener('mouseup', e => { if (state === 'editor') edMouseUp(e); });
   addEventListener('wheel', e => { if (state === 'editor') edWheel(e); }, { passive: false });
   addEventListener('keydown', e => { if (state === 'editor') edKey(e); }, true);
+  // touch (the game blocks the browser's fake mouse clicks on phones, so the editor listens to the fingers itself)
+  let pinch = null;
+  const one = t => ({ clientX: t.clientX, clientY: t.clientY, preventDefault() {}, shiftKey: false });
+  const two = e => { const a = e.touches[0], b = e.touches[1]; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
+  addEventListener('touchstart', e => {
+    if (state !== 'editor' || !ED) return; ED.touch = true; e.preventDefault();
+    if (e.touches.length >= 2) { if (ED.drag && ED.drag.kind === 'handle') { if (!ED.dragMoved) ED.undo.pop(); ED.dragMoved = false; } ED.drag = null; const g = two(e); pinch = { d: g.d, x: g.x, y: g.y, zoom: ED.zoom, w: edToWorld(g.x, g.y) }; return; }
+    edMouseDown(one(e.touches[0]));
+  }, { capture: true, passive: false });
+  addEventListener('touchmove', e => {
+    if (state !== 'editor' || !ED) return; e.preventDefault();
+    if (pinch && e.touches.length >= 2) { const g = two(e); ED.zoom = Math.max(0.12, Math.min(2.2, pinch.zoom * g.d / Math.max(20, pinch.d))); const z = edZ(); ED.cx = pinch.w.x - g.x / z; ED.cy = pinch.w.y - g.y / z; return; }
+    if (e.touches.length === 1) edMouseMove(one(e.touches[0]));
+  }, { capture: true, passive: false });
+  addEventListener('touchend', e => {
+    if (state !== 'editor' || !ED) return; e.preventDefault();
+    if (pinch) { if (!e.touches.length) pinch = null; return; }
+    if (!e.touches.length) edMouseUp(one(e.changedTouches[0]));
+  }, { capture: true, passive: false });
 })();
 
 function editorUpdate() { if (ED && ED.msgT > 0) ED.msgT--; }
@@ -248,7 +267,7 @@ function edBtn(x, y, w, h, label, fn, o = {}) {
   ctx.fillStyle = o.on ? 'rgba(255,215,64,0.95)' : o.dim ? 'rgba(20,14,36,0.75)' : 'rgba(30,20,52,0.92)';
   rr(x, y, w, h, 7); ctx.fill(); ctx.strokeStyle = o.on ? '#fff3c4' : o.col || '#80deea'; ctx.lineWidth = 1.5; ctx.stroke();
   text(label, x + w / 2, y + h / 2 + (o.size || 12) * 0.36, o.size || 12, o.on ? '#1a1030' : o.col || '#e8f7ff');
-  ED.hits.push({ x, y, w, h, fn });
+  const u = ED.u || 1, pad = ED.touch ? 6 : 0; ED.hits.push({ x: x * u - pad, y: y * u - pad, w: w * u + pad * 2, h: h * u + pad * 2, fn });
 }
 function editorRender() {
   ED.hits = [];
@@ -269,8 +288,10 @@ function editorRender() {
   for (const L of M.lift || []) { ctx.strokeStyle = 'rgba(180,230,255,0.5)'; ctx.setLineDash([10 / SC, 8 / SC]); ctx.strokeRect(L.x1, L.top, L.x2 - L.x1, L.bot - L.top); ctx.setLineDash([]); }
   ctx.restore();
   SC = SC0;
-  // ---- panels (screen space) ----
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  // ---- panels (screen space), scaled down to fit small screens (phones) ----
+  const u = ED.u = Math.max(0.62, Math.min(1, W / 1250, H / 640)), W0 = W, H0 = H;
+  ctx.setTransform(DPR * u, 0, 0, DPR * u, 0, 0);
+  W = W0 / u; H = H0 / u;   // lay the panels out in the scaled space (restored at the end)
   const L = ED.L;
   // top bar
   ctx.fillStyle = 'rgba(12,8,24,0.82)'; ctx.fillRect(0, 0, W, 48);
@@ -319,4 +340,5 @@ function editorRender() {
     lines.forEach((l, i) => text(l, 22, 80 + i * 20, 11, '#e8f7ff', 'left', false));
   } else text('H: HELP & KEYS', 14, 70, 10, 'rgba(255,255,255,0.55)', 'left');
   if (ED.msgT > 0) { ctx.globalAlpha = Math.min(1, ED.msgT / 30); text(ED.msg, W / 2, H - ph - 26, 15, '#ffd740'); ctx.globalAlpha = 1; }
+  W = W0; H = H0;
 }
