@@ -182,6 +182,10 @@ function finishRide() {
   const wm = trackDef.mode === 'wheelie';
   endWheelie();
   const entry = { rider: RIDERS[riderIdx].id, bike: BIKES[bikeIdx].id, t: sim.t, f: sim.faults, kid: assist, flips: sim.flips, wh: +(wh.best / 60).toFixed(2), whm: Math.round(wh.bestM), perf: tricks.perfect, pts: tricks.pts, twelve: +(Math.max(wh.bestHi || 0, wh.hi || 0) / 60).toFixed(1) };
+  if (trackDef.custom && !sim.faults) {   // MY LEVELS: your own best time sets the medals (gold = your best, silver = a bit slower)
+    const l = myLevels().find(x => x.id === trackDef.custom.id);
+    if (l && (!l.best || sim.t < l.best)) { l.best = sim.t; l.gold = Math.round(sim.t * 1.03); l.silver = Math.round(sim.t * 1.35); storeLevel(l); trackDef.gold = l.gold; trackDef.silver = l.silver; trackDef.custom = l; }
+  }
   const prevBest = board(trackDef.id)[0];
   const place = addToBoard(trackDef.id, entry);
   const fm = trackDef.mode === 'flips';
@@ -302,6 +306,7 @@ function rideUpdate(inp) {
   if (sim.crashed) updateDebris(debris, groundY);
   Sound.engine(sim.speed, sim.crashed || sim.finished ? 0 : sim.gas, sim.airF > 0, BIKES[bikeIdx].style === 'electric', true);
 }
+let myPage = 0, myLevel = null;
 let climbTop = 0, finishAt = 0, airTipShown = false, wakeLock = null, wakes = [], tricks = { pts: 0, perfect: 0, pending: 0 };
 
 // ---------------- menus ----------------
@@ -315,6 +320,7 @@ function openScreen(name) {
 const SCREENS = {
   title: () => ({ title: 'THROTTLE BOTS', sub: 'BETA · BUILD ' + BUILD, rows: [
     { label: 'RIDE', ok: () => openScreen('track') },
+    { label: 'MY LEVELS & EDITOR', ok: () => { myPage = 0; openScreen('mylevels'); } },
     { label: 'CONTROLLER SETUP', ok: () => openScreen('setup') },
     { label: 'TOUCH & TILT (iPad / phone)', ok: () => openScreen('tilt') },
     { label: 'VIBRATION & RUMBLE', ok: () => openScreen('haptics') },
@@ -323,7 +329,7 @@ const SCREENS = {
     { label: () => 'SKY: ' + (window.SKYFX && SKYFX.on ? 'SHADER' : 'CLASSIC'), ok: () => window.SKYFX && SKYFX.set(!SKYFX.on) }
   ] }),
   track: () => ({ title: 'PICK A TRACK', back: () => openScreen('title'), rows: [
-    { carousel: 'track', label: () => TRACKS[trackIdx].name, left: () => { loadTrack((trackIdx + TRACKS.length - 1) % TRACKS.length); }, right: () => { loadTrack((trackIdx + 1) % TRACKS.length); }, ok: () => openScreen('rider') },
+    { carousel: 'track', label: () => TRACKS[trackIdx].name, left: () => { loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + BASE_TRACKS - 1) % BASE_TRACKS); }, right: () => { loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + 1) % BASE_TRACKS); }, ok: () => openScreen('rider') },
     { label: 'NEXT ➜', ok: () => openScreen('rider') }
   ] }),
   rider: () => ({ title: 'WHO\'S RIDING?', back: () => openScreen('track'), rows: [
@@ -352,13 +358,37 @@ const SCREENS = {
     { label: () => armed === 'all' ? 'PRESS AGAIN TO DELETE EVERY GHOST' : 'CLEAR GHOSTS ON EVERY TRACK', ok: () => { if (armed !== 'all') { armed = 'all'; return; } armed = null; clearGhosts(null); addPop('ALL GHOSTS CLEARED', '#76ff03', 80, 0.8); } },
     { label: 'BACK', ok: () => openScreen('bike') }
   ] }; },
+  mylevels: () => {
+    const all = myLevels().sort((a, b) => b.made - a.made), per = 5, pages = Math.max(1, Math.ceil(all.length / per)); myPage = Math.min(myPage, pages - 1);
+    const shown = all.slice(myPage * per, myPage * per + per);
+    return { title: 'MY LEVELS', sub: all.length ? (all.length + ' LEVEL' + (all.length > 1 ? 'S' : '') + (pages > 1 ? ' · PAGE ' + (myPage + 1) + '/' + pages : '')) : 'BUILD YOUR OWN TRACK', back: () => openScreen('title'), rows: [
+      { label: '+ NEW LEVEL', ok: () => openEditor(newLevel()) },
+      ...shown.map(L => ({ label: L.name + (L.gold ? '  ·  ' + fmt(L.gold) : ''), ok: () => { myLevel = L.id; openScreen('mylevel'); } })),
+      { label: 'IMPORT A SHARE CODE', ok: () => { const c = prompt('Paste a level share code:'); if (!c) return; const L = levelFromCode(c); if (!L) { addPop('THAT CODE DIDN\'T WORK', '#ff8a80', 90, 0.9); return; } storeLevel(L); addPop('IMPORTED: ' + L.name, '#76ff03', 90, 0.9); openScreen('mylevels'); } },
+      ...(pages > 1 ? [{ label: '◀ PAGE ' + (myPage + 1) + ' / ' + pages + ' ▶', ok: () => { myPage = (myPage + 1) % pages; openScreen('mylevels'); }, left: () => { myPage = (myPage + pages - 1) % pages; openScreen('mylevels'); }, right: () => { myPage = (myPage + 1) % pages; openScreen('mylevels'); } }] : []),
+      { label: 'BACK', ok: () => openScreen('title') }
+    ] };
+  },
+  mylevel: () => {
+    const L = () => myLevels().find(x => x.id === myLevel); let armed = false;
+    return { title: L() ? L().name : 'LEVEL', sub: () => { const l = L(); return l ? l.pieces.length + ' PIECES' + (l.gold ? ' · GOLD ' + fmt(l.gold) : ' · RIDE IT TO SET THE MEDALS') : ''; }, back: () => openScreen('mylevels'), rows: [
+      { label: 'RIDE ➜', ok: () => { const l = L(); if (!l) return; loadCustom(l); editingTest = false; openScreen('rider'); } },
+      { label: 'EDIT', ok: () => { const l = L(); if (l) openEditor(l); } },
+      { label: 'COPY SHARE CODE', ok: () => { const l = L(); if (!l) return; const c = levelCode(l); if (copyText(c)) addPop('SHARE CODE COPIED', '#76ff03', 80, 0.9); else prompt('Share code (copy it):', c); } },
+      { label: 'DUPLICATE', ok: () => { const l = L(); if (!l) return; const c = JSON.parse(JSON.stringify(l)); c.id = Date.now().toString(36); c.name = (l.name + ' COPY').slice(0, 28); delete c.gold; delete c.silver; storeLevel(c); addPop('DUPLICATED', '#76ff03', 70, 0.9); openScreen('mylevels'); } },
+      { label: () => armed ? 'PRESS AGAIN TO DELETE IT' : 'DELETE', ok: () => { if (!armed) { armed = true; return; } saveLevels(myLevels().filter(x => x.id !== myLevel)); clearGhosts('my_' + myLevel); openScreen('mylevels'); } },
+      { label: 'BACK', ok: () => openScreen('mylevels') }
+    ] };
+  },
   pause: () => ({ title: 'PAUSED', back: () => { state = 'ride'; }, rows: [
     { label: 'RESUME', ok: () => { state = 'ride'; } },
     { label: 'RESTART', ok: () => startRide() },
+    ...(editingTest && ED ? [{ label: '✎ BACK TO EDITOR', ok: () => { state = 'editor'; editingTest = false; edRebuild(false); } }] : []),
     { label: 'CHANGE RIDER', ok: () => openScreen('rider') },
     { label: 'QUIT TO MENU', ok: () => openScreen('title') }
   ] }),
   results: () => ({ title: 'RESULTS', back: () => openScreen('title'), rows: [
+    ...(editingTest && ED ? [{ label: '✎ BACK TO EDITOR', ok: () => { state = 'editor'; editingTest = false; edRebuild(false); } }] : []),
     { label: 'NEXT RIDER ➜', ok: () => openScreen('rider') },
     { label: 'WATCH REPLAY ▶', ok: () => lastRun && startReplay(lastRun, 'YOUR RUN', () => openScreen('results')) },
     { label: 'RIDE AGAIN', ok: () => startRide() },
@@ -366,7 +396,7 @@ const SCREENS = {
     { label: 'MENU', ok: () => openScreen('title') }
   ] }),
   records: () => ({ title: 'RECORDS', back: () => openScreen('title'), rows: [
-    { carousel: 'records', label: () => TRACKS[trackIdx].name, left: () => loadTrack((trackIdx + TRACKS.length - 1) % TRACKS.length), right: () => loadTrack((trackIdx + 1) % TRACKS.length) },
+    { carousel: 'records', label: () => TRACKS[trackIdx].name, left: () => loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + BASE_TRACKS - 1) % BASE_TRACKS), right: () => loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + 1) % BASE_TRACKS) },
     { label: 'BACK', ok: () => openScreen('title') }
   ] }),
   haptics: () => ({ title: 'VIBRATION & RUMBLE', sub: () => Haptics.status(), back: () => openScreen('title'), rows: [
@@ -556,7 +586,7 @@ const WEATHER = {
   drop:    { sky: 'snownight', tint: 'rgba(25,40,90,0.42)' },
   skip:    { sky: 'sunset', tint: 'rgba(255,130,90,0.13)', glitter: true }
 };
-const wx = () => WEATHER[trackDef.id] || null;
+const wx = () => WEATHER[trackDef.id] || trackDef.wx || null;
 window.SKYFX_THEME = () => (wx() && wx().sky) || trackDef.theme;
 let flash = 0, boltX = 0.5, drops = [];
 window.SKYFX_FLASH = [0, 0.5];
@@ -594,7 +624,8 @@ function drawWeather() {
 function drawWorld(followSim) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const rv = state === 'replay' && replay ? replay.view : null;
-  if (state === 'intro' && intro) {
+  if (state === 'editor' && ED) { cam.x = ED.cx; cam.y = ED.cy; }   // the level editor drives the camera itself
+  else if (state === 'intro' && intro) {
     const P = introPos(); cam.x += (P.doorX - W / SC * 0.6 - cam.x) * (intro.f < 2 ? 1 : 0.12); cam.y += (P.my - H / SC * 0.5 - cam.y) * (intro.f < 2 ? 1 : 0.12);
   } else if (rv) {
     const mx = (rv.R.x + rv.F.x) / 2, my = (rv.R.y + rv.F.y) / 2;
@@ -915,11 +946,13 @@ function update() {
   if (state === 'ride') rideUpdate(inp);
   else if (state === 'replay') replayUpdate(inp);
   else if (state === 'intro') introUpdate(inp);
+  else if (state === 'editor') editorUpdate(inp);
   else menuUpdate(inp);
   updateFx(); weatherUpdate();
 }
 let zoom = 1;
 function render() {
+  if (state === 'editor' && ED) { editorRender(); return; }
   const riding = state === 'ride' || state === 'pause';
   // big air: the camera pulls back so you can see the whole fall (and where you'll land)
   let zt = 1;

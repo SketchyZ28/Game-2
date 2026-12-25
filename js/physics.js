@@ -34,6 +34,7 @@ function makeTrackBuilder() {
     },
     bridge(len) { M.bridges.push({ x1: x, x2: x + len }); B.hills(len, -14, 0.5, 'bridge'); return B; },
     cp(v = 0) { M.checkpoints.push({ x: x - 40, y, v }); return B; },   // (v: a rolling restart at this speed, for checkpoints right before a chained jump)
+    pos() { return { x, y }; },   // where the track has got to (the level editor uses this to know where each piece sits)
     vterm(v) { M.vterm = v; return B; },
     // a ski-jump lander shaped to the flight: (vx, vy) = take-off speed in px per frame (up = negative), hang = frames in the air.
     // It traces the fall with the game's own gravity and wind drag, stays a little under you (clear at the top, closing to 0),
