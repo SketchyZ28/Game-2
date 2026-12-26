@@ -345,7 +345,7 @@ function drawTerrain(t) {
       ctx.fillStyle = 'rgba(255,255,255,0.55)'; if (i % 2 === 0) ctx.fillRect(x1 + ((t * 2 + i * 17) % 40), y1 - 4, 14, 2);
       continue;
     }
-    if (ty === 'cliff' || ty === 'water' || ty === 'pond') continue;
+    if (ty === 'cliff' || ty === 'water' || ty === 'pond' || PROP_SURF.has(ty)) continue;   // (props draw their own top)
     ctx.lineCap = 'round';
     ctx.strokeStyle = s.top; ctx.lineWidth = ty === 'bridge' ? 9 : 12; ctx.beginPath(); ctx.moveTo(x1, y1 + 5); ctx.lineTo(x2, y2 + 5); ctx.stroke();
     ctx.strokeStyle = s.edge; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
@@ -483,6 +483,75 @@ function drawPondFront(t) {
     }
     ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2; ctx.beginPath();
     for (let x = p.x1; x <= p.x2; x += 12) { const y = p.y + Math.sin(x * 0.05 + t * 0.08) * 1.5; x === p.x1 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); } ctx.stroke();
+  }
+}
+// ---- obstacles (tires, cars, boulders, pipes, beams, crates, stumps, log piles): drawn over their solid shapes ----
+const PROP_SURF = new Set(['tire', 'metal', 'boulder', 'pipe', 'wood']);
+const CAR_COLS = ['#8e3b2f', '#3f5a7a', '#6d7a3a', '#9a7b2f', '#5b4a6e', '#7a7f86'];
+function drawProps(t) {
+  for (const p of M.props || []) {
+    const w = p.w || 2 * (p.r || 30); if (p.x + w < cam.x - 40 || p.x > cam.x + W / SC + 40) continue;
+    const x = p.x, y = p.y, sd = p.seed || 0;
+    ctx.save(); ctx.lineJoin = 'round';
+    if (p.k === 'tires') {
+      for (let r = 0; r < p.rows; r++) for (let c = 0; c < p.cols; c++) {
+        const tx = x + c * 46 + 1, ty = y - (r + 1) * 21;
+        ctx.fillStyle = '#1c1c20'; rr(tx, ty, 44, 21, 9); ctx.fill();
+        ctx.fillStyle = '#2c2c32'; rr(tx + 3, ty + 3, 38, 6, 3); ctx.fill();                       // the tread catching the light
+        ctx.strokeStyle = '#111114'; ctx.lineWidth = 1.5; for (let k = 8; k < 40; k += 7) { ctx.beginPath(); ctx.moveTo(tx + k, ty + 2); ctx.lineTo(tx + k - 3, ty + 19); ctx.stroke(); }
+        if ((r + c + Math.round(sd * 10)) % 4 === 0) { ctx.fillStyle = 'rgba(255,215,64,0.85)'; ctx.fillRect(tx + 16, ty + 9, 12, 3); }   // a painted marker on some
+      }
+    } else if (p.k === 'car' || p.k === 'crushed') {
+      const col = CAR_COLS[Math.floor(sd * 997) % CAR_COLS.length], crushed = p.k === 'crushed';
+      const pts = crushed ? [[0, 0], [9, -26], [14, -30], [176, -32], [180, 0]] : [[0, 0], [9, -26], [14, -30], [30, -35], [58, -38], [80, -64], [132, -66], [152, -42], [186, -36], [190, 0]];
+      ctx.fillStyle = col; ctx.beginPath(); pts.forEach(([a, b], i) => i ? ctx.lineTo(x + a, y + b) : ctx.moveTo(x + a, y + b)); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = 2; ctx.stroke();
+      if (crushed) { ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1.5; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(x + 6, y - 7 - k * 6); ctx.lineTo(x + 174, y - 9 - k * 6 + (k % 2) * 3); ctx.stroke(); } }
+      else {
+        ctx.fillStyle = 'rgba(30,45,60,0.85)'; ctx.beginPath(); ctx.moveTo(x + 64, y - 38); ctx.lineTo(x + 82, y - 60); ctx.lineTo(x + 104, y - 60); ctx.lineTo(x + 104, y - 38); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x + 110, y - 38); ctx.lineTo(x + 110, y - 60); ctx.lineTo(x + 130, y - 61); ctx.lineTo(x + 146, y - 40); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 86, y - 56); ctx.lineTo(x + 96, y - 44); ctx.moveTo(x + 92, y - 58); ctx.lineTo(x + 99, y - 50); ctx.stroke();   // cracked glass
+        ctx.fillStyle = '#d8d8d0'; ctx.fillRect(x + 4, y - 24, 6, 6); ctx.fillStyle = '#b33'; ctx.fillRect(x + 182, y - 30, 5, 6);   // lights
+      }
+      ctx.fillStyle = 'rgba(120,60,20,0.5)'; for (let k = 0; k < 5; k++) { ctx.beginPath(); ctx.arc(x + 20 + ((sd * 1000 + k * 37) % 150), y - 10 - (k * 7) % 18, 4 + k % 3, 0, 7); ctx.fill(); }   // rust
+      for (const wx of crushed ? [30, 150] : [36, 154]) { ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(x + wx, y - 2, 15, crushed ? 7 : 12, 0, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#555'; ctx.beginPath(); ctx.ellipse(x + wx, y - 3, 6, crushed ? 3 : 5, 0, Math.PI, 0); ctx.fill(); }
+    } else if (p.k === 'boulder') {
+      const r = p.r, g = ctx.createLinearGradient(x, y - r, x + r, y); g.addColorStop(0, '#9a9ca3'); g.addColorStop(1, '#55575e');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y);
+      for (let i = 1; i <= 14; i++) { const a = Math.PI - Math.PI * i / 14; ctx.lineTo(x + r + r * Math.cos(a), y - r * 0.92 * Math.sin(a) * (1 + 0.07 * Math.sin(i * 2.3 + r))); }
+      ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = 'rgba(40,40,46,0.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + r * 0.6, y - r * 0.7); ctx.lineTo(x + r * 0.8, y - r * 0.35); ctx.lineTo(x + r * 0.7, y - r * 0.1); ctx.moveTo(x + r * 1.3, y - r * 0.6); ctx.lineTo(x + r * 1.45, y - r * 0.3); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.beginPath(); ctx.ellipse(x + r * 0.75, y - r * 0.72, r * 0.25, r * 0.12, -0.4, 0, 7); ctx.fill();
+    } else if (p.k === 'pipe') {
+      const r = p.r, cx = x + r, cy = y - r;
+      ctx.fillStyle = '#b8b2a7'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill(); ctx.strokeStyle = '#8a857b'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#3d3a36'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.68, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r * 0.84, 3.6, 5.2); ctx.stroke();
+    } else if (p.k === 'beam') {
+      const pl = p.plank || 0;
+      const bl = p.w - 2 * pl;   // the beam itself (p.w includes the planks)
+      if (pl) { ctx.strokeStyle = '#a77b4c'; ctx.lineWidth = 7; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(x, y - 2); ctx.lineTo(x + pl + 4, y - p.h + 3); ctx.moveTo(x + pl + bl - 4, y - p.h + 3); ctx.lineTo(x + 2 * pl + bl, y - 2); ctx.stroke(); }
+      ctx.save(); ctx.translate(pl, 0); const pw0 = p.w; p.w = pl ? bl : pw0;
+      ctx.fillStyle = '#8f8b84'; for (const bx of [12, p.w - 44]) { ctx.fillRect(x + bx, y - p.h + 12, 32, p.h - 12); ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 1; ctx.strokeRect(x + bx, y - p.h + 12, 32, p.h - 12); }   // concrete blocks
+      ctx.fillStyle = '#c4572b'; ctx.fillRect(x + 2, y - p.h, p.w - 4, 4); ctx.fillRect(x + 2, y - p.h + 9, p.w - 4, 4); ctx.fillStyle = '#9c4220'; ctx.fillRect(x + 2, y - p.h + 3, p.w - 4, 6);   // the I-beam: flanges and web
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; for (let k = 20; k < p.w - 10; k += 34) ctx.fillRect(x + k, y - p.h + 4, 3, 4);   // bolts
+      p.w = pw0; ctx.restore();
+    } else if (p.k === 'crate') {
+      ctx.fillStyle = '#b4834e'; ctx.fillRect(x + 1, y - p.h, p.w - 2, p.h); ctx.strokeStyle = '#7a5530'; ctx.lineWidth = 2; ctx.strokeRect(x + 2, y - p.h + 1, p.w - 4, p.h - 2);
+      ctx.beginPath(); ctx.moveTo(x + 3, y - p.h + 2); ctx.lineTo(x + p.w - 3, y - 2); ctx.moveTo(x + p.w - 3, y - p.h + 2); ctx.lineTo(x + 3, y - 2); ctx.stroke();
+    } else if (p.k === 'stump') {
+      ctx.fillStyle = '#6b4a2e'; ctx.fillRect(x + 2, y - p.h, 30, p.h); ctx.fillStyle = '#c9a46a'; ctx.beginPath(); ctx.ellipse(x + 17, y - p.h, 15, 4, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#8d6a3e'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x + 17, y - p.h, 8, 2, 0, 0, 7); ctx.stroke();
+    } else if (p.k === 'logs') {
+      const d = 30, pl = p.plank || 0;
+      for (let r = 0; r < p.n; r++) for (let i = 0; i < p.n - r; i++) {
+        const cx = x + pl + d / 2 + i * d + r * d / 2, cy = y - d / 2 - r * d * 0.86;
+        ctx.fillStyle = '#7b5634'; ctx.beginPath(); ctx.arc(cx, cy, d / 2, 0, 7); ctx.fill(); ctx.fillStyle = '#c9a46a'; ctx.beginPath(); ctx.arc(cx, cy, d / 2 - 4, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#9b7a48'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, d / 4, 0, 7); ctx.stroke();
+      }
+      if (pl) { const tx = x + pl + d * 0.5 + (p.n - 1) * d * 0.5, ty = y - d * (0.5 + 0.86 * (p.n - 1)) - d / 2 + 2; ctx.strokeStyle = '#a77b4c'; ctx.lineWidth = 7; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(x, y - 2); ctx.lineTo(tx, ty + 3); ctx.stroke(); }   // the plank
+    }
+    ctx.restore();
   }
 }
 // the ocean updraft over THE BIG ONE: streaks of wind and spray rising off the sea cliffs

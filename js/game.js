@@ -646,6 +646,7 @@ function drawWorld(followSim) {
   drawPonds(frame);
   drawTerrain(frame); drawDecor(frame); drawLandmarks(frame, sim && followSim ? sim.cpIdx : 0);
   drawSkyRoute(frame, sim && followSim ? sim.t : frame, sim && followSim ? sim.ringsGot : null);
+  drawProps(frame);
   drawLift(frame);
   drawWakes(wakes);
   for (const p of parts) { if (p.streak) { ctx.strokeStyle = p.col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 30, p.y); ctx.stroke(); continue; } ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.sz * (1.6 - p.life / p.max * 0.6), 0, 7); ctx.fill(); }

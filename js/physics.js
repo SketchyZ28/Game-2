@@ -34,7 +34,30 @@ function makeTrackBuilder() {
     },
     bridge(len) { M.bridges.push({ x1: x, x2: x + len }); B.hills(len, -14, 0.5, 'bridge'); return B; },
     cp(v = 0) { M.checkpoints.push({ x: x - 40, y, v }); return B; },   // (v: a rolling restart at this speed, for checkpoints right before a chained jump)
-    pos() { return { x, y }; },   // where the track has got to (the level editor uses this to know where each piece sits)
+    pos() { return { x, y }; },
+    // ---- obstacles: solid shapes you ride over (Trials style); each is also drawn as a prop (see drawProps) ----
+    prop(k, pts, t, info = {}) {
+      const x0 = x, y0 = y; for (const [px, py] of pts) push(x0 + px, y0 + py, t);
+      (M.props = M.props || []).push(Object.assign({ k, x: x0, y: y0, seed: (x0 * 7.3) % 1 }, info));
+      const e = pts[pts.length - 1]; x = x0 + e[0]; y = y0 + e[1]; return B;
+    },
+    tires(cols = 1, rows = 1) { const w = 46 * cols, h = 21 * rows; return B.prop('tires', [[7, -h + 3], [10, -h], [w - 10, -h], [w - 7, -h + 3], [w, 0]], 'tire', { w, h, cols, rows }); },   // (rounded edges: a tire's sidewall gives)
+    car(crushed = false) {
+      const pts = crushed ? [[9, -26], [14, -30], [176, -32], [180, 0]] : [[9, -26], [14, -30], [30, -35], [58, -38], [80, -64], [132, -66], [152, -42], [186, -36], [190, 0]];
+      return B.prop(crushed ? 'crushed' : 'car', pts, 'metal', { w: crushed ? 180 : 190 });
+    },
+    boulder(r = 40) { const pts = []; for (let i = 1; i <= 14; i++) { const a = Math.PI - Math.PI * i / 14; pts.push([r + r * Math.cos(a), -r * 0.92 * Math.sin(a) * (1 + 0.07 * Math.sin(i * 2.3 + r))]); } pts[pts.length - 1] = [2 * r, 0]; return B.prop('boulder', pts, 'boulder', { r }); },
+    pipe(r = 32) {   // a pipe lying across the track: round all the way down, so a wheel meets the curve, not a wall
+      const pts = []; for (let i = 0; i <= 16; i++) { const a = Math.PI * 7 / 6 - (Math.PI * 4 / 3) * i / 16; pts.push([r + r * Math.cos(a), -r - r * Math.sin(a)]); } pts.push([2 * r, 0]); return B.prop('pipe', pts, 'pipe', { r }); },
+    beam(len = 260, h = 44, plank = 0) { return B.prop('beam', plank ? [[plank, -h], [plank + len, -h], [plank * 2 + len, 0]] : [[7, -h + 3], [10, -h], [len - 3, -h], [len, 0]], 'metal', { w: len + 2 * plank, h, plank }); },   // (plank: a board up onto it, and one down off the far end)
+    crate(w = 50, h = 42) { return B.prop('crate', [[6, -h + 3], [9, -h], [w - 2, -h], [w, 0]], 'wood', { w, h }); },
+    stump(h = 24) { return B.prop('stump', [[6, -h + 3], [9, -h], [32, -h], [34, 0]], 'wood', { w: 34, h }); },
+    logpile(n = 3, plank = 0) {   // a pyramid of logs: the top follows the logs' round tops. plank: a board leaning up onto it, this long
+      const d = 30, w = n * d, pts = [];
+      if (plank) pts.push([plank + d * 0.5, -d * (0.5 + 0.86 * (n - 1)) - d / 2 + 2]);   // ride the board straight up to the top log
+      for (let px = 4; px <= w; px += 4) { if (plank && px <= d * 0.5 + (n - 1) * d * 0.5) continue; let top = 0; for (let r = 0; r < n; r++) for (let i = 0; i < n - r; i++) { const cx = d / 2 + i * d + r * d / 2, cy = -d / 2 - r * d * 0.86, dx = px - cx; if (Math.abs(dx) < d / 2) top = Math.min(top, cy - Math.sqrt(d * d / 4 - dx * dx)); } pts.push([px + plank, top]); }
+      pts[pts.length - 1] = [w + plank, 0]; return B.prop('logs', pts, 'wood', { w: w + plank, n, plank });
+    },   // where the track has got to (the level editor uses this to know where each piece sits)
     vterm(v) { M.vterm = v; return B; },
     // a ski-jump lander shaped to the flight: (vx, vy) = take-off speed in px per frame (up = negative), hang = frames in the air.
     // It traces the fall with the game's own gravity and wind drag, stays a little under you (clear at the top, closing to 0),
@@ -173,7 +196,7 @@ function createSim(track, bike) {
   const WHEEL_BRAKE = 0.03;                               // brake: stops a spinning wheel quickly
   const REACT_R = 0.038 * (bike.style === 'goat' ? 1.25 : 1) * (WR / 19) ** 2, REACT_F = REACT_R * 0.6;   // how much the frame reacts (heavier wheels = more)
   // how well the rear tyre puts the power down on each surface (ice spins up, snow is a little soft)
-  const TRACTION = t => t === 'rock' ? 0.55 + 0.25 * GRIP : t === 'mud' ? 0.4 + 0.3 * GRIP : t === 'pond' ? 0.35 : t === 'ice' ? 0.22 + 0.12 * GRIP : t === 'snow' ? 0.8 + 0.1 * GRIP : t === 'moon' ? 0.85 + 0.1 * GRIP : 1;
+  const TRACTION = t => t === 'tire' ? 1.05 : t === 'metal' ? 0.6 + 0.2 * GRIP : t === 'boulder' ? 0.6 + 0.25 * GRIP : t === 'wood' ? 0.8 + 0.15 * GRIP : t === 'pipe' ? 0.85 : t === 'rock' ? 0.55 + 0.25 * GRIP : t === 'mud' ? 0.4 + 0.3 * GRIP : t === 'pond' ? 0.35 : t === 'ice' ? 0.22 + 0.12 * GRIP : t === 'snow' ? 0.8 + 0.1 * GRIP : t === 'moon' ? 0.85 + 0.1 * GRIP : 1;
   const lever = x => { const wf = Math.max(0, Math.min(1, (x + AC) / (2 * AC))); return [1 - wf, wf]; };
   const LEV_F = lever(HEADF.x), LEV_R = lever((PIV.x - 10 * SX) / 1);
 

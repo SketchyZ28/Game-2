@@ -412,6 +412,45 @@ const SKS = {
     { len: 520, h: 170, vx: 24.3, vy: -16.1, hang: 300, clear: 260, out: 3200, lift: 0.72, floor: 750 }
   ] };
 
+function buildGauntlet() {
+  // THE GAUNTLET: a proper Trials track - throttle control and body lean, not speed.
+  // Junkyard -> quarry -> logging road -> construction site, checkpoints close together for retries.
+  const b = makeTrackBuilder();
+  b.flat(480, 'road').sign('THE GAUNTLET', 'JUNKYARD ➜').flat(160, 'dirt');
+  // --- the junkyard ---
+  b.tires(1, 1).flat(140, 'dirt').tires(2, 1).flat(150, 'dirt');                                   // warm up: single tires
+  b.tires(2, 1).tires(2, 2).tires(2, 3).tires(2, 2).tires(2, 1).flat(180, 'dirt');                // a tire staircase up and down (two tires a step)
+  b.cp();
+  b.tires(1, 1).car().flat(220, 'dirt').car(true).flat(140, 'dirt');                                  // up onto a wreck, off, over a crushed one
+  b.tires(1, 1).tires(1, 2).car().car().flat(160, 'dirt');                                         // two wrecks nose to tail: ride the roofs
+  b.cp();
+  b.car(true).tires(2, 2).tires(2, 3).flat(220, 'dirt').tires(2, 1).flat(160, 'dirt');             // the crusher pile
+  b.cp();
+  // --- the quarry ---
+  b.flat(120, 'rock').sign('THE QUARRY', 'BOULDERS ➜').boulder(30).flat(70, 'rock').boulder(44).flat(90, 'rock');
+  b.boulder(28).boulder(38).boulder(30).flat(140, 'rock');                                         // a boulder field
+  b.stairs(4, -17, 110, 'rock').flat(80, 'rock').boulder(46).flat(60, 'rock').slope(360, 150, 'rock').flat(120, 'rock');   // rock step-ups, the big one, down
+  b.cp();
+  b.bumps(260, 'rock').flat(60, 'rock').boulder(36).flat(40, 'rock').boulder(46).flat(160, 'rock');
+  b.cp();
+  // --- the logging road ---
+  b.flat(120, 'dirt').sign('LOGGING ROAD', 'TIMBER ➜').logpile(2, 90).flat(260, 'dirt').log(18, 'log').flat(120, 'dirt').log(22, 'log').flat(140, 'dirt');
+  b.logpile(3, 130).slope(280, 90, 'dirt').flat(160, 'dirt');                                     // up the plank, over the pile, drop onto the slope
+  b.log(16, 'log').flat(50, 'dirt').log(20, 'log').flat(50, 'dirt').log(16, 'log').flat(160, 'dirt');   // rolling logs
+  b.slope(240, -70, 'dirt').logpile(2, 80).slope(220, 60, 'dirt').flat(200, 'dirt').logpile(3, 120).slope(320, 150, 'dirt').flat(140, 'dirt');
+  b.cp();
+  // --- the construction site ---
+  b.flat(120, 'road').sign('CONSTRUCTION SITE', 'HARD HATS ➜').pipe(16).flat(90, 'road').pipe(18).flat(140, 'road');
+  b.beam(300, 44, 110).flat(200, 'road').crate(50, 20).flat(150, 'road');                       // up a plank onto the I-beam, along it, off the end
+  b.cp();
+  b.slope(170, -40, 'dirt').slope(170, 40, 'dirt').flat(80, 'dirt').pipe(17).flat(130, 'dirt').pipe(17).flat(140, 'dirt');   // a dirt mound, two pipes                // a dirt pile, two pipes side by side
+  b.stairs(5, -16, 70, 'road').flat(80, 'road').beam(240, 30, 80).slope(240, 110, 'road').flat(180, 'road');   // the scaffold: up the steps, along a beam, down
+  b.crate(50, 20).flat(70, 'road').crate(60, 20).flat(180, 'road');
+  b.cp();
+  b.tires(1, 1).flat(120, 'road').car(true).flat(160, 'road').pipe(18).flat(120, 'road').boulder(36).flat(220, 'road');   // one of everything to finish
+  return b.finish(900, 'road');
+}
+
 function buildFrostbitePass() {
   // snow grips almost like dirt; the blue ice doesn't: no traction to climb, no brakes to stop
   const b = makeTrackBuilder();
@@ -468,6 +507,7 @@ const TRACKS = [
   { id: 'moon', name: 'MOON BASE', sub: 'MEDIUM · LOW GRAVITY · BIG FLOATS', theme: 'moon', build: buildMoonBase, gold: 1380, silver: 1860 },
   { id: 'drop', name: 'DROP ZONE', sub: 'HARD · OUT THE BACK OF A CARGO PLANE · HUGE AIR', theme: 'snow', build: buildDropZone, gold: 840, silver: 1020 },
   { id: 'skip', name: 'SKIPPING STONE', sub: 'HARD · HUGE JUMPS ONTO LAKES · SKIM, SKIP · 5 SECONDS OF AIR', theme: 'tropic', build: buildSkippingStone, gold: 1400, silver: 1700 },
+  { id: 'gauntlet', name: 'THE GAUNTLET', sub: 'HARD · TRIALS · JUNKYARD · QUARRY · LOGS · CONSTRUCTION', theme: 'city', build: buildGauntlet, gold: 3000, silver: 3900 },
   { id: 'tiers', name: 'TEMPLE TIERS', sub: 'HARD · JUMP UP · SKIM THE WATER TIERS', theme: 'tropic', build: buildTempleTiers, gold: 660, silver: 960 },
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · FIVE GIANT JUMPS · 6 SECONDS IN THE CANYON', theme: 'sunset', build: buildBigAir, gold: 1800, silver: 2200 },

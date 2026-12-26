@@ -20,10 +20,19 @@ const PIECES = {
   logs:    { name: 'LOG',         key: '0', p: { h: [16, 8, 60, 2] } },
   stairs:  { name: 'STAIRS',      key: '', p: { n: [4, 1, 12, 1], rise: [24, -80, 80, 2], run: [60, 20, 200, 5] }, hint: 'rise: + steps down, − steps up' },
   bridge:  { name: 'BRIDGE',      key: '', p: { len: [400, 120, 1500, 20] } },
+  tires:   { name: 'TIRES',       key: '', p: { cols: [1, 1, 6, 1], rows: [1, 1, 5, 1] }, hint: 'a stack of tires: grippy, 21 high a row' },
+  car:     { name: 'WRECKED CAR', key: '', p: { crushed: [0, 0, 1, 1] }, hint: 'crushed: 1 = flattened' },
+  boulder: { name: 'BOULDER',     key: '', p: { r: [36, 14, 90, 2] } },
+  pipe:    { name: 'PIPE',        key: '', p: { r: [18, 10, 50, 2] }, hint: 'big pipes can beach the bike: under 20 rolls' },
+  beam:    { name: 'I-BEAM',      key: '', p: { len: [260, 80, 900, 10], h: [40, 10, 120, 2], plank: [100, 0, 300, 10] }, hint: 'plank: boards up and down (0 = sheer sides)' },
+  crate:   { name: 'CRATE',       key: '', p: { w: [50, 30, 160, 5], h: [30, 10, 100, 2] } },
+  stump:   { name: 'STUMP',       key: '', p: { h: [18, 8, 50, 2] } },
+  logpile: { name: 'LOG PILE',    key: '', p: { n: [2, 1, 5, 1], plank: [90, 0, 250, 10] }, hint: 'plank: a board leaning up onto it' },
   cp:      { name: 'CHECKPOINT',  key: 'C', p: {} },
   sign:    { name: 'SIGN',        key: '', p: {}, text: true }
 };
 const PIECE_ORDER = ['flat', 'slope', 'kicker', 'landing', 'rollers', 'gap', 'drop', 'lake', 'bumps', 'logs', 'stairs', 'bridge', 'cp', 'sign'];
+const OBJECT_ORDER = ['tires', 'car', 'boulder', 'pipe', 'beam', 'crate', 'stump', 'logpile'];
 const ED_SKIES = [['default', 'THEME SKY'], ['morning', 'MORNING'], ['golden', 'GOLDEN HOUR'], ['sunset', 'SUNSET'], ['afterrain', 'RAINBOW'], ['rain', 'RAIN'], ['storm', 'THUNDERSTORM'], ['snownight', 'AURORA NIGHT']];
 const ED_SKY_WX = {
   morning: { sky: 'morning', tint: 'rgba(255,225,195,0.10)' }, golden: { sky: 'golden', tint: 'rgba(255,160,70,0.13)' },
@@ -69,6 +78,14 @@ function buildLevel(L, spans) {
       case 'logs': b.flat(60, t).log(p.h).flat(60, t); break;
       case 'stairs': b.stairs(p.n, p.rise, p.run); break;
       case 'bridge': b.bridge(p.len); break;
+      case 'tires': b.tires(p.cols, p.rows); break;
+      case 'car': b.car(!!p.crushed); break;
+      case 'boulder': b.boulder(p.r); break;
+      case 'pipe': b.pipe(p.r); break;
+      case 'beam': b.beam(p.len, p.h, p.plank); break;
+      case 'crate': b.crate(p.w, p.h); break;
+      case 'stump': b.stump(p.h); break;
+      case 'logpile': b.logpile(p.n, p.plank); break;
       case 'cp': b.flat(60, t).cp().flat(60, t); break;
       case 'sign': b.flat(80, t).sign(p.text || '', '').flat(60, t); break;
     }
@@ -170,7 +187,7 @@ const edZ = () => SC * ED.zoom;
 const edToWorld = (sx, sy) => ({ x: ED.cx + sx / edZ(), y: ED.cy + sy / edZ() });
 function edPieceAt(wx) { for (let i = 0; i < ED.spans.length; i++) { const s = ED.spans[i]; if (s && wx >= s.x0 && wx <= s.x1) return i; } return -1; }
 // the drag handle: the end of the selected piece (moves its length and height)
-function edHandle() { const s = ED.spans[ED.sel], p = ED.L.pieces[ED.sel]; if (!s || !p) return null; const d = PIECES[p.type].p; if (!d.len && !d.w && !d.h && !d.dy && !d.hang && !d.rise) return null; return { x: s.x1, y: s.y1 }; }
+function edHandle() { const s = ED.spans[ED.sel], p = ED.L.pieces[ED.sel]; if (!s || !p) return null; const d = PIECES[p.type].p; if (!d.len && !d.w && !d.h && !d.dy && !d.hang && !d.rise && !d.r && !d.rows && !d.n) return null; return { x: s.x1, y: s.y1 }; }
 
 function edMouseDown(e) {
   if (state !== 'editor') return;
@@ -194,6 +211,9 @@ function edMouseMove(e) {
   if (d.h && p.type !== 'rollers') p.h = lim('h', q.h + (p.type === 'kicker' ? -dy : dy));
   if (d.fall) p.fall = lim('fall', q.fall + dy);
   if (p.type === 'landing') { p.out = lim('out', q.out + dx); }
+  if (d.r) p.r = lim('r', q.r - dy / 2);
+  if (d.rows) { p.rows = lim('rows', q.rows - dy / 21); p.cols = lim('cols', q.cols + dx / 46); }
+  if (p.type === 'logpile') p.n = lim('n', q.n - dy / 26);
   if (p.type === 'stairs') { p.run = lim('run', q.run + dx / q.n); p.rise = lim('rise', q.rise + dy / q.n); }
   ED.dragMoved = true; edRebuild(false);
 }
@@ -308,10 +328,12 @@ function editorRender() {
   edBtn(rx - 386, 8, 112, 32, '▶ TEST RIDE', () => edTest(false), { on: true });
   edBtn(rx - 444, 8, 52, 32, 'UNDO', () => edUndo(false), { size: 10, dim: !ED.undo.length });
   // palette (bottom)
-  const ph = 54; ctx.fillStyle = 'rgba(12,8,24,0.82)'; ctx.fillRect(0, H - ph, W, ph);
+  const ph = 92; ctx.fillStyle = 'rgba(12,8,24,0.82)'; ctx.fillRect(0, H - ph, W, ph);
   const bw = Math.min(104, (W - 20) / PIECE_ORDER.length - 4); let x = 10;
   text('ADD AFTER SELECTED:', 10, H - ph - 6, 10, 'rgba(255,255,255,0.7)', 'left');
-  for (const t of PIECE_ORDER) { const d = PIECES[t]; edBtn(x, H - ph + 9, bw, 36, (d.key ? d.key + ' ' : '') + d.name, () => edAdd(t), { size: bw < 80 ? 9 : 10 }); x += bw + 4; }
+  for (const t of PIECE_ORDER) { const d = PIECES[t]; edBtn(x, H - ph + 8, bw, 34, (d.key ? d.key + ' ' : '') + d.name, () => edAdd(t), { size: bw < 80 ? 9 : 10 }); x += bw + 4; }
+  x = 10; text('OBSTACLES', x, H - 20, 10, '#ffd740', 'left'); x += 78;
+  for (const t of OBJECT_ORDER) { const d = PIECES[t]; edBtn(x, H - 44, Math.min(118, bw * 1.2), 34, d.name, () => edAdd(t), { size: 10, col: '#ffcc80' }); x += Math.min(118, bw * 1.2) + 4; }
   // selected piece panel (right)
   const p = L.pieces[ED.sel];
   if (p) {
