@@ -330,14 +330,20 @@ function stepRecBike(d) { const ids = [null, ...BIKES.map(b => b.id)]; recBike =
 const SCREENS = {
   title: () => ({ title: 'THROTTLE BOTS', sub: 'BETA · BUILD ' + BUILD, rows: [
     { label: 'RIDE', ok: () => openScreen('track') },
-    { label: 'RACE FRIENDS', ok: () => openScreen('race') },
+    { label: 'COUCH RACE + ROBOTS', ok: () => Couch.open() },
+    { label: 'RACE FRIENDS ONLINE', ok: () => openScreen('race') },
     { label: 'MY LEVELS & EDITOR', ok: () => { myPage = 0; openScreen('mylevels'); } },
+    { label: 'RECORDS', ok: () => openScreen('records') },
+    { label: 'SETTINGS', ok: () => openScreen('settings') }
+  ] }),
+  settings: () => ({ title: 'SETTINGS', back: () => openScreen('title'), rows: [
+    { label: () => 'TRACK DEPTH: ' + Depth.name + '  ◀ ▶', left: () => Depth.step(-1), right: () => Depth.step(1), ok: () => Depth.step(), halves: true },
+    { label: () => 'SKY: ' + (window.SKYFX && SKYFX.on ? 'SHADER' : 'CLASSIC'), ok: () => window.SKYFX && SKYFX.set(!SKYFX.on) },
+    { label: () => 'SOUND MIXER' + (Sound.muted ? ': OFF' : ''), ok: () => openScreen('mixer') },
     { label: 'CONTROLLER SETUP', ok: () => openScreen('setup') },
     { label: 'TOUCH & TILT (iPad / phone)', ok: () => openScreen('tilt') },
     { label: 'VIBRATION & RUMBLE', ok: () => openScreen('haptics') },
-    { label: 'RECORDS', ok: () => openScreen('records') },
-    { label: () => 'SOUND MIXER' + (Sound.muted ? ': OFF' : ''), ok: () => openScreen('mixer') },
-    { label: () => 'SKY: ' + (window.SKYFX && SKYFX.on ? 'SHADER' : 'CLASSIC'), ok: () => window.SKYFX && SKYFX.set(!SKYFX.on) }
+    { label: 'BACK', ok: () => openScreen('title') }
   ] }),
   track: () => ({ title: 'PICK A TRACK', back: () => openScreen('title'), rows: [
     { carousel: 'track', label: () => TRACKS[trackIdx].name, left: () => { loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + BASE_TRACKS - 1) % BASE_TRACKS); }, right: () => { loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + 1) % BASE_TRACKS); }, ok: () => openScreen('rider') },
@@ -411,13 +417,13 @@ const SCREENS = {
     { label: () => 'BIKE: ◀ ' + (recBike ? BIKES.find(b => b.id === recBike).name : 'ALL BIKES') + ' ▶', left: () => stepRecBike(-1), right: () => stepRecBike(1), ok: () => stepRecBike(1) },
     { label: 'BACK', ok: () => openScreen('title') }
   ] }),
-  haptics: () => ({ title: 'VIBRATION & RUMBLE', sub: () => Haptics.status(), back: () => openScreen('title'), rows: [
+  haptics: () => ({ title: 'VIBRATION & RUMBLE', sub: () => Haptics.status(), back: () => openScreen('settings'), rows: [
     { label: () => 'VIBRATION: ' + (Haptics.cfg.on ? 'ON' : 'OFF'), ok: () => Haptics.set('on', !Haptics.cfg.on), left: () => Haptics.set('on', !Haptics.cfg.on), right: () => Haptics.set('on', !Haptics.cfg.on) },
     { label: () => 'STRENGTH: ' + ['', 'LIGHT', 'MEDIUM', 'STRONG'][Haptics.cfg.strength] + '  ◀ ▶', left: () => Haptics.set('strength', Math.max(1, Haptics.cfg.strength - 1)), right: () => Haptics.set('strength', Math.min(3, Haptics.cfg.strength + 1)), ok: () => Haptics.set('strength', Haptics.cfg.strength % 3 + 1) },
     { label: 'TEST IT', ok: () => Haptics.test() },
-    { label: 'BACK', ok: () => openScreen('title') }
+    { label: 'BACK', ok: () => openScreen('settings') }
   ] }),
-  tilt: () => ({ title: 'TOUCH & TILT', sub: () => Input.tilt.mode === 'wheel' ? 'turn the iPad like a steering wheel to lean' : 'tip the top of the iPad away to lean forward, toward you to lean back', back: () => openScreen('title'), compact: true, preview: drawTiltPreview, rows: [
+  tilt: () => ({ title: 'TOUCH & TILT', sub: () => Input.tilt.mode === 'wheel' ? 'turn the iPad like a steering wheel to lean' : 'tip the top of the iPad away to lean forward, toward you to lean back', back: () => openScreen('settings'), compact: true, preview: drawTiltPreview, rows: [
     { label: () => 'TILT TO LEAN: ' + (Input.tilt.on ? 'ON' : 'OFF'), ok: () => toggleTilt(), left: () => toggleTilt(), right: () => toggleTilt() },
     { label: () => 'STYLE: ' + (Input.tilt.mode === 'wheel' ? 'STEERING WHEEL' : 'TIP FRONT / BACK'), ok: () => Input.tiltSet('mode', Input.tilt.mode === 'wheel' ? 'pitch' : 'wheel'), left: () => Input.tiltSet('mode', Input.tilt.mode === 'wheel' ? 'pitch' : 'wheel'), right: () => Input.tiltSet('mode', Input.tilt.mode === 'wheel' ? 'pitch' : 'wheel') },
     { label: () => `FULL LEAN AT ${Input.tilt.sens}°  ◀ ▶`, left: () => Input.tiltSet('sens', clamp(Input.tilt.sens - 5, 10, 45)), right: () => Input.tiltSet('sens', clamp(Input.tilt.sens + 5, 10, 45)), ok: () => Input.tiltSet('sens', Input.tilt.sens >= 45 ? 10 : Input.tilt.sens + 5), lo: 'twitchy', hi: 'gentle' },
@@ -425,20 +431,20 @@ const SCREENS = {
     { label: 'CENTRE HERE', ok: () => { Input.tiltCenter(); addPop('CENTRED', '#76ff03', 40, 0.8); } },
     { label: 'TEST RIDE: WHEELIE PARK ➜', ok: () => { loadTrack(TRACKS.findIndex(t => t.mode === 'wheelie')); startRide(); } }
   ] }),
-  mixer: () => ({ title: 'SOUND MIXER', back: () => openScreen('title'), rows: [
+  mixer: () => ({ title: 'SOUND MIXER', back: () => openScreen('settings'), rows: [
     { label: () => `MUSIC    ${'▮'.repeat(Sound.mix.music)}${'▯'.repeat(10 - Sound.mix.music)}  ◀ ▶`, left: () => { Sound.setMix('music', Sound.mix.music - 1); mixTest('music'); }, right: () => { Sound.setMix('music', Sound.mix.music + 1); mixTest('music'); }, ok: () => { Sound.setMix('music', Sound.mix.music >= 10 ? 0 : Sound.mix.music + 1); mixTest('music'); }, lo: 'off', hi: 'loud' },
     { label: () => `ENGINE   ${'▮'.repeat(Sound.mix.engine)}${'▯'.repeat(10 - Sound.mix.engine)}  ◀ ▶`, left: () => { Sound.setMix('engine', Sound.mix.engine - 1); mixTest('engine'); }, right: () => { Sound.setMix('engine', Sound.mix.engine + 1); mixTest('engine'); }, ok: () => { Sound.setMix('engine', Sound.mix.engine >= 10 ? 0 : Sound.mix.engine + 1); mixTest('engine'); }, lo: 'off', hi: 'loud' },
     { label: () => `EFFECTS  ${'▮'.repeat(Sound.mix.fx)}${'▯'.repeat(10 - Sound.mix.fx)}  ◀ ▶`, left: () => { Sound.setMix('fx', Sound.mix.fx - 1); mixTest('fx'); }, right: () => { Sound.setMix('fx', Sound.mix.fx + 1); mixTest('fx'); }, ok: () => { Sound.setMix('fx', Sound.mix.fx >= 10 ? 0 : Sound.mix.fx + 1); mixTest('fx'); }, lo: 'off', hi: 'loud' },
     { label: () => 'ALL SOUND: ' + (Sound.muted ? 'OFF' : 'ON'), ok: () => Sound.toggle() },
-    { label: 'BACK', ok: () => openScreen('title') }
+    { label: 'BACK', ok: () => openScreen('settings') }
   ] }),
-  setup: () => ({ title: 'CONTROLLER SETUP', back: () => openScreen('title'), rows: [
+  setup: () => ({ title: 'CONTROLLER SETUP', back: () => openScreen('settings'), rows: [
     { label: 'START SETUP', ok: () => beginSetup() },
     { label: 'FIX STICK DRIFT (hands off!)', ok: () => { const p = Input.pads()[0]; if (!p) { addPop('NO CONTROLLER FOUND', '#ff5252', 70, 0.8); return; } Input.calibrate(p); calib = { pad: p.index, done: 0 }; } },
     { label: () => `STICK DEAD ZONE: ${Math.round(Input.deadZone * 100)}%  ◀ ▶`, left: () => Input.setDeadZone(Input.deadZone - 0.05), right: () => Input.setDeadZone(Input.deadZone + 0.05), ok: () => Input.setDeadZone(Input.deadZone >= 0.6 ? 0.1 : Input.deadZone + 0.05), lo: 'twitchy', hi: 'steady' },
     { label: () => 'LEAN WITH: ' + (Input.stickLean ? 'STICK + D-PAD' : 'D-PAD ONLY'), ok: () => Input.setStickLean(!Input.stickLean), left: () => Input.setStickLean(!Input.stickLean), right: () => Input.setStickLean(!Input.stickLean) },
     { label: 'RESET TO DEFAULT', ok: () => { const p = Input.pads()[0]; if (p) { Input.clearMap(p.id); addPop('CONTROLLER RESET', '#80deea', 60, 0.8); } } },
-    { label: 'BACK', ok: () => openScreen('title') }
+    { label: 'BACK', ok: () => openScreen('settings') }
   ] })
 };
 
@@ -636,7 +642,8 @@ function drawWeather() {
 function drawWorld(followSim) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const rv = state === 'replay' && replay ? replay.view : null;
-  if (state === 'editor' && ED) { cam.x = ED.cx; cam.y = ED.cy; }   // the level editor drives the camera itself
+  if (Couch.shot) { cam.x = Couch.shot.x; cam.y = Couch.shot.y; }
+  else if (state === 'editor' && ED) { cam.x = ED.cx; cam.y = ED.cy; }   // the level editor drives the camera itself
   else if (state === 'intro' && intro) {
     const P = introPos(); cam.x += (P.doorX - W / SC * 0.6 - cam.x) * (intro.f < 2 ? 1 : 0.12); cam.y += (P.my - H / SC * 0.5 - cam.y) * (intro.f < 2 ? 1 : 0.12);
   } else if (rv) {
@@ -653,33 +660,41 @@ function drawWorld(followSim) {
     cam.x = x; cam.y += ((isFinite(gy) ? gy : 0) - H / SC * 0.6 - cam.y) * 0.03;
   }
   theme.sky(frame); theme.far(frame); theme.mid(frame); if (theme.near) theme.near(frame);
-  ctx.save(); ctx.scale(SC, SC); ctx.translate(-cam.x, -cam.y);
+  // 2.5D: the picture moves up by half the track's width, so the middle lane is where the camera expects the rider (the editor stays exact)
+  const deep = Depth.on, mid = deep ? Depth.lane(0.5) : { x: 0, y: 0 }, my = !deep ? mid : Race.riding ? Race.lane(Race.slot) : Depth.lane(Depth.ME), sh = state === 'editor' ? { x: 0, y: 0 } : mid;
+  const at = (o, f) => { ctx.save(); ctx.translate(o.x, o.y); f(); ctx.restore(); }, fxAt = Couch.shot ? { x: 0, y: 0 } : my;
+  ctx.save(); ctx.scale(SC, SC); ctx.translate(-cam.x - sh.x, -cam.y - sh.y);
   for (const g of M.gaps) if (g.x2 > cam.x - 300 && g.x1 < cam.x + W / SC + 300) drawWaterfall(g, frame);
   drawPonds(frame);
   drawTerrain(frame); drawDecor(frame); drawLandmarks(frame, sim && followSim ? sim.cpIdx : 0);
-  drawSkyRoute(frame, sim && followSim ? sim.t : frame, sim && followSim ? sim.ringsGot : null);
   drawProps(frame);
+  if (deep) Depth.deck(frame, Couch.shot ? Couch.P.length : Race.riding ? Race.list.length : 3);
+  at(deep && M.tiers ? Depth.lane(1) : my, () => drawSkyRoute(frame, sim && followSim ? sim.t : frame, sim && followSim ? sim.ringsGot : null));
   drawLift(frame);
-  drawWakes(wakes);
+  ctx.save(); ctx.translate(fxAt.x, fxAt.y); drawWakes(wakes);
   for (const p of parts) { if (p.streak) { ctx.strokeStyle = p.col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 30, p.y); ctx.stroke(); continue; } ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.sz * (1.6 - p.life / p.max * 0.6), 0, 7); ctx.fill(); }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 1; ctx.restore();
   if (followSim) {
-    for (const gh of ghosts) {
+    ghosts.forEach((gh, gi) => {
       const gv = ghostView(gh, sim.t), gr = RIDERS.find(r => r.id === gh.rider) || RIDERS[0], gb = BIKES.find(b => b.id === gh.bike) || BIKES[0];
       const lead = ghost && gh.rider === ghost.rider && gh.t === ghost.t, mine = gh.rider === RIDERS[riderIdx].id;
-      if (!gv.crashed && !gv.done) drawRig(gv, gr, gb, frame, { ghost: true, tag: (lead ? '★ ' : '') + gr.name + (mine ? ' (YOUR BEST)' : '') });
-    }
-    Race.draw(frame);
-    drawRig(simView(sim), RIDERS[riderIdx], BIKES[bikeIdx], frame, { groundY, tag: (Race.riding ? Race.name : RIDERS[riderIdx].name) + (assist ? ' ★' : '') });
+      if (!gv.crashed && !gv.done) at(deep ? Depth.ghostLane(gi, ghosts.length) : my, () => drawRig(gv, gr, gb, frame, { ghost: true, tag: (lead ? '★ ' : '') + gr.name + (mine ? ' (YOUR BEST)' : '') }));
+    });
+    Race.draw(frame, -1);
+    ctx.save(); ctx.translate(my.x, my.y); drawRig(simView(sim), RIDERS[riderIdx], BIKES[bikeIdx], frame, { groundY, tag: (Race.riding ? Race.name : RIDERS[riderIdx].name) + (assist ? ' ★' : '') });
     if (sim.crashed) drawDebris(debris, RIDERS[riderIdx]);
+    ctx.restore(); Race.draw(frame, 1);
   }
-  if (rv) drawRig(rv, replay.rider, replay.bike, frame, { groundY, tag: replay.rider.name });
+  if (Couch.shot) Couch.riders(frame);
+  if (rv) at(my, () => drawRig(rv, replay.rider, replay.bike, frame, { groundY, tag: replay.rider.name }));
   if (state === 'intro' && intro) {
+    ctx.save(); ctx.translate(my.x, my.y);
     const P = introPos(), b = BIKES[bikeIdx], wb = b.wb || 70, wr = b.wr || 18, yy = P.floorY - wr - 1;
     drawPlane(P, frame);
     drawRig({ R: { x: P.bikeX - wb / 2, y: yy }, F: { x: P.bikeX + wb / 2, y: yy }, a: 0, spin: [P.bikeX / wr, P.bikeX / wr], body: 0.35, speed: 3, air: false, airF: 0, gas: intro.f > 140 ? 1 : 0, crashed: false }, RIDERS[riderIdx], b, frame, { tag: RIDERS[riderIdx].name });
+    ctx.restore();
   }
-  drawPondFront(frame);
+  if (deep) Depth.front(frame); else drawPondFront(frame);
   ctx.restore();
 }
 function updateFx() {
@@ -934,6 +949,9 @@ function drawHUD() {
   });
   ctx.globalAlpha = 1;
   ctx.restore();
+  drawTouchButtons();
+}
+function drawTouchButtons() {
   // touch buttons (only once someone has touched the screen)
   if (Input.usedTouch || Input.tilt.on) {
     for (const b of Input.touchButtons()) {
@@ -958,6 +976,7 @@ function update() {
   frame++;
   const inp = Input.poll();
   if (state === 'tune') demoStep();
+  if (Couch.on) { Couch.update(inp); updateFx(); weatherUpdate(); return; }
   if (state === 'ride') rideUpdate(inp);
   else if (state === 'replay') replayUpdate(inp);
   else if (state === 'intro') introUpdate(inp);
@@ -968,6 +987,7 @@ function update() {
 }
 let zoom = 1;
 function render() {
+  if (Couch.on) { Couch.render(); return; }
   if (state === 'editor' && ED) { editorRender(); return; }
   const riding = state === 'ride' || state === 'pause' || state === 'racepause';
   // big air: the camera pulls back so you can see the whole fall (and where you'll land)

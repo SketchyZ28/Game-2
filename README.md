@@ -46,6 +46,9 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - **Flips:** hold a lean in the air and the spin builds up. Every landing is graded (PERFECT / NICE / SKETCHY, with how many degrees off). Flip points only count if you land it.
 - Every rider's best run rides along as a ghost (GHOSTS option on the bike screen).
 
+## Couch race
+1 to 4 players on one screen, with robots for empty seats. Every controller, three sets of keys (WASD+Q, arrows+/, IJKL+U) and the touch screen each get a rider. One camera or split screen. TRACK DEPTH is in SETTINGS.
+
 ## Race friends
 **RACE FRIENDS** on the title screen: one person hosts and sends the code or link, up to 6 riders join from their own devices, at home or far away. Everyone needs the same build. Riders pass through each other. Devices link straight to each other; where a network blocks that, a relay is needed: put the address that hands out relay passes in `PASS_URL` at the top of `js/race.js`.
 
@@ -54,6 +57,8 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - `js/tracks.js` — the courses (add new ones here)
 - `js/riders.js` — riders and bikes (stats 1–5) and how they're drawn
 - `js/scenery.js` — background themes and the ground
+- `js/depth.js` — the 2.5D look (drawing only; the ground line in the levels is the back edge of the track)
+- `js/couch.js` — COUCH RACE: up to 4 on one screen, robots
 - `js/race.js` — RACE FRIENDS: lobby, countdown, live riders, results
 - `js/input.js` — keyboard, touch, controllers, button setup
 - `js/scores.js` — leaderboard rules (the same file goes in every game)

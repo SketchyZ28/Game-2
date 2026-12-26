@@ -190,6 +190,19 @@ const Input = (function () {
   function clearMap(id) { delete maps[id]; Store.set('padmaps', maps); }
 
   // ---- one poll per frame ----
+  // ---- COUCH: every device on its own instead of all mixed together ----
+  let fresh = new Set();
+  const SETS = [['keys1', 'KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ'], ['keys2', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash'], ['keys3', 'KeyI', 'KeyK', 'KeyJ', 'KeyL', 'KeyU']];
+  function players() {
+    const h = c => !!keys[c] || fresh.has(c), out = SETS.map(([key, g, b, l, r, c]) => ({ key, kind: key, gas: h(g) ? 1 : 0, brake: h(b) ? 1 : 0, lean: (h(r) ? 1 : 0) - (h(l) ? 1 : 0), l: h(l), r: h(r), u: false, d: false, cp: h(c), pause: false }));
+    for (const gp of pads()) {
+      if (!sticksOK(gp)) continue;   // wheels, pedals and shifters don't get a seat
+      const s = ps(gp), b = i => btnVal(gp, s, i) > 0.5, ax = axisN(gp, s, 0), ay = axisN(gp, s, 1);
+      out.push({ key: 'pad' + gp.index, kind: 'pad', gas: Math.min(1, act(gp, s, 'gas')), brake: Math.min(1, act(gp, s, 'brake')), lean: clamp(act(gp, s, 'fwd') - act(gp, s, 'back'), -1, 1), l: ax < -0.6 || b(14), r: ax > 0.6 || b(15), u: ay < -0.6 || b(12), d: ay > 0.6 || b(13), cp: act(gp, s, 'cp') > 0.5, pause: act(gp, s, 'pause') > 0.5 });
+    }
+    out.push({ key: 'touch', kind: 'touch', gas: touch.gas, brake: touch.brake, lean: clamp(touch.fwd - touch.back + tiltLean(), -1, 1), l: false, r: false, u: false, d: false, cp: !!touch.cp, pause: !!touch.pause });
+    return out;
+  }
   let navHold = {}, lastPadName = '';
   function poll() {
     const k = c => !!keys[c] || tapped.has(c);
@@ -227,12 +240,12 @@ const Input = (function () {
       else { navHold[n] = 0; edge[n] = false; }
     }
     ride.cp = edge.cp; ride.pause = edge.pause;
-    const t = taps.splice(0); tapped.clear();
+    const t = taps.splice(0); fresh = new Set(tapped); tapped.clear();
     return { ride, nav: edge, held: nav, taps: t };
   }
 
   return {
-    poll, pads, captureFrom, calibrate, calibStep, stickInfo,
+    poll, players, pressed: c => fresh.has(c), pads, captureFrom, calibrate, calibStep, stickInfo,
     get deadZone() { return DZ; }, setDeadZone(v) { DZ = clamp(v, 0.1, 0.6); Store.set('stickDZ', DZ); },
     get stickLean() { return stickLean; }, setStickLean(v) { stickLean = v; Store.set('stickLean', v); }, resetCapture, anyHeld, saveMap, clearMap, touchButtons, wakeHooks,
     tilt, tiltEnable, tiltSet, tiltCenter, tiltLean, get tiltOK() { return tiltOK; }, get tiltStrength() { return tiltStrength; },

@@ -166,11 +166,12 @@ const Race = (() => {
   const clock = ms => fmt(ms * 0.06);
 
   // ================= drawing =================
-  function draw(frame) {   // the other riders, inside the world
-    if (!riding) return;
-    for (const p of list) { if (p.slot === slot) continue; const v = view(p); if (!v) continue;
+  const lane = s => Depth.lane((Math.max(0, list.findIndex(p => p.slot === s)) + 0.5) / Math.max(1, list.length));   // the same lanes on everybody's screen
+  function draw(frame, side) {   // the other riders, inside the world: -1 = the lanes behind mine, 1 = the lanes in front
+    if (!riding) return; const mineAt = list.findIndex(p => p.slot === slot);
+    for (const p of list) { if (p.slot === slot || (list.indexOf(p) < mineAt ? -1 : 1) !== side) continue; const v = view(p); if (!v) continue;
       if (v.crashed) { if (!p.crash) { p.crash = true; puff((v.R.x + v.F.x) / 2, v.R.y - 30, RIDERS[p.r].color, 18, 3, 3, 40, 4); addPop(p.name + ' CRASHED!', '#ff8a65', 60, 0.7); } continue; } p.crash = false;
-      drawRig(v, RIDERS[p.r], BIKES[p.b], frame, { groundY, tag: p.name + (p.as ? ' ★' : '') }); }
+      const o = lane(p.slot); ctx.save(); ctx.translate(o.x, o.y); drawRig(v, RIDERS[p.r], BIKES[p.b], frame, { groundY, tag: p.name + (p.as ? ' ★' : '') }); ctx.restore(); }
   }
   function hud(w, P, bx, bw, by) {   // place + dots on the progress bar
     const o = order(), n = o.length; if (n < 1) return;
@@ -221,5 +222,5 @@ const Race = (() => {
   });
   addEventListener('pagehide', () => { if (on) host ? all({ k: 'end' }) : tell({ k: 'bye' }); });
   { const c = new URLSearchParams(location.search).get('race'); if (c) { history.replaceState(null, '', location.pathname); addEventListener('load', () => join(c)); } }
-  return { get riding() { return riding; }, get on() { return on; }, get code() { return code; }, get list() { return list; }, get msg() { return msg; }, get slot() { return slot; }, get name() { return mine().name; }, get blocked() { return blocked; }, get left() { return goAt - now(); }, view, join, open, start, leave, ride, crossed, done, tick, draw, hud, place, order };
+  return { get riding() { return riding; }, get on() { return on; }, get code() { return code; }, get list() { return list; }, get msg() { return msg; }, get slot() { return slot; }, get name() { return mine().name; }, get blocked() { return blocked; }, get left() { return goAt - now(); }, view, join, open, start, leave, ride, crossed, done, tick, draw, lane, hud, place, order };
 })();

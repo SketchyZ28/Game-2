@@ -1,8 +1,8 @@
 // Offline support for Throttle Bots.
 // Network first: online you always get the newest build; offline it plays from the saved copy.
-const CACHE = 'throttle-bots-v7';
+const CACHE = 'throttle-bots-v8';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png',
-  './js/core.js', './js/scores.js', './js/physics.js', './js/tracks.js', './js/riders.js', './js/scenery.js', './js/worlds.js', './js/sky.js', './js/input.js', './js/haptics.js', './js/music-songs.js', './js/music.js', './js/audio.js', './js/game.js', './js/editor.js', './js/race.js'];
+  './js/core.js', './js/scores.js', './js/physics.js', './js/tracks.js', './js/riders.js', './js/scenery.js', './js/worlds.js', './js/sky.js', './js/input.js', './js/haptics.js', './js/music-songs.js', './js/music.js', './js/audio.js', './js/game.js', './js/editor.js', './js/race.js', './js/couch.js', './js/depth.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
