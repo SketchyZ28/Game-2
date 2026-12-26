@@ -122,7 +122,7 @@ function buildWaterSkip() {
   const b = makeTrackBuilder();
   b.flat(480, 'road').sign('WATER SKIP', 'DON\'T SLOW DOWN ➜').slope(300, 90, 'dirt').flat(160, 'sand');
   b.pond(420).flat(200, 'sand');
-  b.cp();
+  b.cp(12);
   b.slope(260, -80, 'dirt').flat(80, 'dirt').slope(360, 150, 'dirt').flat(100, 'sand');
   b.pond(700).flat(160, 'sand');
   b.cp();
@@ -142,7 +142,7 @@ function buildBigAir() {
   jump(K[0]); b.flat(160, 'dirt');                                                  // 1: the table
   b.cp(roll(K[1]));
   jump(K[1]); b.flat(40, 'sand').pond(BGA.lake1, 160).flat(160, 'sand');                  // 2: over the lake, the run-out skims across it
-  b.cp();
+  b.cp(24);
   jump(K[2]); b.flat(160, 'dirt');                                                  // 3: the cliff wind: a gusty updraft stretches it out
   b.cp(roll(K[3]));
   jump(K[3], 'sand'); b.flat(30, 'sand').pond(BGA.lake2, 160).flat(160, 'sand');          // 4: the lake fly-in: straight into a splashdown
@@ -284,7 +284,7 @@ function buildKelingking() {
   b.hills(460, 16, 1.5, 'path').bumps(200).flat(100, 'path');
   b.ramp(110, -30, 'path').flat(40, 'path').slope(220, 70, 'path').flat(140, 'path');   // little kicker along the cliff
   b.slope(240, -80, 'path').flat(220, 'path');                     // the big viewpoint over the headland
-  b.cp();
+  b.cp(10);
   // --- down the ridge ---
   b.slope(160, 40, 'path').stairs(10, 14, 40);
   b.slope(220, 80, 'path').flat(60, 'path').stairs(8, 18, 44);
@@ -339,7 +339,7 @@ function buildCharmCity() {
   // the park on the hill over the harbor: up the steep lawn and the steps, the view, then a kicker off the crest
   b.flat(200, 'street').sign('FEDERAL HILL', 'HARBOR VIEW ➜').slope(700, -150, 'grass').stairs(5, -11, 64).flat(300, 'grass');
   b.ramp(170, -55, 'grass').slope(700, 300, 'grass').flat(260, 'street');
-  b.cp();
+  b.cp(22);
   // the harbor promenade: brick waterfront, a jump over the water to the pier, then a skim across the harbor
   b.sign('INNER HARBOR', 'WATERFRONT ➜').flat(700, 'street').log(5, 'street').flat(400, 'street');
   b.ramp(150, -46, 'street').gap(240, 320, 24, false, true).flat(380, 'street');
@@ -374,11 +374,11 @@ function buildDropZone() {
   // each one caught by a long ski-jump lander shaped to the flight (see lander() in physics.js)
   const b = makeTrackBuilder(), J = DZ.jumps;
   b.vterm(DZ.vt).airStart(DZ.plane.oy, DZ.plane.vx, DZ.plane.vy).flat(200, 'snow');   // a little summit under the plane (you respawn up here and get dropped again)
-  b.lander(DZ.plane.vx, DZ.plane.vy, DZ.plane.hang, DZ.plane.clear, DZ.plane.out, 'snow', DZ.plane.oy, 80).flat(140, 'snow').sign('DROP ZONE', 'SEND IT ➜').cp().flat(60, 'snow');
+  b.lander(DZ.plane.vx, DZ.plane.vy, DZ.plane.hang, DZ.plane.clear, DZ.plane.out, 'snow', DZ.plane.oy, 80).flat(140, 'snow').sign('DROP ZONE', 'SEND IT ➜').cp(22).flat(60, 'snow');
   J.forEach((j, n) => {
     b.ramp(j.kLen, -j.kH, 'snow');   // each landing's run-out feeds straight into the next kicker: the drops are the speed
     b.lander(j.vx, j.vy, j.hang, j.clear, j.out, 'snow').flat(n === J.length - 1 ? 60 : 160, n === 1 ? 'ice' : 'snow');
-    if (n < J.length - 1) b.cp();
+    if (n < J.length - 1) b.cp(22);   // rolling restarts: from a standstill you can't make the next jump (riders come through here at about 30)
   });
   return b.finish(900, 'snow');
 }
@@ -399,7 +399,7 @@ function buildSkippingStone() {
   // 1: drop in, kick, land on the shaped sand lander, and the run-out carries you across the first lake
   b.slope(SKS.in1, SKS.dr1, 'dirt').flat(40, 'dirt').ramp(K[0].len, -K[0].h, 'dirt');
   b.lander(K[0].vx, K[0].vy, K[0].hang, K[0].clear, K[0].out, 'sand').flat(40, 'sand').pond(SKS.lake1).flat(160, 'sand');
-  b.cp();
+  b.cp(26);
   // 2: the skip: off a cliff kicker and down flat onto a long lake - come in fast and flat and you bounce like a stone
   b.slope(SKS.in2, SKS.dr2, 'dirt').flat(40, 'dirt').ramp(K[1].len, -K[1].h, 'rock').gap(SKS.gap2, 300, SKS.fall2, false).pond(SKS.lake2).flat(160, 'sand');
   b.cp();
