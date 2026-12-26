@@ -223,18 +223,33 @@ function buildFlipSchool() {
 }
 
 function buildMegaRamp() {
-  // drop in, hit the giant kicker, fly forever, land on the long ramp. Then a smaller hip to finish.
-  const b = makeTrackBuilder();
-  b.flat(480, 'road').sign('MEGA RAMP', 'DROP IN ➜').flat(120, 'road');
-  b.ramp(80, 30, 'road').slope(900, 620, 'road').flat(240, 'road');   // the drop-in
-  b.ramp(260, -170, 'road');                                          // the mega kicker
-  b.slope(500, 60, 'road').slope(1300, 520, 'road').flat(300, 'road'); // the landing ramp
-  b.cp();
-  b.slope(300, 90, 'dirt').ramp(200, -100, 'dirt').slope(300, 40, 'dirt').slope(700, 300, 'dirt').flat(200, 'dirt');
-  b.cp();
-  b.slope(400, 160, 'dirt').ramp(220, -120, 'dirt').gap(260, 320, 140, false).slope(600, 240, 'dirt');
-  return b.finish(900, 'dirt');
+  // the real thing: a roll-in off a scaffold tower, then giant kickers and quarter pipes, every landing shaped to the flight.
+  // Pure gravity - no updrafts here. Chained jumps get rolling restarts so a crash never strands you.
+  const b = makeTrackBuilder(), K = MEG.kick;
+  const roll = k => Math.round(Math.hypot(k.vx, k.vy, Math.sqrt(2 * 0.42 * k.h)));
+  const jump = k => { b.flat(50, 'road').ramp(k.len, -k.h, 'road'); b.lander(k.vx, k.vy, k.hang, k.clear, k.out, 'road'); };
+  b.flat(400, 'road').sign('MEGA RAMP', 'THE TOWER ➜').flat(140, 'road');
+  b.ramp(80, 30, 'road').slope(MEG.rollLen, MEG.rollDrop, 'road').flat(200, 'road');    // the roll-in
+  b.sign('THE MEGA GAP', 'SEND IT ➜'); jump(K[0]); b.flat(160, 'road');
+  b.cp(roll(K[1])).sign('THE LAUNCHER', 'STEEP ➜'); jump(K[1]); b.flat(160, 'road');
+  b.cp(roll(K[2])).sign('THE CAR GAP', '➜'); jump(K[2]); b.flat(160, 'road');
+  b.cp(roll(K[3])).sign('THE BIG LAUNCHER', 'EVEN HIGHER ➜'); jump(K[3]); b.flat(200, 'road');
+  b.cp(roll(K[5])).sign('THE STAIRWAY', 'FLOAT IT ➜'); jump(K[5]); b.flat(200, 'road');
+  b.cp(roll(K[6])).sign('THE CANNON', 'STEEP ➜'); jump(K[6]); b.flat(200, 'road');
+  b.cp(roll(K[4])).sign('MEGA GAP II', 'THE BIG ONE ➜'); jump(K[4]); b.flat(200, 'road');
+  return b.finish(900, 'road');
 }
+// Mega Ramp's numbers (take-off speeds in px per frame measured by a test rider; hang in frames)
+const MEG = { rollLen: 1100, rollDrop: 950,
+  kick: [
+    { len: 300, h: 150, vx: 14.5, vy: -14.2, hang: 140, clear: 160, out: 1400 },
+    { len: 240, h: 150, vx: 17.4, vy: -21.6, hang: 120, clear: 170, out: 1300 },
+    { len: 260, h: 120, vx: 20.5, vy: -18, hang: 120, clear: 150, out: 1300 },
+    { len: 260, h: 170, vx: 13.4, vy: -17.1, hang: 125, clear: 170, out: 1400 },
+    { len: 340, h: 170, vx: 20, vy: -19.3, hang: 170, clear: 180, out: 1800 },
+    { len: 300, h: 130, vx: 22.8, vy: -18.6, hang: 130, clear: 160, out: 1400 },
+    { len: 230, h: 160, vx: 14.8, vy: -20.3, hang: 125, clear: 170, out: 1400 }
+  ] };
 
 function buildCanyonDoubles() {
   // motocross doubles and triples: clear the trough and land on the back of the next mound
@@ -512,7 +527,7 @@ const TRACKS = [
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · FIVE GIANT JUMPS · 6 SECONDS IN THE CANYON', theme: 'sunset', build: buildBigAir, gold: 1800, silver: 2200 },
   { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · MOTOCROSS JUMPS', theme: 'sunset', build: buildCanyonDoubles, gold: 840, silver: 1140 },
-  { id: 'mega', name: 'MEGA RAMP', sub: 'HARD · ONE GIANT JUMP', theme: 'sunset', build: buildMegaRamp, gold: 840, silver: 1140 },
+  { id: 'mega', name: 'MEGA RAMP', sub: 'HARD · THE TOWER · QUARTER PIPES · MEGA GAPS', theme: 'sunset', build: buildMegaRamp, gold: 1740, silver: 2160, rev: 2 },
   { id: 'jet', name: 'JETPACK JUNGLE', sub: 'SECRET · FIND THE JETPACK', theme: 'tropic', build: buildJetpackJungle, gold: 1050, silver: 1380 },
   { id: 'flips', name: 'FLIP SCHOOL', sub: 'PRACTICE · FLIPS & LANDINGS', theme: 'tropic', build: buildFlipSchool, gold: 0, silver: 0, mode: 'flips' },
   { id: 'wheelie', name: 'WHEELIE PARK', sub: 'PRACTICE · WHEELIES & TABLETOPS', theme: 'tropic', build: buildWheeliePark, gold: 0, silver: 0, mode: 'wheelie' }
