@@ -4,7 +4,7 @@
 // the real ground line is the BACK edge of the track, and the width comes toward you from there.
 // =========================================================
 const Depth = (() => {
-  const DEPTHS = [0, 36, 60, 90], NAMES = ['FLAT', 'LOW', 'MEDIUM', 'HIGH'], SKEW = 0.34; let di = clamp(Store.get('depth', 2), 0, 3) | 0;
+  const DEPTHS = [0, 36, 60, 90], NAMES = ['FLAT', 'LOW', 'MEDIUM', 'HIGH'], SKEW = 0.34; let di = clamp(Store.get('depth', 3), 0, 3) | 0;
   const D = () => DEPTHS[di], lane = u => ({ x: D() * SKEW * u, y: D() * u });
   const step = (d = 1) => { di = (di + d + DEPTHS.length) % DEPTHS.length; Store.set('depth', di); };
   const TOPS = { tire: '#2b2b31', metal: '#737a86', boulder: '#8b8d94', wood: '#8d6e63', pipe: '#b0aaa0', log: '#8d6e63' };
