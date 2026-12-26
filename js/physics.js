@@ -22,8 +22,8 @@ function makeTrackBuilder() {
     slope(len, dy, t = 'dirt') { const n = Math.max(2, Math.round(len / 20)), y0 = y; for (let i = 1; i <= n; i++) { const k = i / n; push(x + len * k, y0 + dy * (1 - Math.cos(Math.PI * k)) / 2, t); } x += len; y = y0 + dy; return B; },
     // kicker: gets steeper towards the lip
     ramp(len, dy, t = 'dirt') { const n = Math.max(2, Math.round(len / 20)), y0 = y; for (let i = 1; i <= n; i++) { const k = i / n; push(x + len * k, y0 + dy * k * k, t); } x += len; y = y0 + dy; return B; },
-    hills(len, amp, waves, t = 'dirt') { const n = Math.max(2, Math.round(len / 20)), y0 = y; for (let i = 1; i <= n; i++) { const k = i / n; push(x + len * k, y0 - amp * Math.sin(Math.PI * 2 * waves * k), t); } x += len; return B; },
-    bumps(len, t = 'rock') { const n = Math.round(len / 34); for (let i = 1; i <= n; i++) push(x + len * i / n, y - (i % 2 ? 7 + (i * 37 % 6) : 0), t); x += len; return B; },
+    hills(len, amp, waves, t = 'dirt', dy = 0) { const n = Math.max(2, Math.round(len / 20)), y0 = y; for (let i = 1; i <= n; i++) { const k = i / n; push(x + len * k, y0 + dy * k - amp * Math.sin(Math.PI * 2 * waves * k), t); } x += len; y = y0 + dy; return B; },   // (dy: the rollers run uphill (−) or downhill (+))
+    bumps(len, t = 'rock', dy = 0) { const n = Math.round(len / 34), y0 = y; for (let i = 1; i <= n; i++) push(x + len * i / n, y0 + dy * i / n - (i % 2 ? 7 + (i * 37 % 6) : 0), t); x += len; y = y0 + dy; return B; },
     // a gap with water at the bottom (a waterfall pours into it)
     gap(w, depth, landDy, windy, road) {
       const top = y, g = { x1: x, x2: x + w, top, land: y + landDy, water: top + depth, windy, road };

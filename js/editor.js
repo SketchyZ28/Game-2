@@ -12,13 +12,13 @@ const PIECES = {
   slope:   { name: 'SLOPE',       key: '2', p: { len: [500, 80, 4000, 20], dy: [150, -1500, 2500, 10] }, t: 'dirt', hint: 'dy: + goes down, − climbs' },
   kicker:  { name: 'KICKER',      key: '3', p: { len: [200, 60, 700, 10], h: [80, 10, 260, 5] }, t: 'dirt' },
   landing: { name: 'LANDING',     key: '4', p: { hang: [90, 30, 400, 5], clear: [130, 40, 400, 10], out: [900, 300, 3500, 50], lift: [0, 0, 0.85, 0.05], floor: [0, 0, 1500, 50] }, t: 'dirt', hint: 'shaped to your jump: AUTO LANDINGS (L) fits it' },
-  rollers: { name: 'ROLLERS',     key: '5', p: { len: [600, 120, 3000, 20], h: [26, 6, 120, 2], n: [3, 1, 12, 1] }, t: 'grass' },
+  rollers: { name: 'ROLLERS',     key: '5', p: { len: [600, 120, 3000, 20], dy: [0, -1500, 1500, 10], h: [26, 6, 120, 2], n: [3, 1, 12, 1] }, t: 'grass', hint: 'drag the handle up/down to run them up or down a hill' },
   gap:     { name: 'GAP',         key: '6', p: { w: [240, 60, 900, 10], fall: [60, -150, 600, 10] }, hint: 'fall: how much lower the far side is' },
   drop:    { name: 'CLIFF DROP',  key: '7', p: { h: [120, 20, 600, 10] }, t: 'rock' },
   lake:    { name: 'LAKE',        key: '8', p: { len: [600, 120, 3000, 20] }, hint: 'hit it fast to skim (and skip)' },
-  bumps:   { name: 'ROCK GARDEN', key: '9', p: { len: [300, 80, 1500, 20] } },
+  bumps:   { name: 'ROCK GARDEN', key: '9', p: { len: [300, 80, 1500, 20], dy: [0, -1000, 1000, 10] }, hint: 'drag the handle up/down to tilt it' },
   logs:    { name: 'LOG',         key: '0', p: { h: [16, 8, 60, 2] } },
-  stairs:  { name: 'STAIRS',      key: '', p: { n: [4, 1, 12, 1], rise: [24, 8, 80, 2], run: [60, 20, 200, 5] } },
+  stairs:  { name: 'STAIRS',      key: '', p: { n: [4, 1, 12, 1], rise: [24, -80, 80, 2], run: [60, 20, 200, 5] }, hint: 'rise: + steps down, − steps up' },
   bridge:  { name: 'BRIDGE',      key: '', p: { len: [400, 120, 1500, 20] } },
   cp:      { name: 'CHECKPOINT',  key: 'C', p: {} },
   sign:    { name: 'SIGN',        key: '', p: {}, text: true }
@@ -61,11 +61,11 @@ function buildLevel(L, spans) {
         const vx = p.vx || 13 * Math.cos(ang), vy = p.vy ?? -13 * Math.sin(ang);
         b.lander(vx, vy, p.hang, p.clear, p.out, t, 0, 0, p.lift || 0, p.floor || 0); break;
       }
-      case 'rollers': b.hills(p.len, p.h, p.n, t); break;
+      case 'rollers': b.hills(p.len, p.h, p.n, t, p.dy || 0); break;
       case 'gap': b.gap(p.w, 300 + Math.max(0, p.fall), p.fall, false); break;
       case 'drop': b.drop(p.h, t); break;
       case 'lake': b.flat(30, 'sand').pond(p.len).flat(30, 'sand'); break;
-      case 'bumps': b.bumps(p.len); break;
+      case 'bumps': b.bumps(p.len, 'rock', p.dy || 0); break;
       case 'logs': b.flat(60, t).log(p.h).flat(60, t); break;
       case 'stairs': b.stairs(p.n, p.rise, p.run); break;
       case 'bridge': b.bridge(p.len); break;
@@ -170,7 +170,7 @@ const edZ = () => SC * ED.zoom;
 const edToWorld = (sx, sy) => ({ x: ED.cx + sx / edZ(), y: ED.cy + sy / edZ() });
 function edPieceAt(wx) { for (let i = 0; i < ED.spans.length; i++) { const s = ED.spans[i]; if (s && wx >= s.x0 && wx <= s.x1) return i; } return -1; }
 // the drag handle: the end of the selected piece (moves its length and height)
-function edHandle() { const s = ED.spans[ED.sel], p = ED.L.pieces[ED.sel]; if (!s || !p) return null; const d = PIECES[p.type].p; if (!d.len && !d.w && !d.h && !d.dy && !d.hang) return null; return { x: s.x1, y: s.y1 }; }
+function edHandle() { const s = ED.spans[ED.sel], p = ED.L.pieces[ED.sel]; if (!s || !p) return null; const d = PIECES[p.type].p; if (!d.len && !d.w && !d.h && !d.dy && !d.hang && !d.rise) return null; return { x: s.x1, y: s.y1 }; }
 
 function edMouseDown(e) {
   if (state !== 'editor') return;
@@ -194,6 +194,7 @@ function edMouseMove(e) {
   if (d.h && p.type !== 'rollers') p.h = lim('h', q.h + (p.type === 'kicker' ? -dy : dy));
   if (d.fall) p.fall = lim('fall', q.fall + dy);
   if (p.type === 'landing') { p.out = lim('out', q.out + dx); }
+  if (p.type === 'stairs') { p.run = lim('run', q.run + dx / q.n); p.rise = lim('rise', q.rise + dy / q.n); }
   ED.dragMoved = true; edRebuild(false);
 }
 function edMouseUp(e) {
