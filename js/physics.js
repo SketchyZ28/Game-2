@@ -7,6 +7,10 @@
 //   you can rotate in the air), suspension (softer landings).
 // =========================================================
 
+// Go up by 1 whenever a tuning change makes different lap times possible. Every saved run remembers which one it was
+// made with, so old times can be told apart from new ones.
+const PHYS = 1;
+
 // ---- track builder: tracks.js describes a course with these pieces ----
 function makeTrackBuilder() {
   const pts = [[-600, 0], [0, 0]], surf = ['road'];

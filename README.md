@@ -52,4 +52,5 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - `js/riders.js` — riders and bikes (stats 1–5) and how they're drawn
 - `js/scenery.js` — background themes and the ground
 - `js/input.js` — keyboard, touch, controllers, button setup
+- `js/scores.js` — leaderboard rules (the same file goes in every game)
 - `js/game.js` — menus, ghosts, leaderboard, HUD, main loop

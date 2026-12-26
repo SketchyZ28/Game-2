@@ -24,11 +24,15 @@ function loadTrack(i) {
 // ---------------- leaderboard + ghosts ----------------
 const score = r => r.t + r.f * 300;   // every fault costs 5 seconds
 function board(id) { const d = TRACKS.find(t => t.id === id), rv = (d && d.rev) || 1; return Store.get('lb_' + id, []).filter(e => (e.rev || 1) === rv && e.t > 0); }   // (t > 0: drops bogus instant finishes from an old bug)
+// what "better" means on this track: longest wheelie, most trick points, or the quickest time with faults added
+const boardOrder = id => (a, c) => (id === 'wheelie' ? (c.wh || 0) - (a.wh || 0) : 0) || (id === 'flips' ? (c.pts || 0) - (a.pts || 0) : 0) || score(a) - score(c);
+const bikeBoard = (id, bike) => board(id).filter(e => !bike || e.bike === bike);
+const saveFull = what => addPop('STORAGE FULL: ' + what + ' NOT SAVED. CLEAR SOME GHOSTS', '#ff5252', 260, 0.7);
 function addToBoard(id, entry) {
-  entry.rev = trackRev();
-  const b = board(id); b.push(entry); b.sort((a, c) => (id === 'wheelie' ? (c.wh || 0) - (a.wh || 0) : 0) || (id === 'flips' ? (c.pts || 0) - (a.pts || 0) : 0) || score(a) - score(c));
-  const top = b.slice(0, 10); Store.set('lb_' + id, top);
-  return top.indexOf(entry);
+  entry.rev = trackRev(); Scores.stamp(entry, BUILD, PHYS);
+  const b = Scores.add(board(id), entry, boardOrder(id), 'bike');
+  if (!Store.set('lb_' + id, b)) saveFull('TIME');
+  const at = b.indexOf(entry); return at < 10 ? at : -1;
 }
 const GS = 9;   // numbers stored per ghost sample
 const trackRev = () => trackDef.rev || 1;
@@ -186,17 +190,20 @@ function finishRide() {
     const l = myLevels().find(x => x.id === trackDef.custom.id);
     if (l && (!l.best || sim.t < l.best)) { l.best = sim.t; l.gold = Math.round(sim.t * 1.03); l.silver = Math.round(sim.t * 1.35); storeLevel(l); trackDef.gold = l.gold; trackDef.silver = l.silver; trackDef.custom = l; }
   }
-  const prevBest = board(trackDef.id)[0];
+  const prevBest = board(trackDef.id)[0], prevBike = bikeBoard(trackDef.id, entry.bike)[0];
   const place = addToBoard(trackDef.id, entry);
   const fm = trackDef.mode === 'flips';
   const isRecord = !prevBest || (wm ? entry.wh > prevBest.wh : fm ? entry.pts > (prevBest.pts || 0) : score(entry) < score(prevBest));
   const ghostData = { v: 2, rev: trackRev(), rider: entry.rider, bike: entry.bike, t: entry.t, f: entry.f, frames: rec.frames, cpT: rec.cpT };
   // every rider keeps their own best run as a ghost (checked before the record is overwritten)
   const pb = okGhost(Store.get('ghost_' + trackDef.id + '_' + entry.rider, null)), isPB = !pb || score(entry) < score(pb);
-  if (isRecord) Store.set('ghost_' + trackDef.id, ghostData);
-  if (isPB) Store.set('ghost_' + trackDef.id + '_' + entry.rider, ghostData);
+  const isBikeRec = !isRecord && (!prevBike || boardOrder(trackDef.id)(entry, prevBike) < 0);
+  let kept = true;
+  if (isRecord) kept = Store.set('ghost_' + trackDef.id, ghostData);
+  if (isPB) kept = Store.set('ghost_' + trackDef.id + '_' + entry.rider, ghostData) && kept;
+  if (!kept) saveFull('GHOST');
   lastRun = ghostData;
-  lastResult = { entry, place, isRecord, isPB: isPB && !isRecord, medal: wm || fm ? null : medalFor(entry.t, entry.f), wm, fm };
+  lastResult = { entry, place, isRecord, isPB: isPB && !isRecord && kept, isBikeRec, medal: wm || fm ? null : medalFor(entry.t, entry.f), wm, fm };
   openScreen('results');
 }
 
@@ -317,6 +324,8 @@ function openScreen(name) {
   if (name !== 'ride') Sound.engine(0, 0, false, false, false);
   if (name === 'title') Sound.music(null);
 }
+let recBike = null;   // the RECORDS screen: one bike's board, or all of them
+function stepRecBike(d) { const ids = [null, ...BIKES.map(b => b.id)]; recBike = ids[(ids.indexOf(recBike) + d + ids.length) % ids.length]; }
 const SCREENS = {
   title: () => ({ title: 'THROTTLE BOTS', sub: 'BETA · BUILD ' + BUILD, rows: [
     { label: 'RIDE', ok: () => openScreen('track') },
@@ -397,6 +406,7 @@ const SCREENS = {
   ] }),
   records: () => ({ title: 'RECORDS', back: () => openScreen('title'), rows: [
     { carousel: 'records', label: () => TRACKS[trackIdx].name, left: () => loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + BASE_TRACKS - 1) % BASE_TRACKS), right: () => loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + 1) % BASE_TRACKS) },
+    { label: () => 'BIKE: ◀ ' + (recBike ? BIKES.find(b => b.id === recBike).name : 'ALL BIKES') + ' ▶', left: () => stepRecBike(-1), right: () => stepRecBike(1), ok: () => stepRecBike(1) },
     { label: 'BACK', ok: () => openScreen('title') }
   ] }),
   haptics: () => ({ title: 'VIBRATION & RUMBLE', sub: () => Haptics.status(), back: () => openScreen('title'), rows: [
@@ -744,15 +754,15 @@ function drawCarousel(kind, x, y, w, h) {
     const d = TRACKS[trackIdx];
     text(d.name, cx, y + 40, 26, '#ffd740'); text(d.sub, cx, y + 62, 12, '#80deea');
     text(`${trackIdx + 1} / ${TRACKS.length}`, cx, y + 82, 11, '#8a8fa8');
-    const b = board(d.id);
+    const b = kind === 'records' ? bikeBoard(d.id, recBike) : board(d.id);
     if (kind === 'track') {
       if (d.mode === 'flips') text(b.length ? `BEST TRICK SCORE: ${b[0].pts || 0} · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'LEAN BACK OR FORWARD IN THE AIR TO FLIP', cx, y + h - 30, 13, '#e0e0e0');
       else       if (d.mode === 'wheelie') text(b.length ? `LONGEST WHEELIE: ${(b[0].wh || 0).toFixed(1)}s · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'PRACTISE WHEELIES AND TABLETOPS', cx, y + h - 30, 13, '#e0e0e0');
       else       text(b.length ? `BEST: ${fmt(b[0].t)} · ${b[0].f} faults · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'NO RECORD YET — BE THE FIRST!', cx, y + h - 30, 13, '#e0e0e0');
       text(d.mode === 'flips' ? '5 kickers, each bigger · land on the downslope' : d.mode === 'wheelie' ? 'long straights · rollers · 3 tabletops' : [M.checkpoints.length + ' checkpoints', M.gaps.length ? M.gaps.length + ' waterfall jump' + (M.gaps.length === 1 ? '' : 's') : '', M.ponds.length ? M.ponds.length + ' water skim' + (M.ponds.length === 1 ? '' : 's') : '', M.jetpacks.length ? 'secret jetpacks' : ''].filter(Boolean).join(' · '), cx, y + h - 12, 11, '#8a8fa8', 'center', false);
     } else {
-      if (!b.length) text('NO RECORDS YET', cx, y + 130, 14, '#8a8fa8');
-      b.slice(0, 6).forEach((e, i) => {
+      if (!b.length) text(recBike ? 'NO RUNS ON THIS BIKE YET' : 'NO RECORDS YET', cx, y + 130, 14, '#8a8fa8');
+      b.slice(0, Math.max(3, Math.min(6, Math.floor((h - 100) / 22)))).forEach((e, i) => {
         const r = RIDERS.find(q => q.id === e.rider) || RIDERS[0], bk = BIKES.find(q => q.id === e.bike) || BIKES[0];
         const ly = y + 108 + i * 22;
         text(`${i + 1}.`, x + 60, ly, 13, '#ffd740', 'left'); text(r.name, x + 90, ly, 13, r.color, 'left');
@@ -799,8 +809,8 @@ function drawResultsCard(w, h) {
   const R = lastResult; if (!R) return;
   const r = RIDERS.find(q => q.id === R.entry.rider), cw = Math.min(380, w - 30), cx = (w - cw) / 2, cy = 96, ch = 170;
   // shift the buttons down: results sit above them
-  panel(cx, cy - 4, cw, ch, R.isRecord ? '#76ff03' : '#ff9100');
-  text(R.isRecord ? '★ NEW TRACK RECORD ★' : (R.place >= 0 ? `#${R.place + 1} ON THE BOARD` : 'FINISHED!'), w / 2, cy + 22, 16, R.isRecord ? '#76ff03' : '#ffd740');
+  panel(cx, cy - 4, cw, ch, R.isRecord || R.isBikeRec ? '#76ff03' : '#ff9100');
+  text(R.isRecord ? '★ NEW TRACK RECORD ★' : R.isBikeRec ? '★ BEST ON THE ' + (BIKES.find(b => b.id === R.entry.bike) || BIKES[0]).name + ' ★' : (R.place >= 0 ? `#${R.place + 1} ON THE BOARD` : 'FINISHED!'), w / 2, cy + 22, 16, R.isRecord || R.isBikeRec ? '#76ff03' : '#ffd740');
   text(r.name, w / 2, cy + 46, 20, r.color);
   text(`TIME ${fmt(R.entry.t)}   FAULTS ${R.entry.f}`, w / 2, cy + 74, 16, '#e0e0e0');
   text(`FLIPS ${R.entry.flips}${R.entry.twelve >= 0.5 ? `   12 O'CLOCK ${R.entry.twelve}s` : ''}${R.entry.kid ? '   ★ KID ASSIST' : ''}`, w / 2, cy + 96, 12, '#ea80fc');
