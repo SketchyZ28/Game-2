@@ -287,7 +287,19 @@ function buildKelingking() {
   b.cp();
   b.hills(400, 10, 2, 'sand').log(14, 'rock').flat(100, 'sand').bumps(160).flat(160, 'sand');
   b.ramp(120, -36, 'sand').flat(60, 'sand').slope(200, 36, 'sand');   // sand kicker
-  b.flat(120, 'sand').pond(520, 70).flat(200, 'sand');             // the long turquoise shallows to the finish
+  b.flat(120, 'sand').pond(520, 70).flat(200, 'sand');             // the long turquoise shallows
+  b.cp();
+  // on along the shore: rock shelves and tide pools
+  b.flat(200, 'sand').sign('TIDE POOLS', 'ALONG THE SHORE ➜').bumps(260, 'rock').flat(100, 'rock').pond(300, 60).flat(90, 'rock');
+  b.pond(260, 60).flat(100, 'rock').bumps(220, 'rock').flat(160, 'sand');
+  b.cp();
+  // up the headland steps, over the natural rock arch, and a jump down off it onto the sand
+  b.sign('THE ARCH', 'UP AND OVER ➜').slope(420, -110, 'path').stairs(7, -11, 54).flat(140, 'rock').bridge(380).flat(160, 'rock');
+  b.slope(260, 90, 'path').ramp(120, -40, 'rock').flat(30, 'rock').slope(460, 220, 'sand').flat(200, 'sand');
+  b.cp();
+  // the sprint along the beach to the finish
+  b.hills(520, 12, 2, 'sand').ramp(120, -36, 'sand').flat(60, 'sand').slope(200, 36, 'sand').flat(200, 'sand');
+  b.pond(460, 70).flat(240, 'sand').log(14, 'rock').flat(400, 'sand');
   return b.finish(900, 'sand');
 }
 
@@ -309,9 +321,20 @@ function buildCharmCity() {
   b.flat(600, 'street').stairs(1, -10, 30, 'street').flat(160, 'street').stairs(1, 10, 30, 'street');   // up a curb and off it
   b.flat(900, 'street');                                                        // long block: rowhouses, traffic lights
   b.cp();
+  // the park on the hill over the harbor: up the steep lawn and the steps, the view, then a kicker off the crest
+  b.flat(200, 'street').sign('FEDERAL HILL', 'HARBOR VIEW ➜').slope(700, -150, 'grass').stairs(5, -11, 64).flat(300, 'grass');
+  b.ramp(170, -55, 'grass').slope(700, 300, 'grass').flat(260, 'street');
+  b.cp();
+  // the harbor promenade: brick waterfront, a jump over the water to the pier, then a skim across the harbor
+  b.sign('INNER HARBOR', 'WATERFRONT ➜').flat(700, 'street').log(5, 'street').flat(400, 'street');
+  b.ramp(150, -46, 'street').gap(240, 320, 24, false, true).flat(380, 'street');
+  b.flat(60, 'sand').pond(560, 80).flat(300, 'street');
+  // the old waterfront streets: cobblestones and speed bumps
+  b.sign('FELLS POINT', 'COBBLESTONES ➜').bumps(560, 'street').flat(240, 'street').log(7, 'street').flat(260, 'street').bumps(420, 'street').flat(400, 'street');
+  b.cp();
   b.slope(460, -190, 'hwy').flat(200, 'hwy');                                   // the on-ramp back up
   b.ramp(120, -34, 'hwy').flat(60, 'hwy').slope(200, 34, 'hwy');                // a little hop off the ramp joint
-  b.flat(1400, 'hwy');                                                          // last straight: show off to the finish
+  b.flat(2000, 'hwy');                                                          // last straight: show off to the finish
   return b.finish(900, 'hwy');
 }
 
@@ -439,8 +462,8 @@ const TRACKS = [
   { id: 'terrace', name: 'TERRACE CLIMB', sub: 'MEDIUM · CLIMBING + PADDIES', theme: 'tropic', build: buildTerraceClimb, gold: 900, silver: 1260 },
   { id: 'rock', name: 'ROCK GARDEN', sub: 'MEDIUM · TECHNICAL + RIVER', theme: 'tropic', build: buildRockGarden, gold: 780, silver: 1080 },
   { id: 'water', name: 'WATER SKIP', sub: 'MEDIUM · SKIM THE LAKES', theme: 'tropic', build: buildWaterSkip, gold: 660, silver: 900 },
-  { id: 'kelingking', name: 'KELINGKING CLIFFS', sub: 'MEDIUM · DOWN THE RIDGE TO THE BEACH', theme: 'cliffs', build: buildKelingking, gold: 1500, silver: 2040, rev: 2 },
-  { id: 'charm', name: 'CHARM CITY', sub: 'MEDIUM · BALTIMORE HIGHWAY · 12 O\'CLOCK', theme: 'city', build: buildCharmCity, gold: 1080, silver: 1440 },
+  { id: 'kelingking', name: 'KELINGKING CLIFFS', sub: 'MEDIUM · DOWN THE RIDGE · TIDE POOLS · THE ARCH', theme: 'cliffs', build: buildKelingking, gold: 2040, silver: 2700, rev: 3 },
+  { id: 'charm', name: 'CHARM CITY', sub: 'MEDIUM · HIGHWAY · FEDERAL HILL · THE HARBOR', theme: 'city', build: buildCharmCity, gold: 1830, silver: 2440, rev: 2 },
   { id: 'frost', name: 'FROSTBITE PASS', sub: 'MEDIUM · SNOW + SLIPPERY ICE', theme: 'snow', build: buildFrostbitePass, gold: 900, silver: 1200 },
   { id: 'moon', name: 'MOON BASE', sub: 'MEDIUM · LOW GRAVITY · BIG FLOATS', theme: 'moon', build: buildMoonBase, gold: 1380, silver: 1860 },
   { id: 'drop', name: 'DROP ZONE', sub: 'HARD · OUT THE BACK OF A CARGO PLANE · HUGE AIR', theme: 'snow', build: buildDropZone, gold: 840, silver: 1020 },
