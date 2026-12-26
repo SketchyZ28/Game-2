@@ -204,7 +204,7 @@ function finishRide() {
   if (!kept) saveFull('GHOST');
   lastRun = ghostData;
   lastResult = { entry, place, isRecord, isPB: isPB && !isRecord && kept, isBikeRec, medal: wm || fm ? null : medalFor(entry.t, entry.f), wm, fm };
-  openScreen('results');
+  if (Race.riding) Race.done(); else openScreen('results');
 }
 
 // ---- wheelie meter: rear wheel down, front wheel up, nose above the ground's slope ----
@@ -233,6 +233,7 @@ function endWheelie() {
 }
 
 function rideUpdate(inp) {
+  if (Race.riding && Race.ride(inp)) return;   // racing friends: the countdown, and no freezing the clock
   if (inp.ride.pause) { openScreen('pause'); return; }
   const r = inp.ride;
   sim.step({ gas: r.gas, brake: r.brake, lean: r.lean, reset: r.cp });
@@ -277,7 +278,7 @@ function rideUpdate(inp) {
       else addPop(e.n === 'SKY' ? 'SKY CHECKPOINT' : `CHECKPOINT ${e.n}`, e.n === 'SKY' ? '#00e5ff' : '#76ff03', 55, 0.9);
       Sound.blip(990, 0.1, 'square', 0.05);
     }
-    if (e.k === 'finish') { addPop('FINISH!', '#ffd740', 120, 1.5); Sound.blip(523, 0.15); setTimeout(() => Sound.blip(659, 0.15), 140); setTimeout(() => Sound.blip(784, 0.3), 280); finishAt = frame + 90; }
+    if (e.k === 'finish') { if (Race.riding) Race.crossed(); addPop('FINISH!', '#ffd740', 120, 1.5); Sound.blip(523, 0.15); setTimeout(() => Sound.blip(659, 0.15), 140); setTimeout(() => Sound.blip(784, 0.3), 280); finishAt = frame + 90; }
   }
   if (finishAt && frame >= finishAt) { finishAt = 0; finishRide(); return; }
   // TEMPLE TIERS: touch the ground under the tiers and you're back at the bottom; pop-ups for each new tier
@@ -329,6 +330,7 @@ function stepRecBike(d) { const ids = [null, ...BIKES.map(b => b.id)]; recBike =
 const SCREENS = {
   title: () => ({ title: 'THROTTLE BOTS', sub: 'BETA · BUILD ' + BUILD, rows: [
     { label: 'RIDE', ok: () => openScreen('track') },
+    { label: 'RACE FRIENDS', ok: () => openScreen('race') },
     { label: 'MY LEVELS & EDITOR', ok: () => { myPage = 0; openScreen('mylevels'); } },
     { label: 'CONTROLLER SETUP', ok: () => openScreen('setup') },
     { label: 'TOUCH & TILT (iPad / phone)', ok: () => openScreen('tilt') },
@@ -667,7 +669,8 @@ function drawWorld(followSim) {
       const lead = ghost && gh.rider === ghost.rider && gh.t === ghost.t, mine = gh.rider === RIDERS[riderIdx].id;
       if (!gv.crashed && !gv.done) drawRig(gv, gr, gb, frame, { ghost: true, tag: (lead ? '★ ' : '') + gr.name + (mine ? ' (YOUR BEST)' : '') });
     }
-    drawRig(simView(sim), RIDERS[riderIdx], BIKES[bikeIdx], frame, { groundY, tag: RIDERS[riderIdx].name + (assist ? ' ★' : '') });
+    Race.draw(frame);
+    drawRig(simView(sim), RIDERS[riderIdx], BIKES[bikeIdx], frame, { groundY, tag: (Race.riding ? Race.name : RIDERS[riderIdx].name) + (assist ? ' ★' : '') });
     if (sim.crashed) drawDebris(debris, RIDERS[riderIdx]);
   }
   if (rv) drawRig(rv, replay.rider, replay.bike, frame, { groundY, tag: replay.rider.name });
@@ -735,7 +738,7 @@ function drawMenu() {
     const label = typeof row.label === 'function' ? row.label() : row.label;
     text(label, w / 2, y + bh / 2 + 6, Math.min(20, Math.round(bh * 0.36)), on ? '#120a00' : '#e0e0e0');
     if (row.lo) { text(row.lo, bx + 10, y + bh / 2 + 4, 10, on ? '#3e2723' : '#8a8fa8', 'left', false); text(row.hi, bx + bw - 10, y + bh / 2 + 4, 10, on ? '#3e2723' : '#8a8fa8', 'right', false); }
-    if (row.left && row.lo) { addHit(bx, y, bw / 2, bh, () => { focus = i; row.left(); }); addHit(bx + bw / 2, y, bw / 2, bh, () => { focus = i; row.right(); }); }
+    if (row.left && (row.lo || row.halves)) { addHit(bx, y, bw / 2, bh, () => { focus = i; row.left(); }); addHit(bx + bw / 2, y, bw / 2, bh, () => { focus = i; row.right(); }); }
     else addHit(bx, y, bw, bh, () => { focus = i; row.ok && row.ok(); });
     y += bh + gap;
   });
@@ -887,6 +890,7 @@ function drawHUD() {
     M.checkpoints.forEach((c, i) => { const cx = bx + bw * P(c.x); ctx.fillStyle = sim.cpIdx > i ? '#76ff03' : '#5a4a7a'; ctx.fillRect(cx - 1.5, by, 3, 14); });
     M.gaps.forEach(g => { ctx.fillStyle = '#40c4ff'; ctx.fillRect(bx + bw * P(g.x1), by + 11, 6, 3); });
     ctx.fillStyle = '#ffd740'; ctx.fillRect(bx + bw - 2, by - 2, 4, 18);
+    if (Race.riding) Race.hud(w, P, bx, bw, by);
   }
   // lean meter + speed
   ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(126, 70, 134, 24, 5); ctx.fill();
@@ -959,12 +963,13 @@ function update() {
   else if (state === 'intro') introUpdate(inp);
   else if (state === 'editor') editorUpdate(inp);
   else menuUpdate(inp);
+  Race.tick();
   updateFx(); weatherUpdate();
 }
 let zoom = 1;
 function render() {
   if (state === 'editor' && ED) { editorRender(); return; }
-  const riding = state === 'ride' || state === 'pause';
+  const riding = state === 'ride' || state === 'pause' || state === 'racepause';
   // big air: the camera pulls back so you can see the whole fall (and where you'll land)
   let zt = 1;
   if (riding && sim && !sim.crashed) { const m = sim.mid(), hgt = groundY(m.x) - m.y, v = Math.hypot(sim.p[0].x - sim.p[0].px, sim.p[0].y - sim.p[0].py) * 2; if (isFinite(hgt)) zt = clamp(1 - Math.max(0, hgt - 160) / 1400 - Math.max(0, v - 16) / 50, 0.55, 1); }
@@ -979,7 +984,7 @@ function render() {
   if (state === 'replay') { drawReplayHUD(); drawPopupsOnly(); return; }
   if (state === 'intro') { drawPopupsOnly(); return; }
   if (state !== 'ride') {
-    ctx.fillStyle = state === 'pause' ? 'rgba(5,3,13,0.55)' : 'rgba(5,3,13,0.25)'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = state === 'pause' || state === 'racepause' ? 'rgba(5,3,13,0.55)' : 'rgba(5,3,13,0.25)'; ctx.fillRect(0, 0, W, H);
     drawMenu(); drawPopupsOnly();
   }
 }

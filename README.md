@@ -46,11 +46,15 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - **Flips:** hold a lean in the air and the spin builds up. Every landing is graded (PERFECT / NICE / SKETCHY, with how many degrees off). Flip points only count if you land it.
 - Every rider's best run rides along as a ghost (GHOSTS option on the bike screen).
 
+## Race friends
+**RACE FRIENDS** on the title screen: one person hosts and sends the code or link, up to 6 riders join from their own devices, at home or far away. Everyone needs the same build. Riders pass through each other. Devices link straight to each other; where a network blocks that, a relay is needed: put the address that hands out relay passes in `PASS_URL` at the top of `js/race.js`.
+
 ## Files
 - `js/physics.js` — bike physics + track builder pieces
 - `js/tracks.js` — the courses (add new ones here)
 - `js/riders.js` — riders and bikes (stats 1–5) and how they're drawn
 - `js/scenery.js` — background themes and the ground
+- `js/race.js` — RACE FRIENDS: lobby, countdown, live riders, results
 - `js/input.js` — keyboard, touch, controllers, button setup
 - `js/scores.js` — leaderboard rules (the same file goes in every game)
 - `js/game.js` — menus, ghosts, leaderboard, HUD, main loop
