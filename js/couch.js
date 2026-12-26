@@ -7,7 +7,7 @@
 const Couch = (() => {
   const COL = ['#ffd740', '#ff6b5e', '#40c4ff', '#76ff03'], MAXP = 4, PULL = 2;   // PULL = seconds added each time you're pulled forward
   let P = [], view = null, split = Store.get('couchSplit', false), prev = {}, count = 0, clock = 0, endAt = 0, limit = 0, trail = [], z = 1, tap = [], robots = 0;
-  const lane = p => Depth.on ? Depth.lane((P.indexOf(p) + 0.5) / P.length) : { x: 0, y: (p.i - 1.5) * 4 };   // each rider's own strip of the track
+  const lane = p => Depth.on ? Depth.lane((P.length - 1 - P.indexOf(p) + 0.5) / P.length) : { x: 0, y: (p.i - 1.5) * 4 };   // each rider's own strip of the track (P1 in the front row)
   const tracks = () => TRACKS.slice(0, BASE_TRACKS).filter(t => !t.mode && t.id !== 'tiers');
   const nth = n => ['1ST', '2ND', '3RD', '4TH'][n - 1];
   const say = (p, t, col = COL[p.i], life = 60) => { p.bub = { t, col, life }; };
@@ -139,10 +139,11 @@ const Couch = (() => {
   const order = () => [...P].sort((a, b) => a.fin && b.fin ? time(a) - time(b) : a.fin ? -1 : b.fin ? 1 : a.sim && b.sim ? b.sim.mid().x - a.sim.mid().x : 0);
   function riders(frame) {
     const far = [...P].reverse();
-    for (const p of Depth.on ? P : far) { const o = lane(p); ctx.save(); ctx.translate(o.x, o.y);
+    // back row first, so P1 in the front row is drawn last, in full
+    for (const p of far) { const o = lane(p); ctx.save(); ctx.translate(o.x, o.y);
       if (p.sim.crashed) drawDebris(p.deb, RIDERS[p.r]); else if (!(p.blink % 8 > 4)) drawRig(simView(p.sim), RIDERS[p.r], BIKES[p.b], frame, { groundY });
       const m = p.sim.mid(); ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(5,3,13,0.9)'; const k = clamp(0.7 / SC, 1, 1.9);
-      ctx.font = `bold ${Math.round(15 * k)}px monospace`; ctx.lineWidth = 4 * k; const lab = 'P' + (p.i + 1), ly = m.y - 100 - (P.some(q => q !== p && Math.abs(q.sim.mid().x - m.x) < 90) ? (P.length - 1 - P.indexOf(p)) * 14 * k : 0); ctx.strokeText(lab, m.x, ly); ctx.fillStyle = COL[p.i]; ctx.fillText(lab, m.x, ly);
+      ctx.font = `bold ${Math.round(15 * k)}px monospace`; ctx.lineWidth = 4 * k; const lab = 'P' + (p.i + 1), ly = m.y - 100 - (P.some(q => q !== p && Math.abs(q.sim.mid().x - m.x) < 90) ? P.indexOf(p) * 14 * k : 0); ctx.strokeText(lab, m.x, ly); ctx.fillStyle = COL[p.i]; ctx.fillText(lab, m.x, ly);
       if (p.bub) { ctx.globalAlpha = Math.min(1, p.bub.life / 15); ctx.font = `bold ${Math.round(17 * k)}px monospace`; const by = ly - (P.length > 1 ? 18 : 20) * k; ctx.strokeText(p.bub.t, m.x, by); ctx.fillStyle = p.bub.col; ctx.fillText(p.bub.t, m.x, by); }
       ctx.restore(); }
   }

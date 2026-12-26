@@ -30,6 +30,6 @@ const Depth = (() => {
     const fx = M.finish, fy = M.finishY != null ? M.finishY : groundY(fx); if (fx > cam.x - 200 && fx < cam.x + W / SC + 100) { ctx.fillStyle = '#37474f'; ctx.strokeStyle = '#37474f'; ctx.lineWidth = 7; for (const o of [0, 100]) { ctx.fillRect(fx + o - 4 + k, fy - 150 + d, 8, 150); ctx.beginPath(); ctx.moveTo(fx + o, fy - 147); ctx.lineTo(fx + o + k, fy - 147 + d); ctx.stroke(); } }
   }
   return { get on() { return di > 0; }, get px() { return D(); }, get name() { return NAMES[di]; }, get level() { return di; }, lane, step, deck, front,
-    ME: 0.56,   // riding alone you're in the middle; ghosts line up behind you
-    ghostLane: (i, n) => lane(0.06 + 0.38 * (i + 0.5) / Math.max(1, n)) };
+    ME: 0.84,   // riding alone you're in the front row, in full view; ghosts line up behind you
+    ghostLane: (i, n) => lane(0.06 + 0.6 * (i + 0.5) / Math.max(1, n)) };
 })();
