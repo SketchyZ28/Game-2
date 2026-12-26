@@ -998,4 +998,4 @@ Input.wakeHooks.push(() => Sound.init());
 resize();
 loadTrack(trackIdx);
 openScreen('title');
-requestAnimationFrame(tick);
+addEventListener('load', () => { last = performance.now(); requestAnimationFrame(tick); });   // wait for every file: the loop uses the ones loaded after this
