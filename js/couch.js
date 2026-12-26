@@ -11,20 +11,29 @@ const Couch = (() => {
   const tracks = () => TRACKS.slice(0, BASE_TRACKS).filter(t => !t.mode && t.id !== 'tiers');
   const nth = n => ['1ST', '2ND', '3RD', '4TH'][n - 1];
   const say = (p, t, col = COL[p.i], life = 60) => { p.bub = { t, col, life }; };
-  const time = p => p.fin + p.pulls * PULL * 60;
+  const extra = p => p.pulls * PULL + (p.late || 0), time = p => p.fin + extra(p) * 60;
 
   // ---------------- lobby ----------------
-  function open() { P = []; robots = 0; prev = {}; if (!tracks().includes(trackDef)) loadTrack(0); state = 'couch'; Sound.music(null); }
+  function open() { P = []; robots = 0; cup = null; cupPick = 0; prev = {}; if (!tracks().includes(trackDef)) loadTrack(0); state = 'couch'; Sound.music(null); }
   function seat() { for (let i = 0; i < MAXP; i++) if (!P.some(p => p.i === i)) return i; return -1; }
   function join(key, kind) {
     const i = seat(); if (i < 0) return; const used = P.map(p => p.r); let r = Math.floor(Math.random() * RIDERS.length); while (used.includes(r)) r = (r + 1) % RIDERS.length;
-    P.push({ i, key, kind, r, b: kind === 'robot' ? Math.floor(Math.random() * BIKES.length) : 0, as: false, ready: kind === 'robot', wins: 0, skill: 0.72 + Math.random() * 0.28 }); P.sort((a, b) => a.i - b.i); Sound.init(); Sound.blip(700 + i * 120, 0.1);
+    P.push({ i, key, kind, r, b: kind === 'robot' ? Math.floor(Math.random() * BIKES.length) : 0, as: false, ready: kind === 'robot', wins: 0, pts: 0 }); P.sort((a, b) => a.i - b.i); Sound.init(); Sound.blip(700 + i * 120, 0.1);
   }
   const drop = p => { P = P.filter(q => q !== p); Sound.blip(300, 0.08); };
   const stepTrack = d => { const a = tracks(), i = a.indexOf(trackDef); loadTrack(TRACKS.indexOf(a[(i + d + a.length) % a.length])); };
   const flip = () => { split = !split; Store.set('couchSplit', split); };
   const rider = (p, d) => { p.r = (p.r + d + RIDERS.length) % RIDERS.length; p.ready = false; }, bike = (p, d = 1) => { p.b = (p.b + d + BIKES.length) % BIKES.length; p.ready = false; };
-  function begin() { if (P.length < 2) { addPop('ADD A FRIEND OR A ROBOT', '#ffd740', 110, 0.9); return; } start(); }
+  // ---------------- CUP: four tracks, points for places ----------------
+  const CUPS = [
+    { name: 'SUNRISE CUP', ids: ['first', 'palm', 'terrace', 'water'] },
+    { name: 'CITY AND SNOW CUP', ids: ['charm', 'frost', 'moon', 'kelingking'] },
+    { name: 'BIG AIR CUP', ids: ['rock', 'drop', 'bigair', 'mega'] }
+  ], PTS = [10, 7, 5, 3]; let cup = null, cupPick = 0;   // cupPick 0 = single race
+  const cupTrack = () => loadTrack(TRACKS.findIndex(t => t.id === cup.c.ids[cup.n]));
+  const pickCup = d => { cupPick = (cupPick + d + CUPS.length + 1) % (CUPS.length + 1); if (cupPick) loadTrack(TRACKS.findIndex(t => t.id === CUPS[cupPick - 1].ids[0])); };
+  const standings = () => [...P].sort((a, b) => b.pts - a.pts || b.wins - a.wins);
+  function begin() { if (P.length < 2) { addPop('ADD A FRIEND OR A ROBOT', '#ffd740', 110, 0.9); return; } if (cupPick) { cup = { c: CUPS[cupPick - 1], n: 0, scored: false }; for (const p of P) { p.pts = 0; p.wins = 0; } cupTrack(); } else cup = null; start(); }
   // turns held buttons into single presses, per device
   function edges(d) {
     const w = prev[d.key] || {}, n = { gas: d.gas > 0.5, brake: d.brake > 0.5, l: d.l, r: d.r, u: d.u, d: d.d, cp: d.cp, pause: d.pause }, e = {}; for (const k in n) e[k] = n[k] && w[k] === false; prev[d.key] = n; return e;   // (=== false: something already held when we first look doesn't count)
@@ -33,10 +42,10 @@ const Couch = (() => {
     for (const d of Input.players()) {
       const e = edges(d), p = P.find(q => q.key === d.key); if (d.kind === 'touch') continue;
       if (!p) { if (e.gas) join(d.key, d.kind); continue; }
-      if (e.l) rider(p, -1); if (e.r) rider(p, 1); if (e.brake) bike(p); if (e.cp) p.as = !p.as; if (e.u) stepTrack(-1); if (e.d) stepTrack(1); if (e.pause) { drop(p); continue; }
+      if (e.l) rider(p, -1); if (e.r) rider(p, 1); if (e.brake) bike(p); if (e.cp) p.as = !p.as; if (e.u) (cupPick ? pickCup : stepTrack)(-1); if (e.d) (cupPick ? pickCup : stepTrack)(1); if (e.pause) { drop(p); continue; }
       if (e.gas) { p.ready = !p.ready; Sound.blip(p.ready ? 880 : 440, 0.08); }
     }
-    if (Input.pressed('KeyG')) Depth.step(); if (Input.pressed('KeyT')) stepTrack(1); if (Input.pressed('KeyV')) flip(); if (Input.pressed('KeyB')) join('bot' + ++robots, 'robot'); if (Input.pressed('Enter')) begin();
+    if (Input.pressed('KeyG')) Depth.step(); if (Input.pressed('KeyT')) (cupPick ? pickCup : stepTrack)(1); if (Input.pressed('KeyC')) { cupPick = cupPick ? 0 : 1; pickCup(0); } if (Input.pressed('KeyR')) Robots.step(); if (Input.pressed('KeyV')) flip(); if (Input.pressed('KeyB')) join('bot' + ++robots, 'robot'); if (Input.pressed('Enter')) begin();
     if (Input.pressed('Escape')) { P = []; openScreen('title'); return; }
     taps(inp); if (state !== 'couch') return;
     if (P.length > 1 && P.every(p => p.ready) && P.some(p => p.kind !== 'robot')) begin();
@@ -46,14 +55,11 @@ const Couch = (() => {
   // ---------------- the race ----------------
   function start() {
     Sound.music(trackDef.theme); HAND_EASY = trackDef.id === 'charm'; ghosts = []; ghost = null; popups = []; parts = []; wakes = []; debris = []; sim = null; sceneRef = null; trail = [];
-    for (const p of P) { p.sim = createSim(track, tunedBike(BIKES[p.b])); p.sim.kid = p.as; Object.assign(p, { deb: [], bub: null, fin: 0, out: false, pulls: 0, off: 0, blink: 0, z: 1, scene: null, cam: null, stuck: 0, far: 0 }); }
-    count = 200; clock = 0; endAt = 0; limit = 0; z = 1; view = null; state = 'couchrun'; prev = {}; frameCams(true);
+    for (const p of P) { p.sim = createSim(track, tunedBike(BIKES[p.b])); p.sim.kid = p.as; Object.assign(p, { deb: [], bub: null, fin: 0, out: false, pulls: 0, off: 0, blink: 0, z: 1, scene: null, cam: null, late: 0, brain: p.kind === 'robot' ? Robots.make(RIDERS[p.r].id, tunedBike(BIKES[p.b])) : null }); }
+    count = 200; clock = 0; endAt = 0; limit = 0; z = 1; view = null; state = 'couchrun'; prev = {}; if (cup) cup.scored = false; frameCams(true);
   }
-  function robot(p) {   // a simple rider: gas, keep the bike lined up with the ground ahead, back off when the nose comes up
-    const s = p.sim, m = s.mid(), vx = s.p[0].x - s.p[0].px, ahead = m.x + 30 + vx * (s.airF > 3 ? 45 : 8), sl = Math.atan2(groundY(ahead + 30) - groundY(ahead - 30), 60), want = isFinite(sl) ? sl : 0.1, err = want - s.angle();
-    if (m.x > p.far + 25) { p.far = m.x; p.stuck = 0; } else p.stuck++;
-    const reset = p.stuck > 240; if (reset) { p.stuck = 0; p.far = -1e9; }
-    return { gas: err > 0.55 || (s.airF < 3 && s.speed > 14 * p.skill) ? 0 : 1, brake: err > 0.9 ? 0.6 : 0, lean: clamp(err * 1.5, -1, 1), reset };
+  function robot(p) {   // the thinking is in robots.js
+    const o = Robots.ride(p.brain, p.sim); if (p.brain.tow) { Robots.tow(p.brain, p.sim); p.deb = []; p.blink = 60; p.late = (p.late || 0) + 5; say(p, 'TOW TRUCK! +5s', '#ffd740', 90); } return o;
   }
   function run(inp) {
     if (Input.pressed('KeyG')) Depth.step(); if (Input.pressed('KeyV')) { flip(); frameCams(true); }
@@ -153,7 +159,7 @@ const Couch = (() => {
   }
   function bigPops() { const s = uiScale(); popups.forEach((p, i) => { ctx.globalAlpha = Math.min(1, p.life / p.max * 2.5); ctx.font = `bold ${Math.round(30 * p.size * s)}px monospace`; ctx.textAlign = 'center'; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(5,3,13,0.9)'; const y = H * 0.36 + i * 40 * s; ctx.strokeText(p.text, W / 2, y); ctx.fillStyle = p.col; ctx.fillText(p.text, W / 2, y); }); ctx.globalAlpha = 1; }
   const prog = p => clamp((p.sim.mid().x - M.start) / (M.finish - M.start), 0, 1);
-  function chip(p, x, y, w) { panel(x, y, w, 38, COL[p.i]); text('P' + (p.i + 1), x + 9, y + 25, 17, COL[p.i], 'left'); text(RIDERS[p.r].name + (p.as ? ' ★' : ''), x + 38, y + 16, 10, '#e0e0e0', 'left'); text((p.fin ? fmt(time(p)) : p.out ? 'OUT' : p.sim.faults + 'F') + (p.pulls && !p.fin ? ' +' + p.pulls * PULL + 's' : ''), x + 38, y + 31, 11, '#80deea', 'left'); text(nth(order().indexOf(p) + 1), x + w - 8, y + 25, 14, '#ffffff', 'right'); }
+  function chip(p, x, y, w) { panel(x, y, w, 38, COL[p.i]); text('P' + (p.i + 1), x + 9, y + 25, 17, COL[p.i], 'left'); text(RIDERS[p.r].name + (p.as ? ' ★' : ''), x + 38, y + 16, 10, '#e0e0e0', 'left'); text((p.fin ? fmt(time(p)) : p.out ? 'OUT' : p.sim.faults + 'F') + (extra(p) && !p.fin ? ' +' + extra(p) + 's' : ''), x + 38, y + 31, 11, '#80deea', 'left'); text(nth(order().indexOf(p) + 1), x + w - 8, y + 25, 14, '#ffffff', 'right'); }
   function hud() {
     const s = clamp(H / 560, 0.7, 1.25), w = (W - SAFE.l - SAFE.r) / s; ctx.save(); ctx.translate(SAFE.l, SAFE.t); ctx.scale(s, s);
     if (split) for (const p of P) { const g = pane(p); chip(p, g.x / s + 8, g.y / s + 8, Math.min(190, g.w / s - 16)); } else { const cw = Math.min(190, (w - 16) / P.length - 8); P.forEach((p, i) => chip(p, 8 + i * (cw + 8), 8, cw)); }
@@ -169,13 +175,13 @@ const Couch = (() => {
     const hit = (x, y, ww, hh, fn) => tap.push({ x: x * s + SAFE.l, y: y * s + SAFE.t, w: ww * s, h: hh * s, fn });
     const btn = (l, x, y, ww, hh, fn, hot) => { ctx.fillStyle = hot ? '#ff9100' : 'rgba(20,12,36,0.94)'; rr(x, y, ww, hh, 8); ctx.fill(); ctx.strokeStyle = hot ? '#ffd740' : '#5a4a7a'; ctx.lineWidth = 2; ctx.stroke(); text(l, x + ww / 2, y + hh / 2 + 5, Math.min(15, (ww - 8) / l.length / 0.61), hot ? '#120a00' : '#e0e0e0'); if (fn) hit(x, y, ww, hh, fn); };
     text('COUCH RACE', w / 2, 40, 28, '#ffd740'); btn('◀ BACK', 10, 12, 84, 36, () => { P = []; openScreen('title'); });
-    const cw = Math.min(230, (w - 50) / 4), x0 = (w - cw * 4 - 30) / 2, cy = 58, ch = Math.min(300, h - 190), hasTouch = P.some(p => p.kind === 'touch');
+    const cw = Math.min(230, (w - 50) / 4), x0 = (w - cw * 4 - 30) / 2, cy = 58, ch = Math.min(300, h - 178), hasTouch = P.some(p => p.kind === 'touch');
     for (let i = 0; i < MAXP; i++) {
       const p = P.find(q => q.i === i), x = x0 + i * (cw + 10); panel(x, cy, cw, ch, p ? COL[i] : '#5a4a7a'); const mx = x + cw / 2;
       if (!p) { text('PLAYER ' + (i + 1), mx, cy + ch * 0.4, 15, '#8a8fa8'); const l = Input.isTouch && !hasTouch ? 'TAP TO JOIN' : 'PRESS GAS'; text(l, mx, cy + ch * 0.4 + 24, 13, frame % 60 < 40 ? '#ffd740' : '#8a7a3a'); if (Input.isTouch && !hasTouch) hit(x, cy, cw, ch, () => join('touch', 'touch')); continue; }
       const r = RIDERS[p.r], b = BIKES[p.b]; text('P' + (i + 1), x + 10, cy + 22, 16, COL[i], 'left'); text(HOW[p.kind] || HOW.pad, x + cw - 10, cy + 20, 9, '#8a8fa8', 'right', false);
       drawPreviewRig(mx, cy + ch * 0.55, Math.min(1.15, cw / 150, ch / 230), r, b);
-      text(r.name, mx, cy + ch - 72, Math.min(15, (cw - 50) / r.name.length / 0.61), r.color); text(b.name + (p.as ? ' ★' : ''), mx, cy + ch - 54, 10, b.plastic);
+      text(r.name, mx, cy + ch - 72, Math.min(15, (cw - 50) / r.name.length / 0.61), r.color); text(b.name + (p.as ? ' ★' : ''), mx, cy + ch - 54, 10, b.plastic); if (p.kind === 'robot') { const nm = Robots.STYLE[r.id].name; text(nm, mx, cy + 38, Math.min(11, (cw - 14) / nm.length / 0.61), '#ffd740'); }
       const easy = p.kind === 'touch' || p.kind === 'robot';
       if (easy) { text('◀', x + 14, cy + ch - 70, 18, '#ffd740'); text('▶', x + cw - 14, cy + ch - 70, 18, '#ffd740'); hit(x, cy + ch * 0.3, cw / 2, ch * 0.7 - 46, () => rider(p, -1)); hit(mx, cy + ch * 0.3, cw / 2, ch * 0.7 - 46, () => rider(p, 1)); hit(x, cy, cw, ch * 0.3, () => bike(p)); }
       if (p.kind === 'robot') { p.ready = true; btn('REMOVE', x + 8, cy + ch - 42, cw - 16, 34, () => drop(p)); }
@@ -183,18 +189,26 @@ const Couch = (() => {
       else btn(p.ready ? 'READY!' : 'GAS = READY', x + 8, cy + ch - 42, cw - 16, 34, null, p.ready);
     }
     const by = cy + ch + 12, bh = 42, bw = Math.min(980, w - 20), bx = (w - bw) / 2, u = bw / 100;
-    btn('◀', bx, by, u * 5, bh, () => stepTrack(-1)); btn(trackDef.name, bx + u * 6, by, u * 20, bh, () => stepTrack(1)); btn('▶', bx + u * 27, by, u * 5, bh, () => stepTrack(1));
+    const cu = cupPick ? CUPS[cupPick - 1] : null, st = cu ? pickCup : stepTrack; btn('◀', bx, by, u * 5, bh, () => st(-1)); btn(cu ? cu.name : trackDef.name, bx + u * 6, by, u * 20, bh, () => st(1), !!cu); btn('▶', bx + u * 27, by, u * 5, bh, () => st(1));
+    const y2 = by + bh + 8; btn(cu ? 'MODE: CUP (4 RACES)' : 'MODE: SINGLE RACE', bx, y2, u * 32, bh, () => { cupPick = cupPick ? 0 : 1; if (cupPick) pickCup(0); }); btn('ROBOTS: ' + Robots.levelName, bx + u * 33.5, y2, u * 18, bh, () => Robots.step());
     btn('VIEW: ' + (split ? 'SPLIT SCREEN' : 'ONE CAMERA'), bx + u * 33.5, by, u * 18, bh, flip); btn('DEPTH: ' + Depth.name, bx + u * 53, by, u * 16, bh, () => Depth.step()); btn('+ ROBOT', bx + u * 70.5, by, u * 12, bh, () => join('bot' + ++robots, 'robot')); btn('START ➜', bx + u * 84, by, u * 16, bh, begin, P.length > 1);
-    text('LEAN = rider · BRAKE = bike · CHECKPOINT = kid assist ★ · GAS = ready', w / 2, by + bh + 20, 11, '#d0c8e8', 'center', false); if (h - by - bh > 44) text('keyboard: T track · V view · G depth · B robot · ENTER start', w / 2, by + bh + 37, 10, '#a098b8', 'center', false);
+    text('LEAN rider · BRAKE bike · CHECKPOINT kid assist ★ · GAS ready', bx + u * 76.5, y2 + 18, 10, '#d0c8e8', 'center', false); text('keys: T track · C cup · V view · G depth · B robot · R skill · ENTER', bx + u * 76.5, y2 + 34, 9, '#a098b8', 'center', false);
     ctx.restore();
   }
-  function finish() { const o = order(); if (o[0] && o[0].fin) o[0].wins++; Sound.engine(0, 0, false, false, false); openScreen('couchend'); menuLock = frame + 50; }
-  function drawEnd(x, y, w, h) { const lh = Math.min(28, (h - 16) / 4); order().forEach((p, i) => { const ly = y + 6 + lh * (i + 0.8), z = lh * 0.6; text(nth(i + 1), x + 20, ly, z, '#ffd740', 'left'); text('P' + (p.i + 1) + ' ' + RIDERS[p.r].name, x + 76, ly, z, COL[p.i], 'left'); text(p.fin ? fmt(time(p)) + (p.pulls ? ' (+' + p.pulls * PULL + 's)' : '') : 'DID NOT FINISH', x + w * 0.76, ly, z * 0.9, '#e0e0e0', 'right'); text(p.wins + (p.wins === 1 ? ' WIN' : ' WINS'), x + w - 18, ly, z * 0.85, '#76ff03', 'right'); }); }
-  const toLobby = () => { for (const p of P) p.ready = p.kind === 'robot'; prev = {}; Sound.engine(0, 0, false, false, false); state = 'couch'; };
+  function finish() { const o = order(); if (o[0] && o[0].fin) o[0].wins++; if (cup && !cup.scored) { cup.scored = true; o.forEach((p, i) => { p.got = p.fin ? PTS[i] || 1 : 0; p.pts += p.got; }); } Sound.engine(0, 0, false, false, false); openScreen(cup ? 'couchcup' : 'couchend'); menuLock = frame + 50; }
+  function drawEnd(x, y, w, h) { const lh = Math.min(28, (h - 16) / 4); order().forEach((p, i) => { const ly = y + 6 + lh * (i + 0.8), z = lh * 0.6; text(nth(i + 1), x + 20, ly, z, '#ffd740', 'left'); text('P' + (p.i + 1) + ' ' + RIDERS[p.r].name, x + 76, ly, z, COL[p.i], 'left'); text(p.fin ? fmt(time(p)) + (extra(p) ? ' (+' + p.pulls * PULL + 's)' : '') : 'DID NOT FINISH', x + w * 0.76, ly, z * 0.9, '#e0e0e0', 'right'); text(p.wins + (p.wins === 1 ? ' WIN' : ' WINS'), x + w - 18, ly, z * 0.85, '#76ff03', 'right'); }); }
+  function drawCup(x, y, w, h) {   // points table; after the last race, the podium
+    const last = cup.n >= cup.c.ids.length - 1, a = standings(), lh = Math.min(27, (h - 34) / 4);
+    text(last ? '★ ' + RIDERS[a[0].r].name + ' WINS THE ' + cup.c.name + ' ★' : 'RACE ' + (cup.n + 1) + ' OF ' + cup.c.ids.length + ' DONE · NEXT: ' + TRACKS.find(t => t.id === cup.c.ids[cup.n + 1]).name, x + w / 2, y + 22, 14, last ? '#76ff03' : '#ffd740');
+    a.forEach((p, i) => { const ly = y + 28 + lh * (i + 0.8), z = lh * 0.6; text(nth(i + 1), x + 18, ly, z, '#ffd740', 'left'); text('P' + (p.i + 1) + ' ' + RIDERS[p.r].name + (p.kind === 'robot' ? '' : ' ●'), x + 70, ly, z, COL[p.i], 'left'); text((p.fin ? fmt(time(p)) : 'DNF') + '  +' + (p.got || 0), x + w * 0.74, ly, z * 0.85, '#b0bec5', 'right', false); text(p.pts + ' PTS', x + w - 18, ly, z, '#76ff03', 'right'); });
+  }
+  const nextRace = () => { cup.n++; cupTrack(); start(); };
+  const toLobby = () => { cup = null; for (const p of P) p.ready = p.kind === 'robot'; prev = {}; Sound.engine(0, 0, false, false, false); state = 'couch'; };
   Object.assign(SCREENS, {
     couchpause: () => ({ title: 'PAUSED', back: () => { state = 'couchrun'; }, rows: [{ label: 'RESUME', ok: () => { state = 'couchrun'; } }, { label: 'RESTART', ok: start }, { label: () => 'DEPTH: ' + Depth.name + '  ◀ ▶', left: () => Depth.step(-1), right: () => Depth.step(1), ok: () => Depth.step(), halves: true }, { label: () => 'VIEW: ' + (split ? 'SPLIT SCREEN' : 'ONE CAMERA'), ok: () => { flip(); frameCams(true); } }, { label: 'LOBBY', ok: toLobby }] }),
+    couchcup: () => ({ title: cup.c.name, compact: true, preview: drawCup, rows: [ ...(cup.n < cup.c.ids.length - 1 ? [{ label: 'NEXT RACE ➜', ok: nextRace }] : [{ label: 'RACE THE CUP AGAIN', ok: () => { cupPick = CUPS.indexOf(cup.c) + 1; begin(); } }]), { label: 'LOBBY', ok: toLobby }] }),
     couchend: () => ({ title: trackDef.name, compact: true, preview: drawEnd, rows: [{ label: 'REMATCH ➜', ok: start }, { label: 'NEXT TRACK ➜', ok: () => { stepTrack(1); start(); } }, { label: () => 'VIEW: ' + (split ? 'SPLIT SCREEN' : 'ONE CAMERA'), ok: () => { flip(); frameCams(true); } }, { label: 'LOBBY', ok: toLobby }] })
   });
-  return { get on() { return state.startsWith('couch'); }, get shot() { return shot; }, get P() { return P; }, get split() { return split; }, get view() { return view; }, get count() { return count; }, open, join, start, flip, riders, render, order,
+  return { get on() { return state.startsWith('couch'); }, get shot() { return shot; }, get P() { return P; }, get split() { return split; }, get view() { return view; }, get count() { return count; }, open, join, start, flip, pickCup, begin, get cup() { return cup; }, riders, render, order,
     update(inp) { if (state === 'couch') lobby(inp); else if (state === 'couchrun') run(inp); else menuUpdate(inp); } };
 })();

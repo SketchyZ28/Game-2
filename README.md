@@ -58,7 +58,9 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - `js/riders.js` — riders and bikes (stats 1–5) and how they're drawn
 - `js/scenery.js` — background themes and the ground
 - `js/depth.js` — the 2.5D look (drawing only; the ground line in the levels is the back edge of the track)
-- `js/couch.js` — COUCH RACE: up to 4 on one screen, robots
+- `js/couch.js` — COUCH RACE: up to 4 on one screen, cups
+- `js/robots.js` — how the robots think, their personalities and the three skill levels
+- `js/runcode.js` — a ride as a text code (COPY RUN CODE on the results, WATCH A RUN CODE under GHOSTS & REPLAYS)
 - `js/race.js` — RACE FRIENDS: lobby, countdown, live riders, results
 - `js/input.js` — keyboard, touch, controllers, button setup
 - `js/scores.js` — leaderboard rules (the same file goes in every game)
