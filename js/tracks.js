@@ -502,6 +502,30 @@ function buildWidowmaker() {
   b.cp(); b.slope(1900, 1080, 'grass').flat(240, 'dirt').ramp(220, -80, 'dirt').slope(520, 300, 'dirt').flat(200, 'dirt');                    // and all the way back down in one go
   return b.finish(900, 'dirt');
 }
+function buildRedline() {
+  // a night drag strip through the city: long straights, speed traps, and jumps that go further the faster you hit them
+  const b = makeTrackBuilder(), trap = () => { b.sign('SPEED TRAP', 'SMILE ➜'); (b.M.traps = b.M.traps || []).push({ x: b.x, y: b.y }); return b; };
+  const table = (gap, h) => b.ramp(150, -h, 'hwy').flat(gap, 'hwy').slope(260, h, 'hwy');                     // clear the top if you're quick enough
+  b.flat(480, 'hwy').sign('REDLINE', 'HOLD IT FLAT ➜').flat(2300, 'hwy'); trap().flat(300, 'hwy'); b.cp();
+  table(240, 40).flat(1300, 'hwy'); table(360, 46).flat(1500, 'hwy'); b.cp(12);
+  b.slope(520, -150, 'hwy').flat(700, 'hwy').ramp(150, -44, 'hwy').gap(150, 420, 80, false, true).flat(1700, 'hwy'); trap().flat(200, 'hwy'); b.cp();   // up onto the flyover, over the missing span
+  b.hills(1500, 24, 2, 'hwy').flat(600, 'hwy'); table(460, 52).flat(900, 'hwy').slope(620, 170, 'street').flat(300, 'street'); b.cp(14);
+  b.sign('LAST STOPLIGHT', 'FINAL PULL ➜').flat(3700, 'street'); trap().flat(260, 'street');
+  return b.finish(1300, 'street');
+}
+function buildFurnace() {
+  // long smooth climbs that only care about one thing: how hard it pulls. No ledges, no tricks. Keep a turbo spooled, save the bottle for the end
+  const b = makeTrackBuilder(), climb = (len, deg, t = 'rock') => b.straight(len, -len * Math.tan(deg * Math.PI / 180), t);
+  const run = (len, t = 'dirt') => b.flat(len, t), down = (len, dy) => b.flat(180, 'rock').slope(len, dy, 'dirt');
+  b.flat(480, 'road').sign('THE FURNACE', 'BRING HORSEPOWER ➜').flat(400, 'dirt');
+  climb(620, 26); down(560, 240); run(420); b.cp();                                                    // warm-up
+  climb(760, 31); down(700, 390); run(460); b.cp();
+  climb(420, 30); run(170, 'rock'); climb(420, 31); run(170, 'rock'); climb(420, 32); down(900, 640); run(480); b.cp();   // three pitches with hardly any run-up: pure pull
+  b.sign('THE CHIMNEY', 'DO NOT LIFT ➜').flat(300, 'dirt'); climb(980, 32); down(860, 500); run(520); b.cp();
+  b.sign('THE FURNACE', 'EVERYTHING IT HAS ➜').flat(300, 'dirt'); climb(500, 30); run(220, 'rock'); climb(620, 32); run(220, 'rock'); climb(420, 34); b.flat(420, 'rock');
+  b.cp(); b.slope(2600, 900, 'dirt').flat(400, 'dirt').hills(900, 14, 2, 'dirt').flat(200, 'dirt');
+  return b.finish(900, 'dirt');
+}
 function buildFrostbitePass() {
   // snow grips almost like dirt; the blue ice doesn't: no traction to climb, no brakes to stop
   const b = makeTrackBuilder();
@@ -566,6 +590,8 @@ const TRACKS = [
   { id: 'mega', name: 'MEGA RAMP', sub: 'HARD · THE TOWER · QUARTER PIPES · MEGA GAPS', theme: 'sunset', build: buildMegaRamp, gold: 1740, silver: 2160, rev: 2 },
   { id: 'rattler', name: 'THE RATTLER', sub: 'HARD · DESERT WHOOPS · LEDGES · FLAT LANDINGS · BRING LONG TRAVEL', theme: 'sunset', build: buildRattler, gold: 1800, silver: 2400 },
   { id: 'widow', name: 'WIDOWMAKER', sub: 'HARD · HILL CLIMBS · ROCK STEPS · BRING A LONG SWINGARM', theme: 'tropic', build: buildWidowmaker, gold: 1920, silver: 2520 },
+  { id: 'redline', name: 'REDLINE', sub: 'MEDIUM · NIGHT DRAG STRIP · SPEED TRAPS · ALL ABOUT TOP SPEED', theme: 'city', build: buildRedline, gold: 1800, silver: 2400 },
+  { id: 'furnace', name: 'THE FURNACE', sub: 'HARD · LONG STEEP CLIMBS · ALL ABOUT PULLING POWER', theme: 'sunset', build: buildFurnace, gold: 1740, silver: 2400 },
   { id: 'jet', name: 'JETPACK JUNGLE', sub: 'SECRET · FIND THE JETPACK', theme: 'tropic', build: buildJetpackJungle, gold: 1050, silver: 1380 },
   { id: 'flips', name: 'FLIP SCHOOL', sub: 'PRACTICE · FLIPS & LANDINGS', theme: 'tropic', build: buildFlipSchool, gold: 0, silver: 0, mode: 'flips' },
   { id: 'wheelie', name: 'WHEELIE PARK', sub: 'PRACTICE · WHEELIES & TABLETOPS', theme: 'tropic', build: buildWheeliePark, gold: 0, silver: 0, mode: 'wheelie' }

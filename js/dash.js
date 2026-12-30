@@ -21,6 +21,12 @@ const Dash = (() => {
     get on() { return mode > 0 && W >= 560; },
     reset() { hist = []; needle = 0; P = { gas: 0, brake: 0, lean: 0 }; },
     feed(p) { P = p; hist.push([p.gas, p.brake]); if (hist.length > N) hist.shift(); },
+    // turbo boost and what's left in the bottle: only on bikes that have them
+    engine(w, h) {
+      const e = sim.bike.eng; if (!e || !(e.turbo || e.nos)) return; const rows = []; if (e.turbo) rows.push(['BOOST', sim.boost, sim.boost > 0.85 ? '#ff9100' : '#ffd740', (sim.boost * 14).toFixed(0) + ' PSI']); if (e.nos) rows.push([e.elec ? 'BOOST' : 'NOS', sim.nos / sim.NOS_MAX, sim.nosOn ? '#ffffff' : '#40c4ff', sim.nos ? (sim.nos / 60).toFixed(1) + 's' : 'EMPTY']);
+      const touch = Input.usedTouch || Input.tilt.on, X = this.on ? w / 2 + 106 : 10, Y = this.on ? h - (touch ? 70 : 34) - 40 : 126 + (Shop.on ? 66 : 28), W2 = 104; ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(X, Y, W2, rows.length * 27 + 8, 8); ctx.fill();
+      rows.forEach(([n, v, col, t], i) => { const y = Y + 14 + i * 27; text(n, X + 8, y, 9, '#8a8fa8', 'left'); text(t, X + W2 - 8, y, 9, col, 'right'); ctx.fillStyle = '#2a2140'; rr(X + 8, y + 4, W2 - 16, 7, 3); ctx.fill(); if (v > 0.02) { ctx.fillStyle = col; rr(X + 8, y + 4, Math.max(6, (W2 - 16) * clamp(v, 0, 1)), 7, 3); ctx.fill(); } });
+    },
     draw(w, h) {   // w, h: the screen in HUD units
       const trace = mode === 2, R = 46, cx = w / 2, touch = Input.usedTouch || Input.tilt.on, cy = h - R - (touch ? 70 : 34), v = speed(sim.speed), rev = clamp(sim.rev, 0, 1);
       needle += (v - needle) * 0.25;

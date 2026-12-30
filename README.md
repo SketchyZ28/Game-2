@@ -47,13 +47,16 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - Every rider's best run rides along as a ghost (GHOSTS option on the bike screen).
 
 ## Arcade mode
-20 stages from First Ride to The Gauntlet. Beat one and the next unlocks, and some stages win you a part for your bike (`PRIZES` in `js/arcade.js`). GOAL sets what counts: just finish, silver or better (the default), or gold only. RIDE ANY TRACK still has everything open. The order is in `js/arcade.js`.
+22 stages from First Ride to The Gauntlet. Beat one and the next unlocks, and some stages win you a part for your bike (`PRIZES` in `js/arcade.js`). GOAL sets what counts: just finish, silver or better (the default), or gold only. RIDE ANY TRACK still has everything open. The order is in `js/arcade.js`.
 
 ## Dashboard
 A speedometer with a rev ring, plus gas, brake and lean. SETTINGS > DASHBOARD has MPH or KM/H, a scrolling input trace, and the old SIMPLE boxes.
 
 ## Workshop
 Chassis parts for every bike: long-travel fork and shock (the Zip MX gets a full-size fork), a +2 / +4 / +6 in swingarm, and rake up to 3° slacker or steeper. The bench shows rake, wheelbase, trail, travel and a 10 ft drop test, stock against yours. On the test track, **T**, **SELECT** or a tap on the label swaps between stock and your parts while you ride, and your other run rides along as a ghost. **MY PARTS** on the bike screen rides them on any track, with their own times and ghosts; in Couch Race the bike button steps through stock and + PARTS. Everything is open there and won one at a time in Arcade. Online is stock only.
+
+## Engine parts
+Gas bikes: air filter, race exhaust, cam, turbo (takes about a second to spool), nitrous (3 seconds a run). The Zip MX: battery (36 / 48 / 72 / 96 V) sets top speed, motor (650 to 5000 W) sets pull, and each limits the other; calibrated so 72 V + 5 kW does 56 mph. Nitrous / boost: right bumper, SPACE / N / SHIFT, or the button above GAS. In Couch Race: E, full stop, O. The dyno chart is in the workshop's ENGINE screen. Tracks for it: Redline (top speed) and The Furnace (pull).
 
 ## Couch race
 1 to 4 players on one screen, with robots for empty seats. Every controller, three sets of keys (WASD+Q, arrows+/, IJKL+U) and the touch screen each get a rider. One camera or split screen. TRACK DEPTH is in SETTINGS.

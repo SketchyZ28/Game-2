@@ -35,7 +35,7 @@ function simView(sim) {
   sim.handT = hold ? Math.min(45, (sim.handT || 0) + 1) : Math.max(0, (sim.handT || 0) - (up > 0.2 ? 0.7 : 3));
   return { R: { x: R.x, y: R.y }, F: { x: F.x, y: F.y }, O: { x: f.ox, y: f.oy }, a: sim.angle(), spin: [sim.spin[0], sim.spin[1]], body: sim.body, speed: sim.speed,
     air: !sim.contact[0] && !sim.contact[1], airF: sim.airF, gas: sim.gas && !sim.crashed ? 1 : 0, crashed: !!sim.crashed, comp: sim.comp, jet: sim.jet > 0, jetOn: sim.jetOn,
-    brake: sim.brakeIn || 0, up, hand: clamp(((sim.handT || 0) - 25) / 12, 0, 1) };
+    brake: sim.brakeIn || 0, boost: sim.boost || 0, nos: sim.nosOn, up, hand: clamp(((sim.handT || 0) - 25) / 12, 0, 1) };
 }
 // on the 12 o'clock levels (Wheelie Park, Charm City) the hand comes off the bars sooner: a wheelie past ~30 degrees
 // held for about 0.4 s. Elsewhere only way up high (~71 degrees).
@@ -213,7 +213,7 @@ function drawExhaust(st, race, fire, can) {   // can: just the race muffler, whi
     pipe(4.4 + 2 * THIN, edge); pipe(4.4, heat); ctx.save(); ctx.translate(-0.3, -0.9); pipe(0.8, 'rgba(255,255,255,0.45)'); ctx.restore();
     ctx.strokeStyle = 'rgba(30,24,40,0.55)'; ctx.lineWidth = 0.5; for (const [px, py, qx, qy] of [[11.9, -17.5, 9.9, -13.8], [2.6, -12.6, 1.8, -8.2], [-6.6, -15.6, -9, -11.9], [-14.5, -23.4, -17, -20]]) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(qx, qy); ctx.stroke(); }   // weld beads
   }
-  if (fire && (can || (st === 'rocket' && !race))) { const f = 5 + Math.random() * 7; for (const [k, w, c] of [[1, 2.4, 'rgba(255,145,0,0.85)'], [0.55, 1.5, race ? 'rgba(130,200,255,0.95)' : 'rgba(255,235,59,0.9)']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-43.4, -32.8 - w); ctx.quadraticCurveTo(-44 - f * k * 0.5, -33.4 - w, -44 - f * k, -33 - f * 0.22 * k); ctx.quadraticCurveTo(-44 - f * k * 0.5, -32 + w * 0.6, -43, -32.8 + w); ctx.closePath(); ctx.fill(); } }
+  if (fire && (can || !race && (st === 'rocket' || fire === 2))) { const f = (5 + Math.random() * 7) * (fire === 2 ? 2.6 : 1); for (const [k, w, c] of [[1, 2.4, 'rgba(255,145,0,0.85)'], [0.55, 1.5, race || fire === 2 ? 'rgba(130,200,255,0.95)' : 'rgba(255,235,59,0.9)']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-43.4, -32.8 - w); ctx.quadraticCurveTo(-44 - f * k * 0.5, -33.4 - w, -44 - f * k, -33 - f * 0.22 * k); ctx.quadraticCurveTo(-44 - f * k * 0.5, -32 + w * 0.6, -43, -32.8 + w); ctx.closePath(); ctx.fill(); } }
 }
 
 function raceCan(big, edge) {
@@ -262,8 +262,14 @@ function drawRigIn(v, rider, bike, t, opts) {
   ctx.restore();
   servo(-3, -12, 3.5, '#607d8b');
   // exhaust (electric: a battery box instead)
-  if (st !== 'electric') drawExhaust(st, bike.pipe === 'race', v.gas && !opts.ghost, false);
-  else { rr(-16, -26, 26, 16, 3); ctx.fillStyle = '#212121'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.stroke(); ctx.fillStyle = v.gas ? '#76ff03' : '#33691e'; ctx.fillRect(-12, -21, 4, 6); ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.moveTo(2, -24); ctx.lineTo(-2, -17); ctx.lineTo(1, -17); ctx.lineTo(-1, -12); ctx.lineTo(4, -19); ctx.lineTo(1, -19); ctx.closePath(); ctx.fill(); }
+  if (st !== 'electric') drawExhaust(st, bike.pipe === 'race', v.gas && !opts.ghost && (v.nos ? 2 : 1), false);
+  const en = bike.eng;
+  if (en && en.turbo) {   // the turbo: a snail on the front of the engine, glowing as it spools
+    const hot = clamp(v.boost || 0, 0, 1); ctx.save(); ctx.translate(9.5, -10); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.fillStyle = '#aab5bc'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, 7); ctx.fill(); ctx.stroke(); capsule(1, -4.6, -6, -7, 2.6, '#c5ced4');
+    ctx.fillStyle = `rgb(${90 + hot * 165},${70 + hot * 50},${60 - hot * 30})`; ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, 7); ctx.fill(); ctx.rotate(t * (0.1 + hot * 0.9)); ctx.strokeStyle = '#2b3036'; ctx.lineWidth = 0.7; for (let k = 0; k < 6; k++) { ctx.rotate(Math.PI / 3); ctx.beginPath(); ctx.moveTo(0.8, 0); ctx.quadraticCurveTo(2.2, 0.4, 3.1, 1.4); ctx.stroke(); } ctx.fillStyle = '#dfe6ea'; ctx.beginPath(); ctx.arc(0, 0, 0.9, 0, 7); ctx.fill(); ctx.restore(); }
+  if (st === 'electric') { const V = en ? en.volt || 0 : 0, Wt = en ? en.watt || 0 : 0;
+    if (Wt) { ctx.fillStyle = '#c4ccd1'; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.beginPath(); ctx.arc(-4, -9.5, 4.6 + Wt * 0.9, 0, 7); ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#6d7880'; ctx.lineWidth = 0.7; for (let k = 0; k < 10; k++) { const a = k * 0.628 + t * 0.02 * (v.speed || 0); ctx.beginPath(); ctx.moveTo(-4 + Math.cos(a) * 2.4, -9.5 + Math.sin(a) * 2.4); ctx.lineTo(-4 + Math.cos(a) * (3.8 + Wt * 0.9), -9.5 + Math.sin(a) * (3.8 + Wt * 0.9)); ctx.stroke(); } ctx.fillStyle = '#ff9100'; ctx.beginPath(); ctx.arc(-4, -9.5, 1.5, 0, 7); ctx.fill(); }   // a bigger brushless motor
+    rr(-16, -26, 26, 16, 3); ctx.fillStyle = ['#212121', '#17344a', '#123a6b', '#4a1470'][V]; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.stroke(); ctx.fillStyle = v.gas ? '#76ff03' : '#33691e'; ctx.fillRect(-12, -21, 4, 6); ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.moveTo(2, -24); ctx.lineTo(-2, -17); ctx.lineTo(1, -17); ctx.lineTo(-1, -12); ctx.lineTo(4, -19); ctx.lineTo(1, -19); ctx.closePath(); ctx.fill(); }
   // frame + forks
   const fw = st === 'electric' ? 3 : 4;
   capsule(-8, -14, 20, -32, fw, '#455a64'); capsule(-26, -30, 20, -32, fw, '#455a64'); capsule(-8, -14, -26, -30, fw - 0.5, '#455a64');
@@ -317,8 +323,9 @@ function drawRigIn(v, rider, bike, t, opts) {
   ctx.beginPath(); ctx.moveTo(-15, -31.4); ctx.lineTo(-26, -30.6); ctx.quadraticCurveTo(-32, -29.8, -36.6, -28.2); ctx.quadraticCurveTo(-37.4, -27.4, -36, -27); ctx.lineTo(-26.6, -23.8); ctx.quadraticCurveTo(-21, -23.6, -18.4, -25.6); ctx.closePath(); ctx.fill(); ctx.stroke();   // side panel
   const tail = () => { ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.beginPath(); ctx.moveTo(-24, -31); ctx.lineTo(-30, -36.6); ctx.quadraticCurveTo(-42, -37.6, -52.6, -40.6); ctx.quadraticCurveTo(-54, -40.6, -53.2, -39.5); ctx.quadraticCurveTo(-44, -35.2, -34, -34); ctx.closePath(); ctx.fill(); ctx.stroke(); };   // slim, sweeping up
   ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.moveTo(-20.4, -29.8); ctx.lineTo(-30.6, -28.6); ctx.lineTo(-26.4, -25.4); ctx.lineTo(-21.4, -25.6); ctx.closePath(); ctx.fill();   // number panel
-  if (bike.pipe === 'race' && st !== 'electric') drawExhaust(st, true, v.gas && !opts.ghost, true);
+  if (bike.pipe === 'race' && st !== 'electric') drawExhaust(st, true, v.gas && !opts.ghost && (v.nos ? 2 : 1), true);
   tail();
+  if (bike.eng && bike.eng.nos && st !== 'electric') { const y = st === 'goat' ? -45.6 : -40.4; capsule(-35, y + 0.6, -45, y - 1, 4, '#2478e5'); capsule(-46.6, y - 1.3, -47.6, y - 1.5, 1.6, '#cfd8dc'); ctx.fillStyle = '#fff'; ctx.fillRect(-42, y - 1.6, 4, 1.6); }   // the bottle, strapped to the tail
   // racing stripe on the tank in the rider's colour
   ctx.strokeStyle = neon; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-3, -29); ctx.quadraticCurveTo(6, -37, 15, -32); ctx.stroke();
   { const low = st === 'electric' ? -15 : -11, path = p => { ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); };   // the shroud, over the tank (the electric's is shorter: it cools the battery)

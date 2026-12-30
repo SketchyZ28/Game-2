@@ -1,15 +1,17 @@
 // =========================================================
-// ARCADE.JS - arcade mode: 20 stages, easy to brutal. Beat a stage and the next one unlocks, and some of them win you a part (PRIZES).
+// ARCADE.JS - arcade mode: 22 stages, easy to brutal. Beat a stage and the next one unlocks, and some of them win you a part (PRIZES).
 // Kept apart from everything else: RIDE, couch and online still have every track open, and old medals don't count here.
 // To change the order, or add a new track to it, edit ORDER.
 // =========================================================
 const Arcade = (() => {
-  const ORDER = ['first', 'palm', 'water', 'terrace', 'rock', 'kelingking', 'charm', 'frost', 'moon', 'coast', 'doubles', 'drop', 'rattler', 'skip', 'jet', 'bigair', 'mega', 'tiers', 'widow', 'gauntlet'];
-  const PRIZES = [[2, 'fork', 1, 'LONG-TRAVEL FORK'], [4, 'arm', 2, '+2 IN SWINGARM'], [6, 'shock', 1, 'LONG-TRAVEL SHOCK'], [8, 'rake', 1, 'ADJUSTABLE RAKE'], [10, 'arm', 4, '+4 IN SWINGARM'], [13, 'arm', 6, '+6 IN SWINGARM']];   // [stages beaten, part, how much, name]
+  const ORDER = ['first', 'palm', 'water', 'terrace', 'rock', 'kelingking', 'charm', 'frost', 'moon', 'redline', 'coast', 'doubles', 'drop', 'rattler', 'furnace', 'skip', 'jet', 'bigair', 'mega', 'tiers', 'widow', 'gauntlet'];
+  // [stages beaten, part, how much, name]. The electric bike gets volts and watts instead of the engine parts
+  const PRIZES = [[2, 'fork', 1, 'LONG-TRAVEL FORK'], [3, 'filter', 1, 'AIR FILTER (ZIP: 48 V)'], [4, 'arm', 2, '+2 IN SWINGARM'], [5, 'exh', 1, 'RACE EXHAUST (ZIP: 1500 W)'], [6, 'shock', 1, 'LONG-TRAVEL SHOCK'], [8, 'rake', 1, 'ADJUSTABLE RAKE'], [9, 'cam', 1, 'CAM (ZIP: 72 V, 3000 W)'], [10, 'arm', 4, '+4 IN SWINGARM'], [12, 'arm', 6, '+6 IN SWINGARM'], [14, 'turbo', 1, 'TURBO (ZIP: 96 V, 5000 W)'], [18, 'nos', 1, 'NITROUS']];
   const RANK = { BRONZE: 1, SILVER: 2, GOLD: 3 }, COL = ['#5a4a7a', '#d4884a', '#cfd8dc', '#ffd740'], GOALS = ['', 'JUST FINISH', 'SILVER OR BETTER', 'GOLD ONLY'];
-  const fresh = () => ({ open: 1, goal: 2, medals: {}, v: 2 });
-  let S = Object.assign(fresh(), { v: 1 }, Store.get('arcade', { v: 2 })), on = false, at = 0;
-  if (S.v < 2) { for (const id of ['rattler', 'widow']) if (S.open > ORDER.indexOf(id)) S.open++; S.v = 2; Store.set('arcade', S); }   // two stages were added in the middle: nobody loses a stage they had opened
+  const fresh = () => ({ open: 1, goal: 2, medals: {}, v: 3 });
+  let S = Object.assign(fresh(), { v: 1 }, Store.get('arcade', { v: 3 })), on = false, at = 0;
+  for (const [v, id] of [[3, 'redline'], [2, 'rattler'], [3, 'furnace'], [2, 'widow']]) if (S.v < v && S.open > ORDER.indexOf(id)) S.open++;   // stages added in the middle later on: nobody loses one they had opened
+  if (S.v < 3) { S.v = 3; Store.set('arcade', S); }
   const def = i => TRACKS.find(t => t.id === ORDER[i]), medal = i => S.medals[ORDER[i]] || 0, beaten = i => i < S.open - 1 || (i === S.open - 1 && medal(i) >= S.goal);
   const champ = () => S.open === ORDER.length && beaten(ORDER.length - 1), save = () => Store.set('arcade', S);
   const count = () => S.open - 1 + (champ() ? 1 : 0), prizeAt = i => PRIZES.find(p => p[0] === i + 1);
@@ -22,7 +24,7 @@ const Arcade = (() => {
   const play = () => { if (at >= S.open) { addPop('LOCKED! BEAT STAGE ' + S.open + ' FIRST', '#ff8a65', 90, 0.9); Sound.blip(160, 0.2, 'sawtooth'); return; } openScreen('rider'); };
   function lock(x, y, k, col) { ctx.strokeStyle = col; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.arc(x, y - 5 * k, 6 * k, Math.PI, 0); ctx.stroke(); ctx.fillStyle = col; rr(x - 10 * k, y - 5 * k, 20 * k, 15 * k, 3 * k); ctx.fill(); ctx.fillStyle = '#120a00'; ctx.beginPath(); ctx.arc(x, y + 2 * k, 2.4 * k, 0, 7); ctx.fill(); }
   return {
-    won() { const w = { fork: 0, shock: 0, arm: 0, rake: 0 }; for (const [n, k, v] of PRIZES) if (count() >= n) w[k] = Math.max(w[k], v); return w; },
+    won() { const w = { fork: 0, shock: 0, arm: 0, rake: 0, filter: 0, exh: 0, cam: 0, turbo: 0, nos: 0 }; for (const [n, k, v] of PRIZES) if (count() >= n) w[k] = Math.max(w[k], v); w.volt = w.filter + w.cam + w.turbo; w.watt = w.exh + w.cam + w.turbo; return w; },
     stageFor: k => PRIZES.find(p => p[1] === k)[0],
     get on() { return on; }, off() { on = false; }, get S() { return S; }, ORDER,
     open() { on = true; go(S.open - 1); openScreen('arcade'); },

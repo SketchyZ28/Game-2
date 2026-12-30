@@ -199,7 +199,27 @@ function createSim(track, bike) {
   // slowing it (letting off = engine braking, or the brake) rotates it nose-DOWN. Only the CHANGE in
   // wheel speed does it: at the rev limiter, or once the wheel has stopped, there's no more effect.
   const ELEC = bike.style === 'electric';
-  const W_LIMIT = MAXV / WR * 1.3;                        // rev limiter (wheel speed, per substep)
+  // ENGINE PARTS (js/shop.js): bike.eng = { filter, exh, cam, turbo, nos }, each 0 or 1. r = how close to top speed the rear wheel is (0..1).
+  // EP = how hard it pulls, ET = how fast it can go, both compared with stock. No bike.eng: both are exactly 1.
+  //   filter: a little more everywhere · exhaust: fills in the middle · cam: weak down low, strong up top · turbo: nothing until it spools, then a shove
+  const EN = bike.eng || null; let EP = 1, ET = 1;
+  const sm = (v, a, b) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+  // ELECTRIC: { elec, volt 0..3, watt 0..3, nos }. Volts decide how fast the motor can spin, watts how hard it pulls, and each needs the other:
+  // the battery can only feed so many amps, and a small motor runs out of power before it reaches a big battery's top speed.
+  // Set by a real bike: Sketchy's 72 V, 5 kW mini does 56 mph, and so does this one.
+  const VOLT = EN && EN.elec ? [36, 48, 72, 96][EN.volt || 0] : 0, WATT = VOLT ? Math.min([650, 1500, 3000, 5000][EN.watt || 0], VOLT * 70) : 0;
+  const along = (v, t) => { for (let i = 1; i < t.length; i++) if (v <= t[i][0]) { const [x0, y0] = t[i - 1], [x1, y1] = t[i]; return y0 + (y1 - y0) * (v - x0) / (x1 - x0); } return t[t.length - 1][1]; };
+  const ETOP = VOLT ? Math.min([1, 1.15, 1.447, 1.74][EN.volt || 0], along(WATT, [[650, 1.06], [1500, 1.2], [3000, 1.38], [5000, 1.76]])) : 1, EPULL = VOLT ? 1 + 0.6 * Math.log(WATT / 650) / Math.log(5000 / 650) : 1;
+  const pull = (r, boost, nos) => !EN ? 1 : VOLT ? EPULL * (EN.volt || EN.watt ? 1 - 0.3 * sm(r / ETOP, 0.7, 1) : 1) * (nos ? 1.3 : 1) : (1 + 0.06 * EN.filter) * (1 + 0.12 * EN.exh * sm(r, 0.1, 0.45) * (1 - 0.45 * sm(r, 0.6, 1))) * (EN.cam ? 0.94 + 0.24 * sm(r, 0.3, 0.75) : 1) * (EN.turbo ? 0.97 + 0.33 * boost : 1) * (nos ? 1.45 : 1);
+  const top = (boost, nos) => !EN ? 1 : VOLT ? ETOP * (nos ? 1.12 : 1) : (1 + 0.02 * EN.filter) * (1 + 0.05 * EN.exh) * (1 + 0.1 * EN.cam) * (1 + 0.18 * EN.turbo * boost) * (nos ? 1.2 : 1);
+  const NOS_MAX = 180;   // three seconds in the bottle
+  function engineStep(inp) {
+    if (!EN) return; const r = Math.min(1.2, Math.abs(S.spinV[0]) * WR / MAXV), on = !S.crashed && !S.finished;
+    if (EN.turbo) { const want = on && inp.gas > 0.5 ? 0.15 + 0.85 * sm(r, 0.12, 0.6) : 0; S.boost += (want - S.boost) * (want > S.boost ? 0.022 : 0.07); }   // about a second to spool, gone soon after you lift
+    S.nosOn = !!(EN.nos && inp.nos && S.nos > 0 && on && inp.gas > 0.1); if (S.nosOn) S.nos--;
+    EP = pull(r, S.boost, S.nosOn); ET = top(S.boost, S.nosOn);
+  }
+  const W_LIMIT = MAXV * top(1, false) / WR * 1.3;                        // rev limiter (wheel speed, per substep)
   const REV_UP = 0.010 * PWR * (ELEC ? 1.6 : 1);           // how fast the engine spins the rear wheel up in the air
   const ENG_BRAKE = ELEC ? 0.0012 : 0.0035;                // engine braking off the gas (electric minis just coast)
   const WHEEL_BRAKE = 0.03;                               // brake: stops a spinning wheel quickly
@@ -217,7 +237,7 @@ function createSim(track, bike) {
     contact: [false, false], normals: [null, null], spin: [0, 0], spinV: [0, 0], wind: 0, inWind: false,
     events: [], speed: 0, gas: 0, lean: 0, body: 0, drive: 0, accS: 0, onSurf: ['dirt', 'dirt'],
     comp: [0.3, 0.3], bottomed: 0, rev: 0, leanHold: 0, leanDir: 0, pull: 0, skim: [false, false], wet: false, sunkF: 0,
-    jet: 0, jetOn: false, jetOnPrev: false, jetA: null, zapCd: 0, lastCp: null, skyIdx: 0, ringsGot: new Set()
+    jet: 0, jetOn: false, jetOnPrev: false, jetA: null, zapCd: 0, boost: 0, nos: EN && EN.nos ? NOS_MAX : 0, nosOn: false, lastCp: null, skyIdx: 0, ringsGot: new Set()
   };
   // the bike frame's position + direction
   function frame() {
@@ -255,7 +275,7 @@ function createSim(track, bike) {
     if (c && c.sky) { place(c.x + 40, c.y); S.jet = Math.max(S.jet, JET_MAX * 0.5); }
     else if (!c && T.M.airStart) { place(T.M.start); S.jet = 0; const a = T.M.airStart; S.launch(a.dy, a.vx, a.vy); }   // back out of the plane
     else { place(c ? c.x + 30 : T.M.start); S.jet = 0; if (c && c.v) S.launch(0, c.v); }
-    S.events.push({ k: 'respawn' });
+    S.boost = 0; S.events.push({ k: 'respawn' });
   }
   function crash(why) {
     if (S.crashed) return;
@@ -431,7 +451,7 @@ function createSim(track, bike) {
         if (brake && w1 > 0) w1 = Math.max(0, w1 - WHEEL_BRAKE * brake);
         S.spinV[1] = w1; dw -= (w1 - w0) * REACT_F;
       }
-      S.accS += (Math.min(1, S.drive / ACC) - S.accS) * 0.05; S.drive = 0;
+      S.accS += (Math.min(EN ? 1.45 : 1, S.drive / ACC) - S.accS) * 0.05; S.drive = 0;
       if (dw) {
         for (const q of S.p) { const rx = q.x - cx, ry = q.y - cy; q.px -= -ry * dw; q.py -= rx * dw; }
       }
@@ -479,7 +499,7 @@ function createSim(track, bike) {
             S.skipCd = 14; S.skips = (S.skips || 0) + 1; S.events.push({ k: 'skip', x: q.x, n: S.skips });
           }
         }
-        if (i === 0 && gas) { if (vt < MAXV) { const v0 = vt; vt = Math.min(MAXV, vt + ACC * gas * TRACTION(c.s.t)); S.drive += vt - v0; } }
+        if (i === 0 && gas) { if (vt < MAXV * ET) { const v0 = vt; vt = Math.min(MAXV * ET, vt + ACC * EP * gas * TRACTION(c.s.t)); S.drive += vt - v0; } }
         if (c.s.t === 'pond') { vt *= i === 1 ? 0.993 : 0.996; if (!S.splashF) { S.splashF = 1; S.events.push({ k: 'splash', x: q.x, big: Math.abs(vn) > 1.5 }); } }
         const slick = c.s.t === 'ice' ? 0.2 + 0.1 * GRIP : (c.s.t === 'snow' ? 0.75 + 0.1 * GRIP : 1);   // ice: the brakes barely bite
         if (brake) vt *= 1 - 0.12 * brake * GRIP * slick;
@@ -512,7 +532,7 @@ function createSim(track, bike) {
     if (!S.started && (inp.gas || Math.abs(inp.lean) > 0.3)) S.started = true;
     if (S.started && !S.finished) S.t++;
     if (inp.reset && !S.crashed && !S.finished) { S.faults++; respawn(); return S; }
-    for (let k = 0; k < SUB; k++) substep(inp);
+    engineStep(inp); for (let k = 0; k < SUB; k++) substep(inp);
     const [R, F, H] = S.p, md = mid();
     // the rider's actual head (above the weight point, moving with the body lean) hitting the ground = crash
     if (!S.kid && !S.crashed && !S.finished) {
@@ -585,10 +605,14 @@ function createSim(track, bike) {
     const inGround = u => [0, 1].some(i => { const q = S.p[i], n = closest(q.x, q.y - u); return n.s && (n.d < WR - 0.5 || (q.y - u > groundY(q.x) && q.y - u - groundY(q.x) < 60)); });
     while (up < 60 && inGround(up)) up += 0.5;   // never start with a wheel inside a bump: the ground would throw the bike
     S.p.forEach(q => { q.y -= up; q.px = q.x - (vx - w * (q.y - cy)); q.py = q.y - (vy + w * (q.x - cx)); });
-    for (const k of ['t', 'started', 'faults', 'flips', 'bestAir', 'cpIdx', 'lastCp', 'body', 'gas', 'lean', 'kid', 'pull', 'accS', 'airF', 'flipAcc', 'rev', 'speed', 'handT']) S[k] = o[k];
+    for (const k of ['t', 'started', 'faults', 'flips', 'bestAir', 'cpIdx', 'lastCp', 'body', 'gas', 'lean', 'kid', 'pull', 'accS', 'airF', 'flipAcc', 'rev', 'speed', 'handT', 'boost']) S[k] = o[k];
     for (const k of ['contact', 'spin', 'spinV', 'onSurf', 'normals', 'skim']) { S[k][0] = o[k][0]; S[k][1] = o[k][1]; }
     S.lastAng = angle(); return S;
   };
+  // for the dyno: horsepower at the rear wheel, top speed (px a frame) and the steepest hill it can hold, in degrees
+  S.hp = (r, boost = 1, nos = false) => 35 * PWR * TOP * (WB / 94) ** 1.7 * r * pull(Math.min(1, r / top(boost, nos)), boost, nos);
+  S.topV = (boost = 1, nos = false) => MAXV * SUB * top(boost, nos); S.NOS_MAX = NOS_MAX; S.topR = top; S.watts = WATT; S.volts = VOLT;
+  S.steepest = (nos = false) => { let b = 0; for (let r = 0.1; r <= 1; r += 0.05) b = Math.max(b, pull(r, EN && EN.turbo ? 0.15 + 0.85 * sm(r, 0.12, 0.6) : 0, nos)); return Math.asin(Math.min(1, ACC * b * MW / (2 * MW + 2 * MC + MH) / 0.105)) * 180 / Math.PI; };
   S.wb = WB; S.wr = WR; S.SY = SY; S.frame = frame; S.geo = { HEADF, PIV, FD, CY, AXF, AXR, STANCE, F_EXT, F_COMP, TRAVEL_F, TRAVEL_R }; S.pondAt = pondAt; S.JET_MAX = JET_MAX; S.place = place; S.step = step; S.angle = angle; S.mid = mid; S.respawn = respawn;
   // start in mid-air (the cargo plane drop): lift the bike dy and give it a speed in px per frame
   S.launch = (dy, vx, vy = 0) => { for (const q of S.p) { q.y -= dy; q.px = q.x - vx / SUB; q.py = q.y - vy / SUB; } S.started = true; S.events.push({ k: 'launch' }); };

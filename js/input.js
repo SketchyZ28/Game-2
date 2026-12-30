@@ -59,12 +59,20 @@ const Input = (function () {
   function tiltSet(k, v) { tilt[k] = v; Store.set('tilt', tilt); if (k === 'mode') { tiltRaw = (v === 'wheel' ? wheelA : pitchA); tiltZero = tiltRaw; tiltVal = 0; } }
 
   // ---- touch (ride buttons are laid out by touchButtons) ----
-  const touch = { gas: 0, brake: 0, back: 0, fwd: 0, cp: 0, pause: 0 }, touchPrev = {};
+  const touch = { gas: 0, brake: 0, back: 0, fwd: 0, cp: 0, pause: 0, nos: 0 }, touchPrev = {};
   let touchList = [];
   const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   let usedTouch = false;
   function touchButtons() { return touchButtonsRaw().map(b => Object.assign(b, { x: b.x + (b.x < W / 2 - 60 ? SAFE.l : (b.x > W / 2 + 60 ? -SAFE.r : 0)), y: b.y - SAFE.b * (b.id === 'pause' ? 0 : 1) + (b.id === 'pause' ? SAFE.t : 0) })); }
+  // NITROUS: only there when somebody has it on their bike. Right bumper (moved off 'checkpoint'), SPACE / N / SHIFT, or a button above the gas
+  let nosFor = null; const nosReady = () => nosFor && nosFor();
+  function nosBind(gp) { const m = mapFor(gp); if (m.nos) return m.nos; const busy = i => ['gas', 'brake', 'fwd', 'back', 'pause'].some(k => (m[k] || []).some(b => b.t === 'b' && b.i === i)); const i = [5, 4, 3, 10].find(q => !busy(q)); return i == null ? [] : [{ t: 'b', i }]; }
+  const actNos = (gp, s) => nosReady() ? Math.max(0, ...nosBind(gp).map(b => bindVal(gp, s, b))) : 0;
+  const actCp = (gp, s) => { const n = nosReady() ? nosBind(gp) : []; let m = 0; for (const bd of mapFor(gp).cp || []) if (!n.some(q => q.t === bd.t && q.i === bd.i) && (bd.t === 'b' || sticksOK(gp))) m = Math.max(m, bindVal(gp, s, bd)); return m; };
   function touchButtonsRaw() {
+    const L = touchBase(); if (nosReady()) { const g = L.find(b => b.id === 'gas'), h = Math.min(58, g.h * 0.62); L.push({ id: 'nos', x: g.x, y: g.y - h - 10, w: g.w, h, label: nosReady() === 'boost' ? 'BOOST' : 'NOS', sub: '' }); } return L;
+  }
+  function touchBase() {
     const s = Math.min(92, Math.max(64, H * 0.17)), pad = 14, y = H - s - pad;
     if (tilt.on) {   // tilt steers, so the thumbs only need big GAS and BRAKE
       const bw = Math.min(170, W * 0.2), bh = Math.min(150, H * 0.3), by = H - bh - pad;
@@ -192,15 +200,16 @@ const Input = (function () {
   // ---- one poll per frame ----
   // ---- COUCH: every device on its own instead of all mixed together ----
   let fresh = new Set();
+  const NOSK = { keys1: 'KeyE', keys2: 'Period', keys3: 'KeyO' };
   const SETS = [['keys1', 'KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ'], ['keys2', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Slash'], ['keys3', 'KeyI', 'KeyK', 'KeyJ', 'KeyL', 'KeyU']];
   function players() {
-    const h = c => !!keys[c] || fresh.has(c), out = SETS.map(([key, g, b, l, r, c]) => ({ key, kind: key, gas: h(g) ? 1 : 0, brake: h(b) ? 1 : 0, lean: (h(r) ? 1 : 0) - (h(l) ? 1 : 0), l: h(l), r: h(r), u: false, d: false, cp: h(c), pause: false }));
+    const h = c => !!keys[c] || fresh.has(c), out = SETS.map(([key, g, b, l, r, c]) => ({ key, kind: key, gas: h(g) ? 1 : 0, brake: h(b) ? 1 : 0, lean: (h(r) ? 1 : 0) - (h(l) ? 1 : 0), l: h(l), r: h(r), u: false, d: false, cp: h(c), nos: h(NOSK[key]), pause: false }));
     for (const gp of pads()) {
       if (!sticksOK(gp)) continue;   // wheels, pedals and shifters don't get a seat
       const s = ps(gp), b = i => btnVal(gp, s, i) > 0.5, ax = axisN(gp, s, 0), ay = axisN(gp, s, 1);
-      out.push({ key: 'pad' + gp.index, kind: 'pad', gas: Math.min(1, act(gp, s, 'gas')), brake: Math.min(1, act(gp, s, 'brake')), lean: clamp(act(gp, s, 'fwd') - act(gp, s, 'back'), -1, 1), l: ax < -0.6 || b(14), r: ax > 0.6 || b(15), u: ay < -0.6 || b(12), d: ay > 0.6 || b(13), cp: act(gp, s, 'cp') > 0.5, pause: act(gp, s, 'pause') > 0.5 });
+      out.push({ key: 'pad' + gp.index, kind: 'pad', gas: Math.min(1, act(gp, s, 'gas')), brake: Math.min(1, act(gp, s, 'brake')), lean: clamp(act(gp, s, 'fwd') - act(gp, s, 'back'), -1, 1), l: ax < -0.6 || b(14), r: ax > 0.6 || b(15), u: ay < -0.6 || b(12), d: ay > 0.6 || b(13), cp: actCp(gp, s) > 0.5, nos: actNos(gp, s) > 0.5, pause: act(gp, s, 'pause') > 0.5 });
     }
-    out.push({ key: 'touch', kind: 'touch', gas: touch.gas, brake: touch.brake, lean: clamp(touch.fwd - touch.back + tiltLean(), -1, 1), l: false, r: false, u: false, d: false, cp: !!touch.cp, pause: !!touch.pause });
+    out.push({ key: 'touch', kind: 'touch', gas: touch.gas, brake: touch.brake, lean: clamp(touch.fwd - touch.back + tiltLean(), -1, 1), l: false, r: false, u: false, d: false, cp: !!touch.cp, nos: !!touch.nos, pause: !!touch.pause });
     return out;
   }
   let navHold = {}, lastPadName = '';
@@ -208,7 +217,8 @@ const Input = (function () {
     const k = c => !!keys[c] || tapped.has(c);
     const ride = {
       gas: k('ArrowUp') || k('KeyW') ? 1 : 0, brake: k('ArrowDown') || k('KeyS') ? 1 : 0,
-      lean: ((k('ArrowRight') || k('KeyD')) ? 1 : 0) - ((k('ArrowLeft') || k('KeyA')) ? 1 : 0), cp: false, pause: false
+      lean: ((k('ArrowRight') || k('KeyD')) ? 1 : 0) - ((k('ArrowLeft') || k('KeyA')) ? 1 : 0), cp: false, pause: false,
+      nos: touch.nos || k('Space') || k('KeyN') || k('ShiftLeft') || k('ShiftRight') ? 1 : 0
     };
     const nav = { up: k('ArrowUp') || k('KeyW'), down: k('ArrowDown') || k('KeyS'), left: k('ArrowLeft') || k('KeyA'), right: k('ArrowRight') || k('KeyD'),
       ok: k('Enter') || k('Space'), back: k('Escape') || k('Backspace'), pause: k('Escape') || k('KeyP'), cp: k('KeyR') };
@@ -222,7 +232,7 @@ const Input = (function () {
       const onlyBtn = bd => bd.t === 'b' || (stickLean && sticksOK(gp));
       const lean = name => { let m = 0; for (const bd of mapFor(gp)[name] || []) if (onlyBtn(bd)) m = Math.max(m, bindVal(gp, s, bd)); return m; };
       ride.lean += lean('fwd') - lean('back');
-      if (act(gp, s, 'cp') > 0.5) nav.cp = true;
+      if (actCp(gp, s) > 0.5) nav.cp = true; if (actNos(gp, s) > 0.5) ride.nos = 1;
       if (act(gp, s, 'pause') > 0.5) nav.pause = true;
       // menus: any stick / d-pad moves, A or GAS = ok, B or BRAKE = back, START = ok too
       const ax = sticksOK(gp) ? axisN(gp, s, 0) : 0, ay = sticksOK(gp) ? axisN(gp, s, 1) : 0;
@@ -245,7 +255,7 @@ const Input = (function () {
   }
 
   return {
-    poll, players, pressed: c => fresh.has(c), pads, captureFrom, calibrate, calibStep, stickInfo,
+    poll, players, set nosFor(f) { nosFor = f; }, nosReady, pressed: c => fresh.has(c), pads, captureFrom, calibrate, calibStep, stickInfo,
     get deadZone() { return DZ; }, setDeadZone(v) { DZ = clamp(v, 0.1, 0.6); Store.set('stickDZ', DZ); },
     get stickLean() { return stickLean; }, setStickLean(v) { stickLean = v; Store.set('stickLean', v); }, resetCapture, anyHeld, saveMap, clearMap, touchButtons, wakeHooks,
     tilt, tiltEnable, tiltSet, tiltCenter, tiltLean, get tiltOK() { return tiltOK; }, get tiltStrength() { return tiltStrength; },

@@ -20,19 +20,19 @@ const Shop = (() => {
   const DEF = { id: 'bench', name: 'TEST TRACK', sub: 'WORKSHOP', theme: 'tropic', build: buildTestTrack, gold: 0, silver: 0 };
   const LT = k => cur()[k] ? (k === 'fork' && (B().wb || 70) < 80 ? 'FULL-SIZE' : 'LONG TRAVEL') : 'STOCK', ARMS = [0, 2, 4, 6];
   let all = Store.get('shop', {}), on = false, back = 0, cfg = 'mine', mixed = false, runs = {}, st = null, padWas = false, hit = null, shown = {}, zoneAt = -1;
-  const none = () => ({ fork: 0, shock: 0, arm: 0, rake: 0 });
+  const none = () => ({ fork: 0, shock: 0, arm: 0, rake: 0, filter: 0, exh: 0, cam: 0, turbo: 0, volt: 0, watt: 0, nos: 0 }), ENG = ['filter', 'exh', 'cam', 'turbo', 'volt', 'watt', 'nos'];
   const parts = id => Object.assign(none(), all[id]), B = () => BIKES[bikeIdx];
-  const isStock = p => !p.fork && !p.shock && !p.arm && !p.rake;
+  const noChassis = p => !p.fork && !p.shock && !p.arm && !p.rake, noEngine = p => !ENG.some(k => p[k]), isStock = p => noChassis(p) && noEngine(p);
   // in arcade mode you only get what you've won
   const allow = () => typeof Arcade !== 'undefined' && Arcade.on ? Arcade.won() : null;
-  const cur = (id = B().id) => { const p = parts(id), a = allow(); if (a) { p.fork = a.fork && p.fork; p.shock = a.shock && p.shock; p.arm = Math.min(p.arm, a.arm); p.rake = a.rake ? p.rake : 0; } return p; };
+  const cur = (id = B().id) => { const p = parts(id), a = allow(); if (a) { for (const k of ['fork', 'shock', 'filter', 'exh', 'cam', 'turbo', 'nos']) if (!a[k]) p[k] = 0; p.arm = Math.min(p.arm, a.arm); if (!a.rake) p.rake = 0; p.volt = Math.min(p.volt, a.volt); p.watt = Math.min(p.watt, a.watt); } return p; };
   let use = Store.get('useParts', false);
   const fitted = () => { if (on || !use || Race.riding) return null; const p = cur(); return isStock(p) ? null : p; };   // the parts on the bike for a normal solo ride, or null = stock
   const key = c => B().id + c + JSON.stringify(tuneOf(B().id)) + (c === 'mine' ? JSON.stringify(cur()) : '');
   const set = (k, v) => { const p = parts(B().id); p[k] = v; all[B().id] = p; Store.set('shop', all); };
   // a bike with parts bolted on
   function rig(bike, p) {
-    const b = tunedBike(bike); if (isStock(p)) return b;
+    const b = tunedBike(bike); if (!noEngine(p)) { b.eng = { elec: bike.style === 'electric' }; for (const k of ENG) b.eng[k] = p[k] || 0; if (p.exh && !b.eng.elec) b.pipe = 'race'; } if (noChassis(p)) return b;
     const small = (bike.wb || 70) < 80, F0 = small ? 10 : 21, R0 = small ? 9 : 22, F1 = small ? 20 : 27, R1 = small ? 18 : 28, K = small ? 1.05 : 1.25, C = small ? 1.1 : 1.35;   // (the mini gets a full-size bike's fork)
     if (p.fork) b.sus.travelF = F1; if (p.shock) b.sus.travelR = R1;
     b.geo = { arm: p.arm * INCH, rake: p.rake, fork: p.fork ? 0.4 * (F1 - F0) : 0, shock: p.shock ? 0.4 * (R1 - R0) : 0, springF: p.fork ? K : 1, springR: p.shock ? K : 1, dampF: p.fork ? C : 1, dampR: p.shock ? C : 1 };
@@ -74,11 +74,11 @@ const Shop = (() => {
     ctx.restore();
   }
   // ---- the numbers from a run ----
-  function begin() { mixed = false; zoneAt = -1; st = { hit: 0, uf: 0, ur: 0, sq: 0, sn: 0, shake: 0, vy: null, avg: 0 }; }
+  function begin() { mixed = false; zoneAt = -1; st = { top: 0, hit: 0, uf: 0, ur: 0, sq: 0, sn: 0, shake: 0, vy: null, avg: 0 }; }
   function watch() {
     if (!st || !sim) return; const q = sim.p[3], u = sim.p[4], vy = (q.y - q.py + u.y - u.py) / 2;   // the frame: what's left after the suspension has done its job
     if (st.vy != null && !sim.crashed && !sim.finished) { const g = (st.vy - vy) / G1; st.avg += (g - st.avg) * 0.5; if (zoneAt === 0) { st.sq += g * g; st.shake = Math.sqrt(st.sq / ++st.sn); } if (sim.started && sim.t > 20) st.hit = Math.max(st.hit, st.avg); } st.vy = sim.crashed ? null : vy;
-    if (sim.crashed || sim.finished) return;
+    if (sim.crashed || sim.finished) return; st.top = Math.max(st.top, sim.speed);
     st.uf = Math.max(st.uf, sim.comp[1] * sim.geo.TRAVEL_F / INCH); st.ur = Math.max(st.ur, sim.comp[0] * sim.geo.TRAVEL_R / INCH);
     const z = (M.zones || []).filter(z => sim.mid().x > z[0]).length - 1; if (z > zoneAt) { zoneAt = z; addPop(M.zones[z][1], '#80deea', 70, 0.9); }
   }
@@ -101,6 +101,37 @@ const Shop = (() => {
       a && !a.rake ? lock('RAKE', 'rake') : row(() => { const r = cur().rake; return 'RAKE: ◀ ' + (r ? Math.abs(r).toFixed(1) + '° ' + (r > 0 ? 'SLACKER' : 'STEEPER') : 'STOCK') + ' ▶'; }, d => set('rake', clamp(cur().rake + d * 0.5, -3, 3)))
     ];
   }
+  const elec = () => B().style === 'electric', yes = k => cur()[k] ? 'FITTED' : 'STOCK', flick = k => () => set(k, cur()[k] ? 0 : 1);
+  const VOLTS = ['36 V (STOCK)', '48 V', '72 V', '96 V'], WATTS = ['650 W (STOCK)', '1500 W', '3000 W', '5000 W'];
+  function engineRows() {
+    const a = allow(), lock = (name, k) => row(() => name + ': LOCKED · BEAT STAGE ' + Arcade.stageFor(k), () => { addPop('WIN IT IN ARCADE: BEAT STAGE ' + Arcade.stageFor(k), '#ff8a65', 80, 0.8); });
+    const one = (name, k) => a && !a[k] ? lock(name, k) : row(() => name + ': ◀ ' + yes(k) + ' ▶', flick(k)), upTo = n => [0, 1, 2, 3].filter(v => !a || v <= n);
+    return elec() ? [
+      a && !a.volt ? lock('BATTERY', 'filter') : row(() => 'BATTERY: ◀ ' + VOLTS[cur().volt] + ' ▶', d => pick('volt', upTo(a && a.volt), d)),
+      a && !a.watt ? lock('MOTOR', 'exh') : row(() => 'MOTOR: ◀ ' + WATTS[cur().watt] + ' ▶', d => pick('watt', upTo(a && a.watt), d)),
+      one('BOOST BUTTON', 'nos')
+    ] : [one('AIR FILTER', 'filter'), one('RACE EXHAUST', 'exh'), one('CAM', 'cam'), one('TURBO', 'turbo'), one('NITROUS', 'nos')];
+  }
+  // the dyno: the same numbers the physics uses, drawn as power against speed
+  function dyno(c) {
+    const k = key(c) + 'dyno'; if (shown[k]) return shown[k]; if (!demoTrack) stance('stock'); const s = createSim(demoTrack, bike(c)), e = s.bike.eng, top = s.topR(1, false), W = s.watts || (elec() ? 650 : 0);
+    let peak = 0; for (let r = 0; r <= top; r += 0.01) peak = Math.max(peak, s.hp(r)); const K = W ? W / 1000 / peak : 1, line = nos => { const t = s.topR(1, nos), L = []; for (let i = 0; i <= 40; i++) { const r = t * i / 40; L.push([r * s.topV(0, false) / s.topR(0, false), s.hp(r, 1, nos) * K]); } return L; };
+    return shown[k] = { line: line(false), nos: e && e.nos ? line(true) : null, peak: peak * K, top: s.topV(1, false), topN: e && e.nos ? s.topV(1, true) : 0, hill: s.steepest(), starved: W && s.volts && [650, 1500, 3000, 5000][e.watt || 0] > W ? W : 0 };
+  }
+  function drawDyno(x, y, w, h) {
+    const a = dyno('stock'), m = dyno('mine'), un = elec() ? 'KW' : 'HP', gx = x + 40, gw = w * 0.52 - 40, gy = y + h - 24, gh = h - 44, vx = Math.max(a.top, m.topN || m.top) * 1.05, vy = Math.max(a.peak, m.peak, ...(m.nos || [[0, 0]]).map(p => p[1])) * 1.1;
+    ctx.save(); ctx.beginPath(); ctx.rect(x + 2, y + 2, w - 4, h - 4); ctx.clip(); ctx.strokeStyle = '#2a2140'; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 0; i <= 4; i++) { ctx.moveTo(gx, gy - gh * i / 4); ctx.lineTo(gx + gw, gy - gh * i / 4); ctx.moveTo(gx + gw * i / 4, gy); ctx.lineTo(gx + gw * i / 4, gy - gh); } ctx.stroke();
+    for (let i = 0; i <= 2; i++) { text(vy < 10 ? (vy * i / 2).toFixed(1) : String(Math.round(vy * i / 2)), gx - 5, gy - gh * i / 2 + 4, 9, '#8a8fa8', 'right', false); text(String(Dash.kmh(vx * i / 2)), gx + gw * i / 2, gy + 11, 9, '#8a8fa8', 'center', false); }
+    text(un, gx + 4, gy - gh - 6, 9, '#8a8fa8', 'left'); text(Dash.unit, gx + gw - 4, gy + 20, 9, '#8a8fa8', 'right');
+    const plot = (L, col, lw, dash) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineJoin = 'round'; if (dash) ctx.setLineDash([4, 4]); ctx.beginPath(); for (const [v, p] of L) ctx.lineTo(gx + gw * v / vx, gy - gh * p / vy); ctx.lineTo(gx + gw * L[L.length - 1][0] / vx, gy); ctx.stroke(); ctx.setLineDash([]); };
+    if (m.nos) plot(m.nos, '#40c4ff', 1.5, true); plot(a.line, '#8a8fa8', 2); plot(m.line, '#76ff03', 2.5);
+    const tx = x + w * 0.58, c1 = x + w - 82, c2 = x + w - 14, lh = Math.min(20, (h - 26) / 5), hill = v => v > 60 ? '60°+' : Math.round(v) + '°', pw = v => (un === 'KW' ? v.toFixed(1) : Math.round(v)) + ' ' + un, sp = v => v ? Dash.kmh(v) + ' ' + Dash.unit : '—'; text('STOCK', c1, y + 18, 10, '#8a8fa8', 'right'); text('YOURS', c2, y + 18, 10, '#76ff03', 'right');
+    [['POWER', a.peak, m.peak, pw], ['TOP SPEED', a.top, m.top, sp], [elec() ? 'ON BOOST' : 'ON NITROUS', 0, m.topN, sp], ['STEEPEST HILL', a.hill, m.hill, hill]].forEach(([n, p, q, f], i) => { const ly = y + 20 + lh * (i + 1) - 2; text(n, tx, ly, 11, '#80deea', 'left'); text(f(p), c1, ly, 11, '#8a8fa8', 'right', false); text(f(q), c2, ly, 11, f(p) !== f(q) ? '#76ff03' : '#e0e0e0', 'right'); });
+    const note = m.starved ? 'THE BATTERY CAN ONLY FEED ' + (m.starved / 1000).toFixed(1) + ' KW: ADD VOLTS' : !noEngine(cur()) && cur().arm < 4 && m.hill > 75 ? cur().volt === 3 && cur().watt === 3 ? 'IT WILL LOOP OUT LIKE THIS: ADD A SWINGARM' : 'THE FRONT WILL GET LIGHT: A SWINGARM HELPS' : ''; if (note) text(note, tx - 6, y + 20 + lh * 5 - 4, Math.min(10, w * 0.4 / note.length / 0.61), '#ff8a65', 'left'); ctx.restore();
+  }
+  const home = () => openScreen(on ? 'shop' : 'fit'), using = r => { const w = f => () => { const was = JSON.stringify(cur()); f(); if (!on && JSON.stringify(cur()) !== was) setUse(true); }; return { ...r, left: w(r.left), right: w(r.right), ok: w(r.ok) }; };   // bolting something on means you want to ride it
+  const sum = () => { const p = cur(), c = [p.fork, p.shock, p.arm, p.rake].filter(Boolean).length, e = ENG.filter(k => p[k]).length; return [c ? c + ' PART' + (c > 1 ? 'S' : '') : 'STOCK', e ? e + ' PART' + (e > 1 ? 'S' : '') : 'STOCK']; };
+  const tabs = () => [{ label: () => 'CHASSIS: ' + sum()[0] + '  ➜', ok: () => openScreen('partsC') }, { label: () => (elec() ? 'BATTERY + MOTOR: ' : 'ENGINE: ') + sum()[1] + '  ➜', ok: () => openScreen('partsE') }];
   const setUse = v => { use = v; Store.set('useParts', v); };
   return {
     fitted, get use() { return use; }, flipUse() { setUse(!use); }, solo: () => { const p = fitted(); return p ? rig(B(), p) : tunedBike(B()); },
@@ -110,7 +141,7 @@ const Shop = (() => {
     rigOf(g) { const b = BIKES.find(q => q.id === g.bike) || BIKES[0]; if (!g.parts) return b; if (!g._rig) Object.defineProperty(g, '_rig', { value: rig(b, Object.assign(none(), g.parts)), enumerable: false }); return g._rig; },
     fit: () => ({ title: Arcade.on ? 'YOUR PARTS' : 'MY PARTS', sub: () => B().name + (Arcade.on ? ' · beat stages to win more' : ' · times on parts are kept apart from stock'), back: () => openScreen('bike'), compact: true, preview: drawBench, rows: [
       row(() => 'RIDE: ◀ ' + (use ? 'MY PARTS' : 'STOCK') + ' ▶', () => setUse(!use)),
-      ...partRows().map(r => { const w = f => () => { const was = JSON.stringify(cur()); f(); if (JSON.stringify(cur()) !== was) setUse(true); }; return { ...r, left: w(r.left), right: w(r.right), ok: w(r.ok) }; }),   // bolting something on means you want to ride it
+      ...tabs(),
       { label: 'DONE ➜', ok: () => { openScreen('bike'); } }
     ] }),
     get on() { return on; }, bike, rig, begin, watch, get mixed() { return mixed; }, get cfg() { return cfg; }, swap, stance, parts,
@@ -118,9 +149,11 @@ const Shop = (() => {
     off() { if (!on) return; on = false; TRACKS.length = BASE_TRACKS; loadTrack(back < BASE_TRACKS ? back : 0); },
     screen: () => ({ title: 'WORKSHOP', sub: 'bolt parts on, then feel the difference on the test track', back: () => openScreen('title'), compact: true, preview: drawBench, rows: [
       row(() => 'BIKE: ◀ ' + B().name + ' ▶', d => { bikeIdx = (bikeIdx + d + BIKES.length) % BIKES.length; }),
-      ...partRows(),
+      ...tabs(),
       { label: 'TEST RIDE ➜', ok: () => ride('mine') }
     ] }),
+    chassis: () => ({ title: 'CHASSIS', sub: () => B().name, back: home, compact: true, preview: drawBench, rows: [...partRows().map(using), { label: 'DONE ➜', ok: home }] }),
+    engine: () => ({ title: elec() ? 'BATTERY + MOTOR' : 'ENGINE', sub: () => B().name + (cur().nos ? ' · ' + (elec() ? 'boost' : 'nitrous') + ': RIGHT BUMPER / SPACE / the button above GAS' : ''), back: home, compact: true, preview: drawDyno, rows: [...engineRows().map(using), { label: 'DONE ➜', ok: home }] }),
     pause: () => ({ title: 'PAUSED', sub: 'TEST TRACK · ' + NAME[cfg], back: () => { state = 'ride'; }, rows: [
       { label: 'RESUME', ok: () => { state = 'ride'; } },
       { label: () => 'SWAP TO ' + NAME[other()], ok: () => { state = 'ride'; swap(); } },
@@ -150,10 +183,10 @@ const Shop = (() => {
     }
   };
   function drawTable(x, y, w, h) {
-    const a = get('stock'), m = get('mine'), c1 = x + w * 0.66, c2 = x + w * 0.9, lh = (h - 34) / 6; text('STOCK', c1, y + 22, 13, '#e0e0e0', 'right'); text('YOURS', c2, y + 22, 13, '#76ff03', 'right');
+    const a = get('stock'), m = get('mine'), c1 = x + w * 0.66, c2 = x + w * 0.9, lh = (h - 34) / 7; text('STOCK', c1, y + 22, 13, '#e0e0e0', 'right'); text('YOURS', c2, y + 22, 13, '#76ff03', 'right');
     const n = v => String(v), g = v => v.toFixed(1) + ' G';
-    [['TIME', 't', fmt], ['FAULTS', 'f', n], ['HARDEST HIT', 'hit', g], ['WHOOPS SHAKE', 'shake', g], ['FORK TRAVEL USED', 'uf', len, 2], ['SHOCK TRAVEL USED', 'ur', len, 2]].forEach(([nm, k, f, hi], i) => {
-      const ly = y + 30 + lh * (i + 0.7), p = a && a[k], q = m && m[k], both = a && m && f(p) !== f(q) && hi !== 2, win = both && q < p;
+    [['TIME', 't', fmt], ['FAULTS', 'f', n], ['TOP SPEED', 'top', v => Dash.kmh(v) + ' ' + Dash.unit, 1], ['HARDEST HIT', 'hit', g], ['WHOOPS SHAKE', 'shake', g], ['FORK TRAVEL USED', 'uf', len, 2], ['SHOCK TRAVEL USED', 'ur', len, 2]].forEach(([nm, k, f, hi], i) => {
+      const ly = y + 30 + lh * (i + 0.7), p = a && a[k], q = m && m[k], both = a && m && f(p) !== f(q) && hi !== 2, win = both && (hi === 1 ? q > p : q < p);
       text(nm, x + 24, ly, 13, '#80deea', 'left'); text(a ? f(p) : '—', c1, ly, 13, both && !win ? '#ffd740' : '#e0e0e0', 'right'); text(m ? f(q) : '—', c2, ly, 13, win ? '#ffd740' : '#e0e0e0', 'right'); });
   }
 })();

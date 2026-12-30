@@ -66,7 +66,7 @@ function ghostView(g, tFrame) {
   const L = (o, d = 2) => (at(i, o) + (at(j, o) - at(i, o)) * u) / d;
   const R = { x: L(0), y: L(1) }, F = { x: L(2), y: L(3) }, O = { x: L(4), y: L(5) }, fl = at(i, 8), bk = BIKES.find(b => b.id === g.bike) || BIKES[0];
   const dist = R.x / (bk.wr || 18);
-  return { R, F, O, a: L(6, 1000), spin: [dist, dist], body: at(i, 7) / 100, speed: 3, air: !!(fl & 2), airF: 0, gas: fl & 1, crashed: !!(fl & 4), done: k >= n - 1 };
+  return { R, F, O, a: L(6, 1000), spin: [dist, dist], body: at(i, 7) / 100, speed: 3, air: !!(fl & 2), airF: 0, gas: fl & 1, nos: !!(fl & 8), crashed: !!(fl & 4), done: k >= n - 1 };
 }
 
 // ---------------- replays: play a recorded run back as a solid rider ----------------
@@ -248,13 +248,15 @@ function endWheelie() {
   }
 }
 
-function sampleRun(sim) { const [R, F] = sim.p, air = !sim.contact[0] && !sim.contact[1], fr = sim.frame(); return [Math.round(R.x * 2), Math.round(R.y * 2), Math.round(F.x * 2), Math.round(F.y * 2), Math.round(fr.ox * 2), Math.round(fr.oy * 2), Math.round(sim.angle() * 1000), Math.round(sim.body * 100), (sim.gas && !sim.crashed ? 1 : 0) | (air ? 2 : 0) | (sim.crashed ? 4 : 0)]; }   // the 9 numbers a ghost stores
+function sampleRun(sim) { const [R, F] = sim.p, air = !sim.contact[0] && !sim.contact[1], fr = sim.frame(); return [Math.round(R.x * 2), Math.round(R.y * 2), Math.round(F.x * 2), Math.round(F.y * 2), Math.round(fr.ox * 2), Math.round(fr.oy * 2), Math.round(sim.angle() * 1000), Math.round(sim.body * 100), (sim.gas && !sim.crashed ? 1 : 0) | (air ? 2 : 0) | (sim.crashed ? 4 : 0) | (sim.nosOn ? 8 : 0)]; }   // the 9 numbers a ghost stores
 function rideUpdate(inp) {
   if (Race.riding && Race.ride(inp)) return;   // racing friends: the countdown, and no freezing the clock
   if (inp.ride.pause) { openScreen('pause'); return; }
-  const r = inp.ride, press = RunCode.round({ gas: r.gas, brake: r.brake, lean: r.lean, reset: r.cp }); if (!sim.finished) RunCode.add(press);
+  const r = inp.ride, press = RunCode.round({ gas: r.gas, brake: r.brake, lean: r.lean, reset: r.cp }); if (!sim.finished) RunCode.add(press); press.nos = r.nos;
   if (Shop.on) Shop.input(inp);
-  Dash.feed(press); sim.step(press); if (Shop.on) Shop.watch();
+  Dash.feed(press); const wasX = sim.mid().x, wasB = sim.boost, wasN = sim.nosOn; sim.step(press); if (Shop.on) Shop.watch();
+  if (sim.bike.eng) { if (sim.nosOn && !wasN) { Haptics.hit('big'); Sound.noise(0.3, 0.06, 1100); } if (wasB > 0.5 && r.gas < 0.2 && !blown) { blown = true; Sound.noise(0.22, 0.05, 1500); } if (r.gas > 0.5) blown = false; }   // the turbo's blow-off when you lift
+  for (const q of M.traps || []) if (wasX < q.x && sim.mid().x >= q.x && !sim.crashed) { const k = 'trap_' + trackDef.id + '_' + Math.round(q.x) + tag(modNow()), v = sim.speed, best = Store.get(k, 0); if (v > best) Store.set(k, +v.toFixed(2)); addPop('SPEED TRAP: ' + Dash.kmh(v) + ' ' + Dash.unit + (best && v > best ? '  NEW BEST!' : ''), v > best ? '#76ff03' : '#ffd740', 110, 1); Sound.blip(1400, 0.07); }
   // record the run for the ghost (every 2nd frame once the clock is running)
   if (sim.started && !sim.finished && sim.t % 2 === 0) {
     rec.frames.push(...sampleRun(sim));
@@ -329,10 +331,11 @@ function rideUpdate(inp) {
   else if ((sim.skim[0] && sim.contact[0]) || (sim.skim[1] && sim.contact[1])) Haptics.hold(0.3, 'water');
   else Haptics.hold(0);
   if (sim.crashed) updateDebris(debris, groundY);
-  Sound.engine(sim.speed, sim.crashed || sim.finished ? 0 : sim.gas, sim.airF > 0, BIKES[bikeIdx].style === 'electric', true);
+  Sound.engine(sim.speed, sim.crashed || sim.finished ? 0 : sim.gas, sim.airF > 0, BIKES[bikeIdx].style === 'electric', true, sim);
 }
+Input.nosFor = () => { const f = s => s && s.bike.eng && s.bike.eng.nos ? s.bike.eng.elec ? 'boost' : 'nos' : null; if (state === 'couchrun') { for (const p of Couch.P) if (f(p.sim)) return f(p.sim); return null; } return state === 'ride' || state === 'pause' ? f(sim) : null; };
 let myPage = 0, myLevel = null;
-let climbTop = 0, finishAt = 0, airTipShown = false, wakeLock = null, wakes = [], tricks = { pts: 0, perfect: 0, pending: 0 };
+let blown = false, climbTop = 0, finishAt = 0, airTipShown = false, wakeLock = null, wakes = [], tricks = { pts: 0, perfect: 0, pending: 0 };
 
 // ---------------- menus ----------------
 // a screen = rows the stick / arrows move between. Every row can be tapped too.
@@ -374,6 +377,8 @@ const SCREENS = {
   ] }),
   shop: () => Shop.screen(),
   fit: () => Shop.fit(),
+  partsC: () => Shop.chassis(),
+  partsE: () => Shop.engine(),
   shopres: () => Shop.results(),
   arcade: () => Arcade.screen(),
   track: () => ({ title: 'PICK A TRACK', back: () => openScreen('title'), rows: [
@@ -638,6 +643,8 @@ const WEATHER = {
   tiers:   { sky: 'afterrain', tint: 'rgba(255,140,110,0.12)' },
   rattler: { sky: 'golden',    tint: 'rgba(255,150,60,0.12)' },
   widow:   { sky: 'afterrain', tint: 'rgba(120,90,140,0.14)' },
+  redline: { sky: 'synth',     tint: 'rgba(12,8,56,0.46)' },
+  furnace: { sky: 'sunset',    tint: 'rgba(255,48,8,0.2)' },
   drop:    { sky: 'snownight', tint: 'rgba(25,40,90,0.42)' },
   skip:    { sky: 'sunset', tint: 'rgba(255,130,90,0.13)', glitter: true }
 };
@@ -951,6 +958,7 @@ function drawHUD() {
     ctx.fillStyle = '#ffd740'; ctx.fillRect(bx + bw - 2, by - 2, 4, 18);
     if (Race.riding) Race.hud(w, P, bx, bw, by);
   }
+  Dash.engine(w, (H - SAFE.t - SAFE.b) / s);
   if (Dash.on) Dash.draw(w, (H - SAFE.t - SAFE.b) / s);   // (off = the small boxes below)
   else {
   // lean meter + speed
@@ -1005,8 +1013,8 @@ function drawTouchButtons() {
     for (const b of Input.touchButtons()) {
       const on = Input.touch[b.id];
       ctx.fillStyle = on ? 'rgba(255,145,0,0.55)' : 'rgba(20,12,36,0.45)'; rr(b.x, b.y, b.w, b.h, 12); ctx.fill();
-      ctx.strokeStyle = b.id === 'gas' ? '#76ff03' : (b.id === 'brake' ? '#ff5252' : '#80deea'); ctx.lineWidth = 2; ctx.stroke();
-      ctx.font = `bold ${b.id === 'cp' ? 11 : (b.id === 'pause' ? 16 : Math.round(b.h * 0.38))}px monospace`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+      ctx.strokeStyle = b.id === 'nos' ? '#40c4ff' : b.id === 'gas' ? '#76ff03' : (b.id === 'brake' ? '#ff5252' : '#80deea'); ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = `bold ${b.id === 'cp' ? 11 : b.id === 'nos' ? Math.round(b.h * 0.36) : (b.id === 'pause' ? 16 : Math.round(b.h * 0.38))}px monospace`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
       ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h * (b.sub ? 0.55 : 0.66));
       if (b.sub) { ctx.font = 'bold 9px monospace'; ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText(b.sub, b.x + b.w / 2, b.y + b.h - 8); }
     }

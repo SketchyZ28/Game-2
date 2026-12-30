@@ -29,7 +29,7 @@ const Couch = (() => {
     { name: 'SUNRISE CUP', ids: ['first', 'palm', 'terrace', 'water'] },
     { name: 'CITY AND SNOW CUP', ids: ['charm', 'frost', 'moon', 'kelingking'] },
     { name: 'BIG AIR CUP', ids: ['rock', 'drop', 'bigair', 'mega'] },
-    { name: 'GARAGE CUP', ids: ['rattler', 'gauntlet', 'widow', 'doubles'] }
+    { name: 'GARAGE CUP', ids: ['rattler', 'redline', 'widow', 'furnace'] }
   ], PTS = [10, 7, 5, 3]; let cup = null, cupPick = 0;   // cupPick 0 = single race
   const cupTrack = () => loadTrack(TRACKS.findIndex(t => t.id === cup.c.ids[cup.n]));
   const pickCup = d => { cupPick = (cupPick + d + CUPS.length + 1) % (CUPS.length + 1); if (cupPick) loadTrack(TRACKS.findIndex(t => t.id === CUPS[cupPick - 1].ids[0])); };
@@ -71,13 +71,13 @@ const Couch = (() => {
     clock++;
     let loud = null; const loudest = P.filter(p => p.kind !== 'robot').sort((a, b) => b.sim.speed - a.sim.speed)[0];
     for (const p of P) {
-      const s = p.sim, d = dev.find(q => q.key === p.key), h = p.fin || p.out ? { gas: 0, brake: 0.5, lean: 0, reset: false } : p.kind === 'robot' ? robot(p) : d ? { gas: d.gas, brake: d.brake, lean: d.lean, reset: press[p.key].cp } : { gas: 0, brake: 0, lean: 0, reset: false };
+      const s = p.sim, d = dev.find(q => q.key === p.key), h = p.fin || p.out ? { gas: 0, brake: 0.5, lean: 0, reset: false } : p.kind === 'robot' ? robot(p) : d ? { gas: d.gas, brake: d.brake, lean: d.lean, nos: d.nos, reset: press[p.key].cp } : { gas: 0, brake: 0, lean: 0, reset: false };
       s.step(h); if (p.blink > 0) p.blink--; if (p.bub && --p.bub.life <= 0) p.bub = null;
       for (const e of s.events) event(p, e);
       Grit.sim(p, s, BIKES[p.b], lane(p), p === loudest); if (s.crashed) updateDebris(p.deb, groundY); else dust(p);
       if (p.kind !== 'robot' && (!loud || s.speed > loud.sim.speed)) loud = p;
     }
-    if (loud) Sound.engine(loud.sim.speed, loud.sim.crashed || loud.fin ? 0 : loud.sim.gas, loud.sim.airF > 0, BIKES[loud.b].style === 'electric', true);
+    if (loud) Sound.engine(loud.sim.speed, loud.sim.crashed || loud.fin ? 0 : loud.sim.gas, loud.sim.airF > 0, BIKES[loud.b].style === 'electric', true, loud.sim);
     wakes.forEach(w => w.life--); wakes = wakes.filter(w => w.life > 0);
     if (!split) together();
     const hum = P.filter(p => p.kind !== 'robot'); if (hum.length && hum.every(p => p.fin) && (!limit || limit > 600)) limit = 600;   // everybody on the couch is home: don't make them watch robots
@@ -99,7 +99,7 @@ const Couch = (() => {
     if (e.k === 'finish' && !p.fin && !p.out) { p.fin = clock; if (p.kind !== 'robot' && !p.pulls) record(p); const n = P.filter(q => q.fin).length; say(p, n === 1 ? 'FIRST ACROSS!' : 'FINISHED!', '#ffd740', 100); Sound.blip(523 + n * 80, 0.2); if (n === 1) limit = 60 * 30; }
   }
   // people's times go on the Records boards. Robots never save anything, and neither does a ride that was pulled forward.
-  function record(p) { const s = p.sim; addToBoard(trackDef.id, { rider: RIDERS[p.r].id, bike: BIKES[p.b].id, t: s.t, f: s.faults, kid: p.as, flips: s.flips, wh: 0, whm: 0, perf: 0, pts: 0, twelve: 0, couch: 1 }, !!s.bike.geo); }
+  function record(p) { const s = p.sim; addToBoard(trackDef.id, { rider: RIDERS[p.r].id, bike: BIKES[p.b].id, t: s.t, f: s.faults, kid: p.as, flips: s.flips, wh: 0, whm: 0, perf: 0, pts: 0, twelve: 0, couch: 1 }, !!(s.bike.geo || s.bike.eng)); }
   function dust(p) { const s = p.sim, R = s.p[0], o = lane(p); if (s.contact[0] && s.speed > 3 && Math.random() < 0.3) puff(R.x - 10 + o.x, R.y + 16 + o.y, 'rgba(190,150,110,0.5)', 1, 1, 0.8, 26, 4); }
 
   // SHARED view: remember where the leader rode cleanly, and bring anyone left off the screen back onto that line

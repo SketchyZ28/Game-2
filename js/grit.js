@@ -88,7 +88,7 @@ const Grit = (() => {
     const d = rush * 9 * DPR; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); for (const [k, a] of [[1, 0.42], [2, 0.3], [-1.5, 0.24]]) { ctx.globalAlpha = a; ctx.drawImage(cv, k * d, 0); } ctx.restore();
   }
   // ---- night riding ----
-  const night = () => ['storm', 'snownight', 'moon', 'rain'].includes(window.SKYFX_THEME());
+  const night = () => ['storm', 'snownight', 'moon', 'rain', 'synth'].includes(window.SKYFX_THEME());
   function headlight(t) { if (!level || !night()) return; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(30, -40); ctx.rotate(0.1); const g = ctx.createLinearGradient(0, 0, 300, 0); g.addColorStop(0, 'rgba(255,240,190,0.42)'); g.addColorStop(0.4, 'rgba(255,232,170,0.15)'); g.addColorStop(1, 'rgba(255,225,150,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(300, -52); ctx.lineTo(300, 74); ctx.lineTo(0, 4); ctx.fill(); const h = ctx.createRadialGradient(0, 0, 0, 0, 0, 20); h.addColorStop(0, 'rgba(255,250,225,0.95)'); h.addColorStop(1, 'rgba(255,235,170,0)'); ctx.fillStyle = h; ctx.beginPath(); ctx.arc(0, 0, 20, 0, 7); ctx.fill(); ctx.restore(); }
   // ---- wet ground gives you your reflection back ----
   const shiny = (x) => { const s = surfAt(x); return s === 'ice' ? 0.34 : s === 'terrace' ? 0.24 : rainy() ? ['road', 'hwy', 'street'].includes(s) ? 0.32 : 0.15 : 0; };

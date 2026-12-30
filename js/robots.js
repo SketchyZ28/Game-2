@@ -25,7 +25,7 @@ const Robots = (() => {
     { name: 'HARD',   gas: 1,    look: 75, think: 10, oops: 0,    top: 99, tests: 6 }
   ];
   let level = clamp(Store.get('robotLevel', 1), 0, 2) | 0;
-  const KEYS = ['crashed', 'crashWhy', 'airF', 'flipAcc', 'lastAng', 't', 'started', 'finished', 'faults', 'flips', 'bestAir', 'cpIdx', 'wind', 'inWind', 'inLift', 'speed', 'gas', 'lean', 'body', 'drive', 'accS', 'bottomed', 'rev', 'leanHold', 'leanDir', 'pull', 'wet', 'sunkF', 'jet', 'jetOn', 'jetOnPrev', 'jetA', 'zapCd', 'lastCp', 'skyIdx', 'splashF', 'sinkEv', 'skipCd', 'skips', 'sinkSky', 'kid'];
+  const KEYS = ['crashed', 'crashWhy', 'airF', 'flipAcc', 'lastAng', 't', 'started', 'finished', 'faults', 'flips', 'bestAir', 'cpIdx', 'wind', 'inWind', 'inLift', 'speed', 'gas', 'lean', 'body', 'drive', 'accS', 'bottomed', 'rev', 'leanHold', 'leanDir', 'pull', 'wet', 'sunkF', 'jet', 'jetOn', 'jetOnPrev', 'jetA', 'zapCd', 'lastCp', 'skyIdx', 'splashF', 'sinkEv', 'skipCd', 'skips', 'sinkSky', 'kid', 'boost', 'nos', 'nosOn'];
   function copy(a, b) {   // a -> b: everything the physics remembers
     for (const k of KEYS) b[k] = a[k];
     if (b.p.length !== a.p.length) b.p = a.p.map(q => ({ ...q })); else for (let i = 0; i < a.p.length; i++) Object.assign(b.p[i], a.p[i]);

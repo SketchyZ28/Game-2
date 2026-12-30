@@ -46,7 +46,14 @@ const Sound = (function () {
   let roll = null;
   function ground(name, v, slide, k) { if (!AC || !fxBus) return; if (!roll) { if (!name) return; roll = GroundSound.create(AC, fxBus); } roll.set(muted ? null : name, v, slide, k); }
   // speed, throttle, in the air?, electric bike?, on = riding
-  function engine(speed, rev, air, electric, on) {
+  let extra = null;   // turbo whistle and nitrous rush, made the first time a bike has one
+  function engineExtras(s, on) {
+    const e = on && s && s.bike && s.bike.eng, now = AC.currentTime; if (!e && !extra) return;
+    if (!extra) { const n = Math.floor(AC.sampleRate * 1.5), b = AC.createBuffer(1, n, AC.sampleRate), d = b.getChannelData(0); let q = 0, z = 0; for (let i = 0; i < n; i++) { q += (Math.random() * 2 - 1 - q) * 0.09; z += (q - z) * 0.09; d[i] = z * 5; } for (let i = 0; i < 4000; i++) { const k = i / 4000; d[i] = d[i] * k + d[n - 4000 + i] * (1 - k); }
+      const w = AC.createOscillator(), wg = AC.createGain(), h = AC.createBufferSource(), hg = AC.createGain(); w.type = 'sine'; wg.gain.value = hg.gain.value = 0; w.connect(wg); wg.connect(engBus); w.start(); h.buffer = b; h.loop = true; h.loopEnd = (n - 4000) / AC.sampleRate; h.connect(hg); hg.connect(engBus); h.start(); extra = { w, wg, hg }; }
+    const bo = e && e.turbo && s.gas > 0.2 ? s.boost : 0; extra.w.frequency.setTargetAtTime(900 + bo * 1500 + (s ? s.speed * 14 : 0), now, 0.08); extra.wg.gain.setTargetAtTime(muted ? 0 : bo * bo * 0.007, now, 0.08); extra.hg.gain.setTargetAtTime(!muted && e && s.nosOn ? 0.09 : 0, now, 0.05);
+  }
+  function engine(speed, rev, air, electric, on, s) {
     if (!eng || !AC) return;
     const now = AC.currentTime;
     // electric: a soft low hum (sine + a warm triangle an octave down), not a whine
@@ -54,7 +61,10 @@ const Sound = (function () {
     const f = electric ? 85 + speed * 20 + rev * 25 : 45 + speed * 9 + rev * 30 + (air && rev ? 40 : 0);
     eng.o1.frequency.setTargetAtTime(f, now, 0.05); eng.o2.frequency.setTargetAtTime(f, now, 0.05);
     eng.f.frequency.setTargetAtTime(electric ? 500 + speed * 40 : 400 + rev * 900, now, 0.08);
-    const vol = electric ? 0.012 + rev * 0.012 : 0.025 + rev * 0.03;
+    engineExtras(s, on);
+    const e = on && s && s.bike && s.bike.eng, race = e && e.exh && !electric, strong = e && electric ? 1 + 0.12 * (e.watt || 0) : 1;
+    if (e) { const k = race ? 0.84 : electric ? 1 + 0.1 * (e.volt || 0) : 1; eng.o1.frequency.setTargetAtTime(f * k, now, 0.05); eng.o2.frequency.setTargetAtTime(f * k, now, 0.05); if (race) eng.f.frequency.setTargetAtTime(650 + rev * 1300, now, 0.08); }   // race pipe: deeper and more open. More volts: the motor sings higher
+    const vol = (electric ? 0.012 + rev * 0.012 : 0.025 + rev * 0.03) * (race ? 1.3 : strong);
     eng.g.gain.setTargetAtTime(muted || !on ? 0 : vol, now, 0.1);
   }
   return {
