@@ -56,7 +56,7 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - `js/physics.js` — bike physics + track builder pieces
 - `js/tracks.js` — the courses (add new ones here)
 - `js/riders.js` — riders and bikes (stats 1–5) and how they're drawn
-- `js/koon.js` — Captain Koon: his character maker file, fur, tail, jetpack and lantern. `js/kit.js` is the character maker's drawing code, copied from Game-4 (made by its `tools/kit.py`)
+- `js/koon.js` — Captain Koon: his character maker file, fur, tail, jetpack and lantern. `js/kit.js` is the character maker's drawing code, copied from Game-4 (made by its `tools/kit.py`), with `parts` added for the bikes. Copying it again means adding `parts` back
 - `js/scenery.js` — background themes and the ground
 - `js/depth.js` — the 2.5D look (drawing only; the ground line in the levels is the back edge of the track)
 - `js/couch.js` — COUCH RACE: up to 4 on one screen, cups

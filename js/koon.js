@@ -27,3 +27,11 @@ function drawKoonPack(t, hot) {   // his jetpack: origin at the middle of his ba
   const N = '#12272b'; if (hot) for (const x of [-9, -3.4]) { const f = 6 + Math.random() * 8; ctx.fillStyle = 'rgba(255,145,0,.9)'; ctx.beginPath(); ctx.moveTo(x - 2.4, 9); ctx.lineTo(x, 9 + f); ctx.lineTo(x + 2.4, 9); ctx.fill(); ctx.fillStyle = 'rgba(255,240,150,.95)'; ctx.beginPath(); ctx.moveTo(x - 1.2, 9); ctx.lineTo(x, 9 + f * 0.55); ctx.lineTo(x + 1.2, 9); ctx.fill(); }
   ctx.lineWidth = 1.6; ctx.strokeStyle = N; for (const [x, c] of [[-11.6, '#c6d3ec'], [-6, '#aeb9c9']]) { rr(x, -9, 5.4, 17, 2.6); ctx.fillStyle = c; ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ef5639'; ctx.beginPath(); ctx.moveTo(x + 0.2, -7); ctx.quadraticCurveTo(x + 2.7, -14, x + 5.2, -7); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#4a5a68'; ctx.fillRect(x + 0.8, 7, 3.8, 3); ctx.strokeRect(x + 0.8, 7, 3.8, 3); }
 }
+// ---- his real arms and legs, from the same drawing: one limb from a to b to c, with the hand or foot on the end ----
+const KOON_D = Kit.dims(KOON_MAKER), KOON_LEN = { uarm: KOON_D.UA, farm: KOON_D.FA, thigh: KOON_D.TL, shin: KOON_D.SL }, KOON_LINE = 1.5;
+function koonLimb(kind, a, b, c, isFar, turn) {
+  const arm = kind === 'arm', w = arm ? 0.6 : 0.5, seg = (n, p, q) => { const dx = q[0] - p[0], dy = q[1] - p[1]; return [n, p[0], p[1], Math.atan2(-dx, dy), w, Math.hypot(dx, dy) / KOON_LEN[n]]; };
+  const s1 = seg(arm ? 'uarm' : 'thigh', a, b), s2 = seg(arm ? 'farm' : 'shin', b, c); Kit.parts(ctx, KOON_MAKER, [s1, s2], isFar, KOON_LINE);
+  Kit.parts(ctx, KOON_MAKER, [[arm ? 'hand' : 'foot', c[0], c[1], turn === undefined ? s2[3] : turn, w * 0.86, w * 0.86]], isFar, KOON_LINE);
+}
+function koonBody(tl) { Kit.parts(ctx, KOON_MAKER, [['torso', 0, 0, Math.PI / 2, 0.31, (tl + 5) / (KOON_D.TH * 0.88)]], false, KOON_LINE); }   // along +x, from the hip

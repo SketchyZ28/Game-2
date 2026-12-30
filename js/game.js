@@ -181,7 +181,8 @@ function startRide() {
   addPop('HOLD GAS TO GO!', '#ffffff', 90, 0.8);
 }
 function addPop(text, col, life = 70, size = 1) { popups.push({ text, col, life, max: life, size }); if (popups.length > 4) popups.shift(); }
-const CRASH_LINES = { saw: ['SAWED IN HALF!', 'DRONE STRIKE!', 'BZZZT!'], head: ['FACEPLANT!', 'ARM POPPED OFF!', 'HEAD OVER HEELS!', 'SPARE PARTS EVERYWHERE!', 'OOF!'], water: ['SPLASHDOWN!', 'RUST ALERT!', 'GLUG GLUG!'] };
+const CRASH_LINES = { saw: ['SAWED IN HALF!', 'DRONE STRIKE!', 'BZZZT!'], head: ['FACEPLANT!', 'ARM POPPED OFF!', 'HEAD OVER HEELS!', 'SPARE PARTS EVERYWHERE!', 'OOF!'], water: ['SPLASHDOWN!', 'RUST ALERT!', 'GLUG GLUG!'] },
+  FUR_LINES = { saw: ['CLOSE SHAVE!', 'DRONE STRIKE!', 'FUR EVERYWHERE!'], head: ['FACEPLANT!', 'TUCK AND ROLL!', 'HEAD OVER TAIL!', 'FURBALL!', 'OOF!'], water: ['SPLASHDOWN!', 'WET FUR ALERT!', 'GLUG GLUG!'] };   // riders who aren't robots
 
 function medalFor(t, f) {
   const d = trackDef; if (!d.gold) return null;
@@ -254,8 +255,8 @@ function rideUpdate(inp) {
   wheelieUpdate();
   for (const e of sim.events) {
     if (e.k === 'zap') { addPop(['ZAPPED!', 'ZZZAP! -FUEL', 'SHOCKING!'][Math.floor(Math.random() * 3)], '#ffd740', 50, 0.9); Haptics.hit('bottom'); Sound.noise(0.2, 0.12, 3200); }
-    if (e.k === 'crash') { tricks.pending = 0; Haptics.hit('crash'); const l = CRASH_LINES[e.why] || CRASH_LINES.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
-    if (e.k === 'respawn') { debris = []; addPop('REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
+    if (e.k === 'crash') { tricks.pending = 0; Haptics.hit('crash'); const L = RIDERS[riderIdx].fur ? FUR_LINES : CRASH_LINES, l = L[e.why] || L.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
+    if (e.k === 'respawn') { debris = []; addPop(RIDERS[riderIdx].fur ? 'BACK ON! GO GO GO' : 'REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
     if (e.k === 'splash' && e.big) { const pd = sim.pondAt(e.x, sim.mid().y), v = sim.speed; if (pd && v > 6) { for (let k = 0; k < 46; k++) { const a = -0.3 - Math.random() * 1.2; parts.push({ x: e.x, y: pd.y, vx: Math.cos(a) * (3 + Math.random() * 8) + v * 0.3, vy: Math.sin(a) * (5 + Math.random() * 9), life: 55, max: 55, col: 'rgba(235,250,255,0.9)', sz: 3 + Math.random() * 3, g: 0.2 }); } for (let k = 0; k < 14; k++) parts.push({ x: e.x + (Math.random() - 0.5) * 60, y: pd.y - 10, vx: v * 0.15 + (Math.random() - 0.5) * 2, vy: -0.5 - Math.random(), life: 80, max: 80, col: 'rgba(255,255,255,0.3)', sz: 12 + Math.random() * 10, g: -0.005 }); addPop('SPLASHDOWN!', '#80d8ff', 60, 1); } }
     if (e.k === 'splash') { Haptics.hit('land', e.big ? 0.5 : 0.2); const pd = sim.pondAt(e.x, sim.mid().y); if (pd) for (let k = 0; k < (e.big ? 30 : 16); k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * (e.big ? 7 : 4), life: 40, max: 40, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); Sound.noise(0.25, 0.1, 2500); }
     if (e.k === 'skip') {   // stone skipping: count them up, each one a burst of spray

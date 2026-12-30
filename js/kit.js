@@ -320,5 +320,7 @@ const norm=o=>{const c=BASE();if(!o||typeof o!=='object')return c;for(const k in
  if(Array.isArray(o.anims)&&o.anims.length)c.anims=o.anims.map(a=>({n:String(a.n||'Move').slice(0,24),d:clamp(+a.d||800,120,6000),loop:!!a.loop,wind:clamp(+a.wind||0,0,1),aura:!!a.aura,trail:['none','weapon','hand','foot'].includes(a.trail)?a.trail:'none',keys:(Array.isArray(a.keys)&&a.keys.length?a.keys:[K(0)]).map(k=>{const p={...P0};for(const q in p)if(q!=='f'&&isFinite(k.p?.[q]))p[q]=+k.p[q];if(FACES[k.p?.f])p.f=k.p.f;return{t:clamp(+k.t||0,0,1),e:EASE[k.e]?k.e:'smooth',p}}).sort((a,b)=>a.t-b.t)}));return c};
 
 const headOnly=(ctx,c,R,face,t)=>{g=ctx;C=c;pass='both';far=0;LW=2.6*c.b.line;g.save();g.scale(R/46,R/46);PART.head({ph:t,wind:.2,face,ex:0,ey:0});art('head',false);g.restore()};
-return{norm,drawChar,headOnly,poseAt,solve,dims,ANIMS,P0,mix,STARTERS};
+/* Throttle Bots only: draw single body parts wherever they're wanted. list = [part, x, y, turn, width, length]. All the outlines go down first, so joints look like one piece */
+const parts=(ctx,c,list,isFar,line)=>{g=ctx;C=c;far=isFar?1:0;LW=2.6*c.b.line;const st={ph:0,wind:0,face:'normal',ex:0,ey:0},d=dims(c);for(const q of['line','fill']){pass=q;for(const[n,x,y,r,sx,sy]of list){LW=line/((sx+sy)/2);at(x,y,r,()=>{g.scale(sx,sy);part(n,st,d)})}}pass='both';far=0};
+return{parts,norm,drawChar,headOnly,poseAt,solve,dims,ANIMS,P0,mix,STARTERS};
 })();
