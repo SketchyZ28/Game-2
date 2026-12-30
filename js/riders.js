@@ -244,7 +244,8 @@ function drawRigIn(v, rider, bike, t, opts) {
   capsule(-8, -14, 20, -32, fw, '#455a64'); capsule(-26, -30, 20, -32, fw, '#455a64'); capsule(-8, -14, -26, -30, fw - 0.5, '#455a64');
   // front fender: bolted between the fork legs, so it's drawn first and runs out behind the fork as well as in front. It moves with the wheel
   { const ox = afx - 35, oy = afy, q = (a, b) => [a + ox, b + oy]; ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(...q(11, -15.5)); ctx.quadraticCurveTo(...q(17, -25), ...q(28, -26.5)); ctx.quadraticCurveTo(...q(41, -28), ...q(52, -19.5)); ctx.lineTo(...q(47, -17.5)); ctx.quadraticCurveTo(...q(38, -23), ...q(28, -22)); ctx.quadraticCurveTo(...q(19, -21), ...q(14.5, -13.5)); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(...q(11, -15.5)); ctx.quadraticCurveTo(...q(17, -25), ...q(27, -26)); ctx.quadraticCurveTo(...q(38, -27), ...q(46.4, -21.6)); ctx.quadraticCurveTo(...q(47.6, -20.6), ...q(46, -20.5));   // a short nose, thinning to a small rounded tip
+    ctx.quadraticCurveTo(...q(37, -23.6), ...q(28, -22.2)); ctx.quadraticCurveTo(...q(19, -21), ...q(14.5, -13.5)); ctx.closePath(); ctx.fill(); ctx.stroke(); }
   // forks: silver tubes fixed to the frame, the yellow legs (holding the axle) slide up over them
   { const fl = bike.geo ? Math.hypot(afx - 20, afy + 34) : Math.hypot(15, 34), fdx = (bike.geo ? afx - 20 : 15) / fl, fdy = (bike.geo ? afy + 34 : 34) / fl;
     capsule(20, -34, 20 + fdx * 30, -34 + fdy * 30, 5, '#cfd8dc');
