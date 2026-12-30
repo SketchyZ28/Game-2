@@ -27,7 +27,7 @@ const score = r => r.t + r.f * 300;   // every fault costs 5 seconds
 const modNow = () => !!Shop.fitted(), tag = m => m ? '~m' : '';
 function board(id, m = modNow()) { const d = TRACKS.find(t => t.id === id), rv = (d && d.rev) || 1; return Store.get('lb_' + id + tag(m), []).filter(e => (e.rev || 1) === rv && e.t > 0); }   // (t > 0: drops bogus instant finishes from an old bug)
 // what "better" means on this track: longest wheelie, most trick points, or the quickest time with faults added
-const boardOrder = id => (a, c) => (id === 'wheelie' ? (c.wh || 0) - (a.wh || 0) : 0) || (id === 'flips' ? (c.pts || 0) - (a.pts || 0) : 0) || score(a) - score(c);
+const boardOrder = id => (a, c) => (id === 'wheelie' ? (c.wh || 0) - (a.wh || 0) : 0) || (id === 'flips' ? (c.pts || 0) - (a.pts || 0) : 0) || (id === 'balance' ? (c.stars || 0) - (a.stars || 0) : 0) || score(a) - score(c);
 const bikeBoard = (id, bike, m = modNow()) => board(id, m).filter(e => !bike || e.bike === bike);
 const saveFull = what => addPop('STORAGE FULL: ' + what + ' NOT SAVED. CLEAR SOME GHOSTS', '#ff5252', 260, 0.7);
 function addToBoard(id, entry, m = modNow()) {
@@ -81,7 +81,7 @@ async function openRunCode() {
 const RP_SPEEDS = [-2, -1, 0, 0.25, 0.5, 1, 2];
 const RP_NAMES = ['◀◀ REWIND ×2', '◀ REWIND', '❚❚ PAUSED', 'SLOW-MO ¼', 'SLOW-MO ½', '▶ PLAY', '▶▶ FAST ×2'];
 function startReplay(g, label, back) {
-  HAND_EASY = trackDef.mode === 'wheelie' || trackDef.id === 'charm';
+  HAND_EASY = trackDef.mode === 'wheelie' || trackDef.mode === 'stars' || trackDef.id === 'charm';
   replay = { g, label, back, t: 0, sp: 5, handT: 0, endHold: 0, end: (g.frames.length / GS - 1) * 2, rider: RIDERS.find(r => r.id === g.rider) || RIDERS[0], bike: Shop.rigOf(g) };
   popups = []; parts = []; debris = []; wakes = [];
   rpStep(0);
@@ -166,14 +166,14 @@ function demoStep() {
 function startRide() {
   Arcade.fix(); Dash.reset();
   Sound.music(trackDef.theme, trackDef.id); Sound.init();
-  HAND_EASY = trackDef.mode === 'wheelie' || trackDef.id === 'charm';
+  HAND_EASY = trackDef.mode === 'wheelie' || trackDef.mode === 'stars' || trackDef.id === 'charm';
   if (!Shop.on) Store.set('track', trackIdx); Store.set('rider', riderIdx); Store.set('bike', bikeIdx); Store.set('assist', assist);
   sim = createSim(track, Shop.on ? Shop.bike() : Shop.solo()); sim.kid = assist;
   ghost = loadGhost(trackDef.id);
   ghosts = pickGhosts(trackDef.id); if (Shop.on) { ghosts = Shop.ghosts(); ghost = ghosts[0] || null; Shop.begin(); }
   rec = { frames: [], cpT: [] }; RunCode.start();
   wh = { on: false, f: 0, x0: 0, grace: 0, best: 0, bestM: 0, hi: 0, bestHi: 0, ang: 0 };
-  tricks = { pts: 0, perfect: 0, pending: 0 };
+  tricks = { pts: 0, perfect: 0, pending: 0 }; Wheelies.begin();
   debris = []; popups = []; parts = []; wakes = []; Grit.reset();
   climbTop = 0; finishAt = 0;   // a finish from a ride you quit during the finish celebration must not end this one
   state = 'ride';
@@ -182,7 +182,7 @@ function startRide() {
   sceneRef = null;
   if (M.airStart) { state = 'intro'; intro = { f: 0 }; zoom = 1; Sound.noise(3.2, 0.06, 110); return; }   // Drop Zone: the cargo plane first
   addPop(trackDef.name, '#ffd740', 90, 1.3);
-  addPop('HOLD GAS TO GO!', '#ffffff', 90, 0.8);
+  addPop('HOLD GAS TO GO!', '#ffffff', 90, 0.8); Wheelies.intro();
   if (Shop.on) addPop(Input.usedTouch ? 'TAP THE LABEL TO SWAP PARTS' : 'T / SELECT SWAPS STOCK AND YOURS', '#ffd740', 150, 0.75);
 }
 function addPop(text, col, life = 70, size = 1) { popups.push({ text, col, life, max: life, size }); if (popups.length > 4) popups.shift(); }
@@ -200,6 +200,7 @@ function finishRide() {
   const wm = trackDef.mode === 'wheelie';
   endWheelie(); if (Shop.on) { Shop.done(); return; }   // the test track keeps its own numbers, nothing goes on the boards
   const entry = { rider: RIDERS[riderIdx].id, bike: BIKES[bikeIdx].id, t: sim.t, f: sim.faults, kid: assist, flips: sim.flips, wh: +(wh.best / 60).toFixed(2), whm: Math.round(wh.bestM), perf: tricks.perfect, pts: tricks.pts, twelve: +(Math.max(wh.bestHi || 0, wh.hi || 0) / 60).toFixed(1) };
+  const sm = trackDef.mode === 'stars'; if (sm) entry.stars = Wheelies.count();
   const mod = modNow(); if (mod) entry.parts = Shop.fitted();
   if (trackDef.custom && !sim.faults && !mod) {   // MY LEVELS: your own best time sets the medals (gold = your best, silver = a bit slower)
     const l = myLevels().find(x => x.id === trackDef.custom.id);
@@ -208,17 +209,17 @@ function finishRide() {
   const prevBest = board(trackDef.id)[0], prevBike = bikeBoard(trackDef.id, entry.bike)[0];
   const place = addToBoard(trackDef.id, entry);
   const fm = trackDef.mode === 'flips';
-  const isRecord = !prevBest || (wm ? entry.wh > prevBest.wh : fm ? entry.pts > (prevBest.pts || 0) : score(entry) < score(prevBest));
-  const ghostData = { v: 2, rev: trackRev(), rider: entry.rider, bike: entry.bike, t: entry.t, f: entry.f, frames: rec.frames, cpT: rec.cpT, ...(mod ? { parts: entry.parts } : {}) };
+  const isRecord = !prevBest || (wm ? entry.wh > prevBest.wh : fm ? entry.pts > (prevBest.pts || 0) : sm ? boardOrder('balance')(entry, prevBest) < 0 : score(entry) < score(prevBest));
+  const ghostData = { v: 2, rev: trackRev(), rider: entry.rider, bike: entry.bike, t: entry.t, f: entry.f, frames: rec.frames, cpT: rec.cpT, ...(sm ? { stars: entry.stars } : {}), ...(mod ? { parts: entry.parts } : {}) };
   // every rider keeps their own best run as a ghost (checked before the record is overwritten)
-  const pb = okGhost(Store.get('ghost_' + trackDef.id + tag(mod) + '_' + entry.rider, null)), isPB = !pb || score(entry) < score(pb);
+  const pb = okGhost(Store.get('ghost_' + trackDef.id + tag(mod) + '_' + entry.rider, null)), isPB = !pb || (sm ? boardOrder('balance')(entry, pb) < 0 : score(entry) < score(pb));
   const isBikeRec = !isRecord && (!prevBike || boardOrder(trackDef.id)(entry, prevBike) < 0);
   let kept = true;
   if (isRecord) kept = Store.set('ghost_' + trackDef.id + tag(mod), ghostData);
   if (isPB) kept = Store.set('ghost_' + trackDef.id + tag(mod) + '_' + entry.rider, ghostData) && kept;
   if (!kept) saveFull('GHOST');
-  lastRun = ghostData; lastInputs = RunCode.log && !mod && !trackDef.custom && !M.climb && !Race.riding ? { track: trackDef.id, rev: trackRev(), rider: entry.rider, bike: entry.bike, tune: tuneOf(entry.bike), kid: assist ? 1 : 0, t: entry.t, f: entry.f, phys: PHYS, ev: RunCode.log.ev } : null;
-  lastResult = { entry, mod, place, isRecord, isPB: isPB && !isRecord && kept, isBikeRec, medal: wm || fm ? null : medalFor(entry.t, entry.f), wm, fm };
+  lastRun = ghostData; lastInputs = RunCode.log && !mod && !trackDef.custom && !M.climb && !M.chal && !Race.riding ? { track: trackDef.id, rev: trackRev(), rider: entry.rider, bike: entry.bike, tune: tuneOf(entry.bike), kid: assist ? 1 : 0, t: entry.t, f: entry.f, phys: PHYS, ev: RunCode.log.ev } : null;
+  lastResult = { entry, mod, place, isRecord, isPB: isPB && !isRecord && kept, isBikeRec, medal: wm || fm ? null : sm ? Wheelies.medal(entry.stars) : medalFor(entry.t, entry.f), wm, fm, sm, got: sm ? Wheelies.done : null };
   if (!Race.riding) lastResult.arc = Arcade.result(entry, lastResult.medal);
   if (Race.riding) Race.done(); else openScreen('results');
 }
@@ -242,9 +243,10 @@ function endWheelie() {
   const meters = (sim.mid().x - wh.x0) * PX_TO_M;
   if (wh.f > wh.best) { wh.best = wh.f; wh.bestM = meters; }
   const key = 'wh_' + trackDef.id + tag(modNow()), rec2 = Store.get(key, 0);
-  if (wh.f >= 60 && !sim.crashed) {
-    const isRec = wh.f / 60 > rec2; if (isRec) Store.set(key, +(wh.f / 60).toFixed(2));
-    addPop(`WHEELIE ${(wh.f / 60).toFixed(1)}s · ${Math.round(meters)} m${isRec ? '  NEW BEST!' : ''}`, isRec ? '#76ff03' : '#ffd740', 90, 0.9);
+  if (wh.f >= 60 && !sim.crashed) {   // (the challenge track has its own pop-ups)
+    const isRec = wh.f / 60 > rec2, shut = !Wheelies.open(); if (isRec) Store.set(key, +(wh.f / 60).toFixed(2));
+    if (shut && Wheelies.open()) { addPop('NEW TRACK UNLOCKED: BALANCE POINT!', '#ffd740', 200, 1); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => Sound.blip(f, 0.16, 'triangle', 0.08), i * 130)); }
+    if (trackDef.mode !== 'stars') addPop(`WHEELIE ${(wh.f / 60).toFixed(1)}s · ${Math.round(meters)} m${isRec ? '  NEW BEST!' : ''}`, isRec ? '#76ff03' : '#ffd740', 90, 0.9);
   }
 }
 
@@ -254,7 +256,7 @@ function rideUpdate(inp) {
   if (inp.ride.pause) { openScreen('pause'); return; }
   const r = inp.ride, press = RunCode.round({ gas: r.gas, brake: r.brake, lean: r.lean, reset: r.cp }); if (!sim.finished) RunCode.add(press); press.nos = r.nos;
   if (Shop.on) Shop.input(inp);
-  Dash.feed(press); const wasX = sim.mid().x, wasB = sim.boost, wasN = sim.nosOn; sim.step(press); if (Shop.on) Shop.watch();
+  Dash.feed(press); const wasX = sim.mid().x, wasB = sim.boost, wasN = sim.nosOn; sim.step(press); Wheelies.step(); if (Shop.on) Shop.watch();
   if (sim.bike.eng) { if (sim.nosOn && !wasN) { Haptics.hit('big'); Sound.noise(0.3, 0.06, 1100); } if (wasB > 0.5 && r.gas < 0.2 && !blown) { blown = true; Sound.noise(0.22, 0.05, 1500); } if (r.gas > 0.5) blown = false; }   // the turbo's blow-off when you lift
   for (const q of M.traps || []) if (wasX < q.x && sim.mid().x >= q.x && !sim.crashed) { const k = 'trap_' + trackDef.id + '_' + Math.round(q.x) + tag(modNow()), v = sim.speed, best = Store.get(k, 0); if (v > best) Store.set(k, +v.toFixed(2)); addPop('SPEED TRAP: ' + Dash.kmh(v) + ' ' + Dash.unit + (best && v > best ? '  NEW BEST!' : ''), v > best ? '#76ff03' : '#ffd740', 110, 1); Sound.blip(1400, 0.07); }
   // record the run for the ghost (every 2nd frame once the clock is running)
@@ -292,7 +294,8 @@ function rideUpdate(inp) {
     if (e.k === 'cp') { Haptics.hit('tap');
       if (e.n !== 'SKY') rec.cpT[e.n - 1] = sim.t;
       const gt = e.n !== 'SKY' && ghost && ghost.cpT && ghost.cpT[e.n - 1];
-      if (gt) { const d = (sim.t - gt) / 60; addPop(`CHECKPOINT ${e.n}  ${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`, d <= 0 ? '#76ff03' : '#ff8a65', 70, 0.9); }
+      if (trackDef.mode === 'stars') { /* no pop-up: the challenges have plenty to say */ }
+      else if (gt) { const d = (sim.t - gt) / 60; addPop(`CHECKPOINT ${e.n}  ${d <= 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`, d <= 0 ? '#76ff03' : '#ff8a65', 70, 0.9); }
       else addPop(e.n === 'SKY' ? 'SKY CHECKPOINT' : `CHECKPOINT ${e.n}`, e.n === 'SKY' ? '#00e5ff' : '#76ff03', 55, 0.9);
       Sound.blip(990, 0.1, 'square', 0.05);
     }
@@ -348,6 +351,10 @@ function openScreen(name) {
 }
 let recMod = false, recBike = null;   // the RECORDS screen: one bike's board, or all of them
 function stepRecBike(d) { const ids = [null, ...BIKES.map(b => b.id)]; recBike = ids[(ids.indexOf(recBike) + d + ids.length) % ids.length]; }
+function pickTrack() {   // a locked track sends you to where you can win it
+  if (!Wheelies.locked(trackDef)) { openScreen('rider'); return; }
+  loadTrack(TRACKS.findIndex(t => t.mode === 'wheelie')); addPop(`HOLD ONE FOR ${Wheelies.NEED} SECONDS`, '#ffd740', 120, 0.9);
+}
 const SCREENS = {
   title: () => ({ title: 'THROTTLE BOTS', sub: 'BETA · BUILD ' + BUILD, rows: [
     { label: 'ARCADE MODE', ok: () => Arcade.open() },
@@ -382,8 +389,8 @@ const SCREENS = {
   shopres: () => Shop.results(),
   arcade: () => Arcade.screen(),
   track: () => ({ title: 'PICK A TRACK', back: () => openScreen('title'), rows: [
-    { carousel: 'track', label: () => TRACKS[trackIdx].name, left: () => { loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + BASE_TRACKS - 1) % BASE_TRACKS); }, right: () => { loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + 1) % BASE_TRACKS); }, ok: () => openScreen('rider') },
-    { label: 'NEXT ➜', ok: () => openScreen('rider') }
+    { carousel: 'track', label: () => TRACKS[trackIdx].name, left: () => { loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + BASE_TRACKS - 1) % BASE_TRACKS); }, right: () => { loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + 1) % BASE_TRACKS); }, ok: pickTrack },
+    { label: () => Wheelies.locked(trackDef) ? 'GO TO WHEELIE PARK ➜' : 'NEXT ➜', ok: pickTrack }
   ] }),
   rider: () => ({ title: 'WHO\'S RIDING?', back: () => openScreen(Arcade.on ? 'arcade' : 'track'), rows: [
     { carousel: 'rider', label: () => RIDERS[riderIdx].name, left: () => { riderIdx = (riderIdx + RIDERS.length - 1) % RIDERS.length; }, right: () => { riderIdx = (riderIdx + 1) % RIDERS.length; }, ok: () => openScreen('bike') },
@@ -645,6 +652,7 @@ const WEATHER = {
   widow:   { sky: 'afterrain', tint: 'rgba(120,90,140,0.14)' },
   redline: { sky: 'synth',     tint: 'rgba(12,8,56,0.46)' },
   furnace: { sky: 'sunset',    tint: 'rgba(255,48,8,0.2)' },
+  balance: { sky: 'golden',    tint: 'rgba(255,170,90,0.10)' },
   drop:    { sky: 'snownight', tint: 'rgba(25,40,90,0.42)' },
   skip:    { sky: 'sunset', tint: 'rgba(255,130,90,0.13)', glitter: true }
 };
@@ -715,6 +723,7 @@ function drawWorld(followSim) {
   drawTerrain(frame); drawDecor(frame); drawLandmarks(frame, sim && followSim ? sim.cpIdx : 0);
   drawProps(frame);
   if (deep) Depth.deck(frame, Couch.shot ? Couch.P.length : Race.riding ? Race.list.length : 3);
+  Wheelies.draw(frame);
   if (state !== 'editor') { Grit.tracks(); Grit.drawStacks(Couch.shot ? mid : my); }
   at(deep && M.tiers ? Depth.lane(1) : my, () => drawSkyRoute(frame, sim && followSim ? sim.t : frame, sim && followSim ? sim.ringsGot : null));
   drawLift(frame);
@@ -821,12 +830,17 @@ function drawCarousel(kind, x, y, w, h) {
     const d = TRACKS[trackIdx];
     text(d.name, cx, y + 40, 26, '#ffd740'); text(d.sub, cx, y + 62, 12, '#80deea');
     text(`${trackIdx + 1} / ${TRACKS.length}`, cx, y + 82, 11, '#8a8fa8');
+    if (kind === 'track' && Wheelies.locked(d)) {
+      Arcade.lock(cx, y + h * 0.5 + 12, 1.25, '#8a8fa8'); text(`HOLD A ${Wheelies.NEED} SECOND WHEELIE AT WHEELIE PARK TO UNLOCK`, cx, y + h - 34, Math.min(13, (w - 100) / 49 / 0.61), '#ffd740');
+      text(`best so far: ${(+Wheelies.held()).toFixed(1)}s · or reach it in arcade mode`, cx, y + h - 14, 11, '#b0a8c8', 'center', false); return;
+    }
     const b = kind === 'records' ? bikeBoard(d.id, recBike, recMod) : board(d.id);
     if (kind === 'track') {
       if (d.mode === 'flips') text(b.length ? `BEST TRICK SCORE: ${b[0].pts || 0} · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'LEAN BACK OR FORWARD IN THE AIR TO FLIP', cx, y + h - 30, 13, '#e0e0e0');
+      else if (d.mode === 'stars') { const g = Wheelies.best(), D = M.chal.map(z => g.includes(z.k)); Wheelies.starRow(cx - 3 * 34, y + h * 0.5 + 14, D, -1, 13, 34); text(b.length ? `BEST RIDE: ${b[0].stars || 0} OF 7 · ${fmt(b[0].t)} · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'GET ALL SEVEN IN ONE RIDE FOR GOLD', cx, y + h - 30, 13, '#e0e0e0'); }
       else       if (d.mode === 'wheelie') text(b.length ? `LONGEST WHEELIE: ${(b[0].wh || 0).toFixed(1)}s · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'PRACTISE WHEELIES AND TABLETOPS', cx, y + h - 30, 13, '#e0e0e0');
       else       text(b.length ? `${modNow() ? 'BEST ON PARTS' : 'BEST'}: ${fmt(b[0].t)} · ${b[0].f} faults · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'NO RECORD YET — BE THE FIRST!', cx, y + h - 30, 13, '#e0e0e0');
-      text(d.mode === 'flips' ? '5 kickers, each bigger · land on the downslope' : d.mode === 'wheelie' ? 'long straights · rollers · 3 tabletops' : [M.checkpoints.length + ' checkpoints', M.gaps.length ? M.gaps.length + ' waterfall jump' + (M.gaps.length === 1 ? '' : 's') : '', M.ponds.length ? M.ponds.length + ' water skim' + (M.ponds.length === 1 ? '' : 's') : '', M.jetpacks.length ? 'secret jetpacks' : ''].filter(Boolean).join(' · '), cx, y + h - 12, 11, '#8a8fa8', 'center', false);
+      text(d.mode === 'flips' ? '5 kickers, each bigger · land on the downslope' : d.mode === 'wheelie' ? 'long straights · rollers · 3 tabletops' : d.mode === 'stars' ? 'silver: 4 · gold: all 7 · miss one, use the checkpoint' : [M.checkpoints.length + ' checkpoints', M.gaps.length ? M.gaps.length + ' waterfall jump' + (M.gaps.length === 1 ? '' : 's') : '', M.ponds.length ? M.ponds.length + ' water skim' + (M.ponds.length === 1 ? '' : 's') : '', M.jetpacks.length ? 'secret jetpacks' : ''].filter(Boolean).join(' · '), cx, y + h - 12, 11, '#8a8fa8', 'center', false);
     } else {
       if (!b.length) text(recBike ? 'NO RUNS ON THIS BIKE YET' : 'NO RECORDS YET', cx, y + 130, 14, '#8a8fa8');
       b.slice(0, Math.max(3, Math.min(6, Math.floor((h - 100) / 22)))).forEach((e, i) => {
@@ -834,7 +848,7 @@ function drawCarousel(kind, x, y, w, h) {
         const ly = y + 108 + i * 22;
         text(`${i + 1}.`, x + 60, ly, 13, '#ffd740', 'left'); text(r.name, x + 90, ly, 13, r.color, 'left');
         text(bk.name, x + 190, ly, 11, '#b0bec5', 'left', false);
-        text(d.mode === 'flips' ? `${e.pts || 0} pts · ${e.flips || 0} flips` : d.mode === 'wheelie' ? `${(e.wh || 0).toFixed(1)}s · ${e.whm || 0}m` : `${fmt(e.t)}  ${e.f}F${e.kid ? ' ★' : ''}`, x + w - 60, ly, 13, '#e0e0e0', 'right');
+        text(d.mode === 'flips' ? `${e.pts || 0} pts · ${e.flips || 0} flips` : d.mode === 'wheelie' ? `${(e.wh || 0).toFixed(1)}s · ${e.whm || 0}m` : d.mode === 'stars' ? `${e.stars || 0}/7 ★ ${fmt(e.t)}` : `${fmt(e.t)}  ${e.f}F${e.kid ? ' ★' : ''}`, x + w - 60, ly, 13, '#e0e0e0', 'right');
       });
     }
   } else if (kind === 'rider') {
@@ -884,6 +898,7 @@ function drawResultsCard(w, h) {
   else text(`FLIPS ${R.entry.flips}${R.entry.twelve >= 0.5 ? `   12 O'CLOCK ${R.entry.twelve}s` : ''}${R.entry.kid ? '   ★ KID ASSIST' : ''}`, w / 2, cy + 96, 12, '#ea80fc');
   if (R.wm) text(`LONGEST WHEELIE ${R.entry.wh.toFixed(1)}s · ${R.entry.whm} m`, w / 2, cy + 126, 17, '#76ff03');
   else if (R.fm) text(`TRICK SCORE ${R.entry.pts} · ${R.entry.perf} PERFECT LANDINGS`, w / 2, cy + 126, 15, '#ea80fc');
+  else if (R.sm) { Wheelies.starRow(w / 2 - 150, cy + 119, R.got, -1, 10, 25); text(R.medal[0] + ' MEDAL', w / 2 + 160, cy + 125, 15, R.medal[1], 'right'); }
   else if (R.medal) text(R.medal[0] + ' MEDAL', w / 2, cy + 126, 20, R.medal[1]);
   else text('(every fault adds 5 seconds on the board)', w / 2, cy + 126, 11, '#8a8fa8', 'center', false);
   if (R.arc) { text(R.arc.line, w / 2, cy + 150, 13, R.arc.hit ? '#76ff03' : '#ff8a65'); return; }
@@ -990,13 +1005,14 @@ function drawHUD() {
     text('JET FUEL', 18, 170, 11, '#00e5ff', 'left'); ctx.fillStyle = '#2a2140'; ctx.fillRect(90, 161, 160, 10);
     const fu = sim.jet / sim.JET_MAX; ctx.fillStyle = fu < 0.25 ? '#ff5252' : '#00e5ff'; ctx.fillRect(90, 161, 160 * fu, 10);
   }
-  if (wh && (wh.on && wh.f > 20 || trackDef.mode === 'wheelie' || trackDef.id === 'charm')) {
+  if (wh && (wh.on && wh.f > 20 || trackDef.mode === 'wheelie' || trackDef.mode === 'stars' || trackDef.id === 'charm')) {
     const live = wh.on ? wh.f : 0, bestS = Math.max(wh.best, 0) / 60, rec2 = Store.get('wh_' + trackDef.id + tag(modNow()), 0);
     ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 126, 250, 24, 5); ctx.fill();
     const deg = Math.round((wh.ang || 0) * 57.3), twelve = deg >= 75;
     text(`WHEELIE ${(live / 60).toFixed(1)}s ${wh.on ? (deg >= 30 ? deg + '°' : Math.round((sim.mid().x - wh.x0) * PX_TO_M) + 'm') : ''}`, 18, 142, 12, twelve ? `rgba(255,82,82,${0.7 + 0.3 * Math.sin(frame * 0.4)})` : (wh.on ? '#76ff03' : '#8a8fa8'), 'left');
-    text(`BEST ${bestS.toFixed(1)}s · REC ${(+rec2).toFixed(1)}s`, 252, 142, 10, '#ffd740', 'right');
+    text(trackDef.mode === 'stars' ? `BEST ${bestS.toFixed(1)}s` : `BEST ${bestS.toFixed(1)}s · REC ${(+rec2).toFixed(1)}s`, 252, 142, 10, '#ffd740', 'right');
   }
+  Wheelies.hud(154 + (!Dash.on && sim.bike.eng && (sim.bike.eng.turbo || sim.bike.eng.nos) ? 66 : 0));
   if (sim.inWind && windStrength(frame) > 0.55 && !sim.crashed) text('⟵ GUST! LEAN INTO IT', w / 2, 92, 16, `rgba(255,255,255,${0.6 + 0.4 * Math.sin(frame * 0.3)})`);
   popups.forEach((p, i) => {
     const k = p.life / p.max; ctx.globalAlpha = Math.min(1, k * 2.5);

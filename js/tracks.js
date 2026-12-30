@@ -569,6 +569,21 @@ function buildTempleTiers() {
   tr.M.finish = sx + 420; tr.M.finishY = sy; tr.M.climb = { x: climbX, pit: pit0 }; tr.M.summit = { x: sx, y: sy };
   return tr;
 }
+function buildBalance() {
+  // the wheelie challenge road: seven tests, each with a run-up, a start gate and an end gate. The rules for each are in js/wheelies.js.
+  //   k = the test, x1..x2 = where it counts, n = what you have to reach, spots = painted hot strips the front wheel must not touch
+  const b = makeTrackBuilder(), list = b.M.chal = [];
+  const zone = (k, n, sign, sub, run, lay) => { b.sign(sign, sub).flat(run, 'road'); const z = { k, n, x1: b.x, y: b.y }; lay(z); z.x2 = b.x; list.push(z); b.flat(260, 'road').cp(); };
+  b.flat(480, 'road').sign('BALANCE POINT', 'FRONT WHEEL UP ➜').flat(200, 'road').cp();
+  zone('hold', 3, 'HOLD IT', '3 SECONDS UP ➜', 260, () => b.flat(3000, 'road'));
+  zone('hot', 0, 'HOT ROAD', 'KEEP THE FRONT OFF IT ➜', 420, z => { z.spots = []; for (const w of [260, 380, 520]) { b.flat(120, 'road'); z.spots.push([b.x, b.x + w]); b.flat(w + 420, 'road'); } });
+  zone('roll', 0, 'ROLLERS', 'FLAG TO FLAG, ONE WHEEL ➜', 620, () => b.hills(1500, 11, 3, 'dirt'));
+  zone('kerb', 0, 'KERB CRAWL', 'UP THE KERBS, ONE WHEEL ➜', 620, () => { for (let i = 0; i < 3; i++) b.stairs(1, -10, 240, 'road'); b.slope(420, 30, 'road'); });
+  zone('trap', 36, 'SPEED TRAP', 'ON ONE WHEEL, FAST ➜', 300, z => { b.flat(1500, 'road'); z.trap = b.x; b.flat(60, 'road'); });
+  zone('twelve', 1, "12 O'CLOCK", 'PAST 75°, HOLD 1 SECOND ➜', 260, () => b.flat(3600, 'road'));
+  b.sign('OVER THE LINE', 'FINISH ON ONE WHEEL ➜').flat(700, 'road'); list.push({ k: 'line', n: 0, x1: b.x - 160, x2: b.x, y: b.y });
+  return b.finish(900, 'road');
+}
 
 const TRACKS = [
   { id: 'first', name: 'FIRST RIDE', sub: 'SUPER EASY · KIDS', theme: 'tropic', build: buildFirstRide, gold: 420, silver: 600 },
@@ -594,5 +609,6 @@ const TRACKS = [
   { id: 'furnace', name: 'THE FURNACE', sub: 'HARD · LONG STEEP CLIMBS · ALL ABOUT PULLING POWER', theme: 'sunset', build: buildFurnace, gold: 1740, silver: 2400 },
   { id: 'jet', name: 'JETPACK JUNGLE', sub: 'SECRET · FIND THE JETPACK', theme: 'tropic', build: buildJetpackJungle, gold: 1050, silver: 1380 },
   { id: 'flips', name: 'FLIP SCHOOL', sub: 'PRACTICE · FLIPS & LANDINGS', theme: 'tropic', build: buildFlipSchool, gold: 0, silver: 0, mode: 'flips' },
-  { id: 'wheelie', name: 'WHEELIE PARK', sub: 'PRACTICE · WHEELIES & TABLETOPS', theme: 'tropic', build: buildWheeliePark, gold: 0, silver: 0, mode: 'wheelie' }
+  { id: 'wheelie', name: 'WHEELIE PARK', sub: 'PRACTICE · WHEELIES & TABLETOPS', theme: 'tropic', build: buildWheeliePark, gold: 0, silver: 0, mode: 'wheelie' },
+  { id: 'balance', name: 'BALANCE POINT', sub: '7 WHEELIE CHALLENGES · HOT ROAD · ROLLERS · KERBS · 12 O\'CLOCK', theme: 'sunset', build: buildBalance, gold: 0, silver: 0, mode: 'stars' }
 ];

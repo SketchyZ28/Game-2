@@ -47,7 +47,10 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - Every rider's best run rides along as a ghost (GHOSTS option on the bike screen).
 
 ## Arcade mode
-22 stages from First Ride to The Gauntlet. Beat one and the next unlocks, and some stages win you a part for your bike (`PRIZES` in `js/arcade.js`). GOAL sets what counts: just finish, silver or better (the default), or gold only. RIDE ANY TRACK still has everything open. The order is in `js/arcade.js`.
+23 stages from First Ride to The Gauntlet. Beat one and the next unlocks, and some stages win you a part for your bike (`PRIZES` in `js/arcade.js`). GOAL sets what counts: just finish, silver or better (the default), or gold only. RIDE ANY TRACK still has everything open. The order is in `js/arcade.js`.
+
+## Balance Point (wheelie challenges)
+Seven tests on one road: hold it 3 seconds, keep the front off the hot strips, rollers, kerbs, a speed camera, past 75° for a second, and over the finish on one wheel. Four is silver, all seven in one ride is gold. Missed one? BACK TO CHECKPOINT puts you in front of it again. Under RIDE it stays locked until somebody holds a 5 second wheelie at Wheelie Park, or arcade mode gets that far (stage 8). The rules are in `js/wheelies.js`, the road is `buildBalance` in `js/tracks.js`.
 
 ## Dashboard
 A speedometer with a rev ring, plus gas, brake and lean. SETTINGS > DASHBOARD has MPH or KM/H, a scrolling input trace, and the old SIMPLE boxes.
