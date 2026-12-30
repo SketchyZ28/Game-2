@@ -242,13 +242,15 @@ function drawRigIn(v, rider, bike, t, opts) {
   // frame + forks
   const fw = st === 'electric' ? 3 : 4;
   capsule(-8, -14, 20, -32, fw, '#455a64'); capsule(-26, -30, 20, -32, fw, '#455a64'); capsule(-8, -14, -26, -30, fw - 0.5, '#455a64');
-  // front fender: bolted between the fork legs, so it's drawn first and runs out behind the fork as well as in front. It moves with the wheel
-  { const ox = afx - 35, oy = afy, q = (a, b) => [a + ox, b + oy]; ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(...q(11, -15.5)); ctx.quadraticCurveTo(...q(17, -25), ...q(27, -26)); ctx.quadraticCurveTo(...q(38, -27), ...q(46.4, -21.6)); ctx.quadraticCurveTo(...q(47.6, -20.6), ...q(46, -20.5));   // a short nose, thinning to a small rounded tip
-    ctx.quadraticCurveTo(...q(37, -23.6), ...q(28, -22.2)); ctx.quadraticCurveTo(...q(19, -21), ...q(14.5, -13.5)); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  // front fender: bolted up under the lower triple clamp, so it belongs to the frame. The wheel comes up toward it as the fork compresses, it doesn't move
+  { ctx.save(); if (bike.geo) { ctx.translate(20, -34); ctx.rotate(Math.atan2(15, 34) - Math.atan2(afx - 20, afy + 34)); ctx.translate(-20, 34); }   // (it turns with the clamps when the rake is changed)
+    ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(12.5, -25.5); ctx.quadraticCurveTo(16.5, -31.5, 23, -32.6); ctx.quadraticCurveTo(35, -33.6, 45.2, -26.9); ctx.quadraticCurveTo(46.4, -25.9, 44.8, -25.8);
+    ctx.quadraticCurveTo(35, -29.8, 25, -28.9); ctx.quadraticCurveTo(18.5, -28.2, 15.5, -23.8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
   // forks: silver tubes fixed to the frame, the yellow legs (holding the axle) slide up over them
   { const fl = bike.geo ? Math.hypot(afx - 20, afy + 34) : Math.hypot(15, 34), fdx = (bike.geo ? afx - 20 : 15) / fl, fdy = (bike.geo ? afy + 34 : 34) / fl;
-    capsule(20, -34, 20 + fdx * 30, -34 + fdy * 30, 5, '#cfd8dc');
+    const tube = Math.min(30, Math.hypot(afx - 20, afy + 34) - 3); capsule(20, -34, 20 + fdx * tube, -34 + fdy * tube, 5, '#cfd8dc');
+    capsule(20 + fdx * 2.6 - fdy * 3.4, -34 + fdy * 2.6 + fdx * 3.4, 20 + fdx * 2.6 + fdy * 3.4, -34 + fdy * 2.6 - fdx * 3.4, 2.6, '#546e7a');   // the lower triple clamp
     capsule(afx - fdx * 22, afy - fdy * 22, afx, afy, st === 'goat' ? 8 : 7, st === 'electric' ? '#4fc3f7' : '#ffb300', '#3e2723');
     ctx.fillStyle = '#263238'; ctx.fillRect(afx - fdx * 22 - 3.5, afy - fdy * 22 - 1, 7, 2.5); }   // fork seal
   // rear shock: a coil-over from the frame down to the swingarm. The damper body is a fixed length;
