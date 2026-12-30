@@ -242,6 +242,9 @@ function drawRigIn(v, rider, bike, t, opts) {
   // frame + forks
   const fw = st === 'electric' ? 3 : 4;
   capsule(-8, -14, 20, -32, fw, '#455a64'); capsule(-26, -30, 20, -32, fw, '#455a64'); capsule(-8, -14, -26, -30, fw - 0.5, '#455a64');
+  // front fender: bolted between the fork legs, so it's drawn first and runs out behind the fork as well as in front. It moves with the wheel
+  { const ox = afx - 35, oy = afy, q = (a, b) => [a + ox, b + oy]; ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(...q(11, -15.5)); ctx.quadraticCurveTo(...q(17, -25), ...q(28, -26.5)); ctx.quadraticCurveTo(...q(41, -28), ...q(52, -19.5)); ctx.lineTo(...q(47, -17.5)); ctx.quadraticCurveTo(...q(38, -23), ...q(28, -22)); ctx.quadraticCurveTo(...q(19, -21), ...q(14.5, -13.5)); ctx.closePath(); ctx.fill(); ctx.stroke(); }
   // forks: silver tubes fixed to the frame, the yellow legs (holding the axle) slide up over them
   { const fl = bike.geo ? Math.hypot(afx - 20, afy + 34) : Math.hypot(15, 34), fdx = (bike.geo ? afx - 20 : 15) / fl, fdy = (bike.geo ? afy + 34 : 34) / fl;
     capsule(20, -34, 20 + fdx * 30, -34 + fdy * 30, 5, '#cfd8dc');
@@ -275,7 +278,6 @@ function drawRigIn(v, rider, bike, t, opts) {
   ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN;
   ctx.beginPath(); ctx.moveTo(-6, -30); ctx.quadraticCurveTo(6, st === 'rocket' ? -45 : -42, 18, -34); ctx.lineTo(12, -24); ctx.lineTo(-6, -24); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(-28, -33); ctx.lineTo(-52, -38); ctx.lineTo(-48, -32); ctx.lineTo(-24, -27); ctx.closePath(); ctx.fill(); ctx.stroke();
-  { const ox = afx - 35, oy = afy; ctx.beginPath(); ctx.moveTo(28 + ox, -24 + oy); ctx.quadraticCurveTo(40 + ox, -28 + oy, 50 + ox, -20 + oy); ctx.lineTo(46 + ox, -17 + oy); ctx.quadraticCurveTo(38 + ox, -22 + oy, 30 + ox, -19 + oy); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // front fender rides on the fork legs
   // racing stripe on the tank in the rider's colour
   ctx.strokeStyle = neon; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-3, -29); ctx.quadraticCurveTo(6, -37, 15, -32); ctx.stroke();
   if (st === 'goat') { capsule(-46, -41, -45, -36, 1.6, '#455a64'); capsule(-33, -41, -34, -33, 1.6, '#455a64'); ctx.fillStyle = '#5d4037'; ctx.fillRect(-50, -44, 20, 4); ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.5 * THIN; ctx.strokeRect(-50, -44, 20, 4); }   // luggage rack
