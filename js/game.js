@@ -162,7 +162,8 @@ function demoStep() {
 
 // ---------------- ride ----------------
 function startRide() {
-  Sound.music(trackDef.theme); Sound.init();
+  Arcade.fix(); Dash.reset();
+  Sound.music(trackDef.theme, trackDef.id); Sound.init();
   HAND_EASY = trackDef.mode === 'wheelie' || trackDef.id === 'charm';
   Store.set('track', trackIdx); Store.set('rider', riderIdx); Store.set('bike', bikeIdx); Store.set('assist', assist);
   sim = createSim(track, tunedBike(BIKES[bikeIdx])); sim.kid = assist;
@@ -214,6 +215,7 @@ function finishRide() {
   if (!kept) saveFull('GHOST');
   lastRun = ghostData; lastInputs = RunCode.log && !trackDef.custom && !M.climb && !Race.riding ? { track: trackDef.id, rev: trackRev(), rider: entry.rider, bike: entry.bike, tune: tuneOf(entry.bike), kid: assist ? 1 : 0, t: entry.t, f: entry.f, phys: PHYS, ev: RunCode.log.ev } : null;
   lastResult = { entry, place, isRecord, isPB: isPB && !isRecord && kept, isBikeRec, medal: wm || fm ? null : medalFor(entry.t, entry.f), wm, fm };
+  if (!Race.riding) lastResult.arc = Arcade.result(entry, lastResult.medal);
   if (Race.riding) Race.done(); else openScreen('results');
 }
 
@@ -247,7 +249,7 @@ function rideUpdate(inp) {
   if (Race.riding && Race.ride(inp)) return;   // racing friends: the countdown, and no freezing the clock
   if (inp.ride.pause) { openScreen('pause'); return; }
   const r = inp.ride, press = RunCode.round({ gas: r.gas, brake: r.brake, lean: r.lean, reset: r.cp }); if (!sim.finished) RunCode.add(press);
-  sim.step(press);
+  Dash.feed(press); sim.step(press);
   // record the run for the ghost (every 2nd frame once the clock is running)
   if (sim.started && !sim.finished && sim.t % 2 === 0) {
     rec.frames.push(...sampleRun(sim));
@@ -331,6 +333,7 @@ let climbTop = 0, finishAt = 0, airTipShown = false, wakeLock = null, wakes = []
 // a screen = rows the stick / arrows move between. Every row can be tapped too.
 let screen = null, focus = 0, hits = [], setup = null, calib = null;
 function openScreen(name) {
+  if (name === 'title') Arcade.off();
   state = name; focus = 0; screen = SCREENS[name](); setup = null; Haptics.hold(0); Haptics.stopAll();
   if (name !== 'ride') Sound.engine(0, 0, false, false, false);
   if (name === 'title') Sound.music(null);
@@ -339,7 +342,8 @@ let recBike = null;   // the RECORDS screen: one bike's board, or all of them
 function stepRecBike(d) { const ids = [null, ...BIKES.map(b => b.id)]; recBike = ids[(ids.indexOf(recBike) + d + ids.length) % ids.length]; }
 const SCREENS = {
   title: () => ({ title: 'THROTTLE BOTS', sub: 'BETA · BUILD ' + BUILD, rows: [
-    { label: 'RIDE', ok: () => openScreen('track') },
+    { label: 'ARCADE MODE', ok: () => Arcade.open() },
+    { label: 'RIDE ANY TRACK', ok: () => openScreen('track') },
     { label: 'COUCH RACE + ROBOTS', ok: () => Couch.open() },
     { label: 'RACE FRIENDS ONLINE', ok: () => openScreen('race') },
     { label: 'MY LEVELS & EDITOR', ok: () => { myPage = 0; openScreen('mylevels'); } },
@@ -349,6 +353,7 @@ const SCREENS = {
   settings: () => ({ title: 'SETTINGS', back: () => openScreen('title'), rows: [
     { label: () => 'TRACK DEPTH: ' + Depth.name + '  ◀ ▶', left: () => Depth.step(-1), right: () => Depth.step(1), ok: () => Depth.step(), halves: true },
     { label: () => 'MUD & SPRAY: ' + Grit.name + '  ◀ ▶', left: () => Grit.step(-1), right: () => Grit.step(1), ok: () => Grit.step(), halves: true },
+    { label: 'DASHBOARD', ok: () => openScreen('dash') },
     { label: () => 'SKY: ' + (window.SKYFX && SKYFX.on ? 'SHADER' : 'CLASSIC'), ok: () => window.SKYFX && SKYFX.set(!SKYFX.on) },
     { label: () => 'SOUND MIXER' + (Sound.muted ? ': OFF' : ''), ok: () => openScreen('mixer') },
     { label: 'CONTROLLER SETUP', ok: () => openScreen('setup') },
@@ -356,11 +361,17 @@ const SCREENS = {
     { label: 'VIBRATION & RUMBLE', ok: () => openScreen('haptics') },
     { label: 'BACK', ok: () => openScreen('title') }
   ] }),
+  dash: () => ({ title: 'DASHBOARD', sub: 'speed, revs, and what your hands are doing', back: () => openScreen('settings'), rows: [
+    { label: () => 'STYLE: ' + Dash.name + '  ◀ ▶', left: () => Dash.step(-1), right: () => Dash.step(1), ok: () => Dash.step(1), halves: true },
+    { label: () => 'SPEED IN: ' + Dash.unit, left: () => Dash.units(), right: () => Dash.units(), ok: () => Dash.units() },
+    { label: 'BACK', ok: () => openScreen('settings') }
+  ] }),
+  arcade: () => Arcade.screen(),
   track: () => ({ title: 'PICK A TRACK', back: () => openScreen('title'), rows: [
     { carousel: 'track', label: () => TRACKS[trackIdx].name, left: () => { loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + BASE_TRACKS - 1) % BASE_TRACKS); }, right: () => { loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + 1) % BASE_TRACKS); }, ok: () => openScreen('rider') },
     { label: 'NEXT ➜', ok: () => openScreen('rider') }
   ] }),
-  rider: () => ({ title: 'WHO\'S RIDING?', back: () => openScreen('track'), rows: [
+  rider: () => ({ title: 'WHO\'S RIDING?', back: () => openScreen(Arcade.on ? 'arcade' : 'track'), rows: [
     { carousel: 'rider', label: () => RIDERS[riderIdx].name, left: () => { riderIdx = (riderIdx + RIDERS.length - 1) % RIDERS.length; }, right: () => { riderIdx = (riderIdx + 1) % RIDERS.length; }, ok: () => openScreen('bike') },
     { label: 'NEXT ➜', ok: () => openScreen('bike') }
   ] }),
@@ -414,9 +425,9 @@ const SCREENS = {
     { label: 'RESTART', ok: () => startRide() },
     ...(editingTest && ED ? [{ label: '✎ BACK TO EDITOR', ok: () => { state = 'editor'; editingTest = false; edRebuild(false); } }] : []),
     { label: 'CHANGE RIDER', ok: () => openScreen('rider') },
-    { label: 'QUIT TO MENU', ok: () => openScreen('title') }
+    { label: Arcade.on ? 'QUIT TO STAGE MAP' : 'QUIT TO MENU', ok: () => openScreen(Arcade.on ? 'arcade' : 'title') }
   ] }),
-  results: () => ({ title: 'RESULTS', back: () => openScreen('title'), rows: [
+  results: () => lastResult && lastResult.arc ? Arcade.results(lastResult) : ({ title: 'RESULTS', back: () => openScreen('title'), rows: [
     ...(editingTest && ED ? [{ label: '✎ BACK TO EDITOR', ok: () => { state = 'editor'; editingTest = false; edRebuild(false); } }] : []),
     { label: 'NEXT RIDER ➜', ok: () => openScreen('rider') },
     { label: 'WATCH REPLAY ▶', ok: () => lastRun && startReplay(lastRun, 'YOUR RUN', () => openScreen('results')) },
@@ -785,6 +796,7 @@ function drawMenu() {
 
 function drawCarousel(kind, x, y, w, h) {
   const cx = x + w / 2;
+  if (kind === 'arcade') { Arcade.card(x, y, w, h); return; }
   if (kind === 'track' || kind === 'records') {
     const d = TRACKS[trackIdx];
     text(d.name, cx, y + 40, 26, '#ffd740'); text(d.sub, cx, y + 62, 12, '#80deea');
@@ -853,6 +865,7 @@ function drawResultsCard(w, h) {
   else if (R.fm) text(`TRICK SCORE ${R.entry.pts} · ${R.entry.perf} PERFECT LANDINGS`, w / 2, cy + 126, 15, '#ea80fc');
   else if (R.medal) text(R.medal[0] + ' MEDAL', w / 2, cy + 126, 20, R.medal[1]);
   else text('(every fault adds 5 seconds on the board)', w / 2, cy + 126, 11, '#8a8fa8', 'center', false);
+  if (R.arc) { text(R.arc.line, w / 2, cy + 150, 13, R.arc.hit ? '#76ff03' : '#ff8a65'); return; }
   text(R.isPB ? '★ NEW PERSONAL BEST: your new ghost is saved' : 'every rider\'s best run rides along as a ghost', w / 2, cy + 150, 11, R.isPB ? '#76ff03' : '#8a8fa8', 'center', false);
 }
 function drawSetupCard(w, h) {
@@ -924,16 +937,19 @@ function drawHUD() {
     ctx.fillStyle = '#ffd740'; ctx.fillRect(bx + bw - 2, by - 2, 4, 18);
     if (Race.riding) Race.hud(w, P, bx, bw, by);
   }
+  if (Dash.on) Dash.draw(w, (H - SAFE.t - SAFE.b) / s);   // (off = the small boxes below)
+  else {
   // lean meter + speed
   ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(126, 70, 134, 24, 5); ctx.fill();
   ctx.fillStyle = '#2a2140'; ctx.fillRect(136, 81, 114, 3); ctx.fillStyle = '#5a4a7a'; ctx.fillRect(192, 76, 2, 13);
   ctx.fillStyle = Math.abs(sim.lean) > 0.05 ? '#ffd740' : '#80deea'; ctx.beginPath(); ctx.arc(193 + sim.lean * 54, 82.5, 5, 0, 7); ctx.fill();
   text('BACK', 136, 92, 8, '#8a8fa8', 'left'); text('FWD', 250, 92, 8, '#8a8fa8', 'right');
   ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 70, 110, 24, 5); ctx.fill();
-  text(`${Math.round(sim.speed * 6)} KM/H`, 20, 87, 12, '#80deea', 'left');
+  text(`${Dash.kmh(sim.speed)} ${Dash.unit}`, 20, 87, 12, '#80deea', 'left');
   ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(126, 98, 134, 24, 5); ctx.fill();   // rev meter (the rear wheel's spin)
   text('RPM', 134, 114, 9, '#8a8fa8', 'left'); ctx.fillStyle = '#2a2140'; ctx.fillRect(160, 105, 92, 9);
   ctx.fillStyle = sim.rev > 0.97 ? '#ff5252' : (sim.rev > 0.75 ? '#ffd740' : '#40c4ff'); ctx.fillRect(160, 105, 92 * clamp(sim.rev, 0, 1), 9);
+  }
   ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 98, 110, 24, 5); ctx.fill();
   text('F', 18, 114, 9, '#8a8fa8', 'left'); text('R', 64, 114, 9, '#8a8fa8', 'left');
   [[1, 27], [0, 73]].forEach(([k, xx]) => { ctx.fillStyle = '#2a2140'; ctx.fillRect(xx, 105, 38, 9); ctx.fillStyle = sim.comp[k] > 0.97 ? '#ff5252' : '#76ff03'; ctx.fillRect(xx, 105, 38 * sim.comp[k], 9); });

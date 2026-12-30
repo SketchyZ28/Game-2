@@ -262,6 +262,7 @@
       n.connect(bp); bp.connect(g); route(g, { rev: 0.4 });
     };
 
+    Object.assign(E, { ctx, route, env, osc, noiseSrc, filt, mtof });   // songs.js builds more instruments from these
     return E;
   }
 

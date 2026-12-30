@@ -14,7 +14,7 @@ const Couch = (() => {
   const extra = p => p.pulls * PULL + (p.late || 0), time = p => p.fin + extra(p) * 60;
 
   // ---------------- lobby ----------------
-  function open() { P = []; robots = 0; cup = null; cupPick = 0; prev = {}; if (!tracks().includes(trackDef)) loadTrack(0); state = 'couch'; Sound.music(null); }
+  function open() { P = []; robots = 0; cup = null; cupPick = 0; prev = {}; if (!tracks().includes(trackDef)) loadTrack(0); state = 'couch'; Sound.music(null, 'couch'); }
   function seat() { for (let i = 0; i < MAXP; i++) if (!P.some(p => p.i === i)) return i; return -1; }
   function join(key, kind) {
     const i = seat(); if (i < 0) return; const used = P.map(p => p.r); let r = Math.floor(Math.random() * RIDERS.length); while (used.includes(r)) r = (r + 1) % RIDERS.length;
@@ -54,7 +54,7 @@ const Couch = (() => {
 
   // ---------------- the race ----------------
   function start() {
-    Sound.music(trackDef.theme); HAND_EASY = trackDef.id === 'charm'; ghosts = []; ghost = null; popups = []; parts = []; wakes = []; Grit.reset(); debris = []; sim = null; sceneRef = null; trail = [];
+    Sound.music(trackDef.theme, trackDef.id); HAND_EASY = trackDef.id === 'charm'; ghosts = []; ghost = null; popups = []; parts = []; wakes = []; Grit.reset(); debris = []; sim = null; sceneRef = null; trail = [];
     for (const p of P) { p.sim = createSim(track, tunedBike(BIKES[p.b])); p.sim.kid = p.as; Object.assign(p, { deb: [], bub: null, fin: 0, out: false, pulls: 0, off: 0, blink: 0, z: 1, scene: null, cam: null, late: 0, brain: p.kind === 'robot' ? Robots.make(RIDERS[p.r].id, tunedBike(BIKES[p.b])) : null }); }
     count = 200; clock = 0; endAt = 0; limit = 0; z = 1; view = null; state = 'couchrun'; prev = {}; if (cup) cup.scored = false; frameCams(true);
   }

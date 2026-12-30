@@ -46,6 +46,12 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - **Flips:** hold a lean in the air and the spin builds up. Every landing is graded (PERFECT / NICE / SKETCHY, with how many degrees off). Flip points only count if you land it.
 - Every rider's best run rides along as a ghost (GHOSTS option on the bike screen).
 
+## Arcade mode
+18 stages from First Ride to The Gauntlet. Beat one and the next unlocks. GOAL sets what counts: just finish, silver or better (the default), or gold only. RIDE ANY TRACK still has everything open. The order is in `js/arcade.js`.
+
+## Dashboard
+A speedometer with a rev ring, plus gas, brake and lean. SETTINGS > DASHBOARD has MPH or KM/H, a scrolling input trace, and the old SIMPLE boxes.
+
 ## Couch race
 1 to 4 players on one screen, with robots for empty seats. Every controller, three sets of keys (WASD+Q, arrows+/, IJKL+U) and the touch screen each get a rider. One camera or split screen. TRACK DEPTH is in SETTINGS.
 
@@ -57,6 +63,7 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - `js/tracks.js` — the courses (add new ones here)
 - `js/riders.js` — riders and bikes (stats 1–5) and how they're drawn
 - `js/koon.js` — Captain Koon: his character maker file, fur, tail, jetpack and lantern. `js/kit.js` is the character maker's drawing code, copied from Game-4 (made by its `tools/kit.py`), with `parts` added for the bikes. Copying it again means adding `parts` back
+- `js/songs.js` — four songs from Ultimate Random Smashers: No Gravity, No Manners (Moon Base), First Draft Energy (Drop Zone), Have You Tried Turning It Off (The Gauntlet), Too Many Cooks (Skipping Stone, couch lobby)
 - `js/scenery.js` — background themes and the ground
 - `js/depth.js` — the 2.5D look (drawing only; the ground line in the levels is the back edge of the track)
 - `js/couch.js` — COUCH RACE: up to 4 on one screen, cups

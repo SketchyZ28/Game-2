@@ -61,7 +61,9 @@ window.Game.Music = (function () {
     { song: 'drive' },  // JETPACK FLIGHT: MIDNIGHT DRIVE
     { song: 'boss' }    // CORTEX CORE level + the Cortex boss: BRAIN DRAIN
   ];
-  const NAMES = ['NEON NIGHTS', 'RUST & EMBERS', 'ARCADE FUNK', 'MIDNIGHT HIGHWAY', 'GAME OVER FOREVER', 'AURORA DRIFT', 'SCRAPYARD GROOVE', 'SPARE PARTS SMASH (TITLE)', 'MIDNIGHT DRIVE', 'BRAIN DRAIN (THE CORTEX)'];
+  // the Random Smashers songs (js/songs.js) get the numbers after these
+  const MORE = window.Soundtrack || []; for (const s of MORE) TRACKS.push({ song: s.id });
+  const NAMES = ['NEON NIGHTS', 'RUST & EMBERS', 'ARCADE FUNK', 'MIDNIGHT HIGHWAY', 'GAME OVER FOREVER', 'AURORA DRIFT', 'SCRAPYARD GROOVE', 'SPARE PARTS SMASH (TITLE)', 'MIDNIGHT DRIVE', 'BRAIN DRAIN (THE CORTEX)', ...MORE.map(s => s.title.toUpperCase())];
   const songOf = i => { const t = TRACKS[i]; return t && t.song && window.MusicSongs ? window.MusicSongs.SONGS.find(s => s.id === t.song) : null; };
   const bpmOf = i => { const s = songOf(i); return s ? s.bpm : (TRACKS[i].bpm || 110); };
 
@@ -341,6 +343,7 @@ window.Game.Music = (function () {
     setVolume(v) { vol = v; if (out) out.gain.setTargetAtTime(v, ctx.currentTime, 0.05); if (v <= 0.001) stop(); },
     get playing() { return playing; },
     setMuted(m) { muted = m; if (m) stop(); else start(track); },
+    find: id => TRACKS.findIndex(t => t.song === id),
     get track() { return track; }, get mood() { return mood; }, NAMES
   };
 })();

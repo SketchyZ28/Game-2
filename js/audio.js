@@ -65,8 +65,11 @@ const Sound = (function () {
     get muted() { return muted; },
     toggle() { muted = !muted; Store.set('muted', muted); if (muted && eng) eng.g.gain.value = 0; applyMix(); return muted; },
     mix, setMix(k, v) { mix[k] = Math.max(0, Math.min(10, v)); Store.set('mix', mix); applyMix(); },
-    // pick the tune for a world (or the title theme)
-    music(theme) { const map = { tropic: 2, cliffs: 8, city: 6, sunset: 3, moon: 5, snow: 0 }; song = theme ? (map[theme] ?? 2) : 7; if (AC) applyMix(); },
+    // pick the tune: some tracks have their own Random Smashers song (OWN), the rest go by world, and no world = the title theme
+    music(theme, id) {
+      const map = { tropic: 2, cliffs: 8, city: 6, sunset: 3, moon: 5, snow: 0 }, OWN = { moon: 'edge', gauntlet: 'robots', skip: 'cook', drop: 'edge-boss', couch: 'cook' };
+      const own = OWN[id] && M() ? M().find(OWN[id]) : -1; song = own >= 0 ? own : theme ? (map[theme] ?? 2) : 7; if (AC) applyMix();
+    },
     get nowPlaying() { const mu = M(); return mu && mu.NAMES ? mu.NAMES[song] : ''; }
   };
 })();
