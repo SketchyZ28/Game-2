@@ -16,7 +16,8 @@ const Robots = (() => {
     amelia: { name: 'THE FEARLESS CAT', wheelie: 0.1,  flip: 0.2,  care: 0.6, pace: 1.0,  wild: 0.05 },
     tommy:  { name: 'THE SMOOTH ONE',   wheelie: 0,    flip: 0,    care: 1.4, pace: 0.97, wild: 0 },
     buddy:  { name: "THE 12 O'CLOCK KID", wheelie: 1.0, flip: 0.2, care: 0.7, pace: 0.96, wild: 0.04 },   // modelled on Sketchy's Charm City run
-    maniac: { name: 'THE MANIAC',       wheelie: 0.4,  flip: 0.7,  care: 0.4, pace: 1.0,  wild: 0.12 }
+    maniac: { name: 'THE MANIAC',       wheelie: 0.4,  flip: 0.7,  care: 0.4, pace: 1.0,  wild: 0.12 },
+    koon:   { name: 'THE GETAWAY RIDER', wheelie: 0.2, flip: 0.45, care: 0.9, pace: 1.0,  wild: 0.03 }
   };
   const LEVELS = [
     { name: 'EASY',   gas: 0.62, look: 45, think: 14, oops: 0.10, top: 9, tests: 4 },
