@@ -42,12 +42,9 @@ const Sound = (function () {
     const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
     s.buffer = buf; s.connect(f); f.connect(g); g.connect(fxBus || AC.destination); s.start();
   }
-  // the tyres on the ground: one long hiss whose pitch, sharpness and loudness follow the surface (js/grit.js)
+  // the tyres on the ground (js/ground.js makes the sounds, js/grit.js says which surface). k: extra loudness, e.g. in the rain
   let roll = null;
-  function ground(freq, q, vol) {
-    if (!AC || !fxBus) return; if (!roll) { if (vol <= 0) return; const n = AC.sampleRate * 2, buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = buf; s.loop = true; f.type = 'bandpass'; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(fxBus); s.start(); roll = { f, g }; }
-    const now = AC.currentTime; if (vol > 0) { roll.f.frequency.setTargetAtTime(freq, now, 0.06); roll.f.Q.setTargetAtTime(q, now, 0.06); } roll.g.gain.setTargetAtTime(muted ? 0 : vol, now, vol > 0 ? 0.03 : 0.05);
-  }
+  function ground(name, v, slide, k) { if (!AC || !fxBus) return; if (!roll) { if (!name) return; roll = GroundSound.create(AC, fxBus); } roll.set(muted ? null : name, v, slide, k); }
   // speed, throttle, in the air?, electric bike?, on = riding
   function engine(speed, rev, air, electric, on) {
     if (!eng || !AC) return;

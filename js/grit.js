@@ -8,22 +8,22 @@
 // =========================================================
 const Grit = (() => {
   const NAMES = ['OFF', 'NO LENS SPLATS', 'FULL']; let level = clamp(Store.get('grit', 2), 0, 2) | 0;
-  // loose = how much it throws up, grime = how fast a bike gets dirty, c = clod colours, mark = the track it leaves, snd = [pitch, sharpness, loudness]
+  // loose = how much it throws up, grime = how fast a bike gets dirty, c = clod colours, mark = the track it leaves. The sounds are in js/ground.js
   const S = {
-    dirt: { loose: 1, grime: 1, c: ['#7a4426', '#5d331b', '#9a5b34'], mark: 'rgba(45,22,8,0.38)', snd: [520, 0.7, 0.055], thump: 260 },
-    mud: { loose: 1.5, grime: 3, c: ['#4e2f1a', '#3a2212', '#6b4426'], mark: 'rgba(28,14,6,0.55)', snd: [300, 0.6, 0.08], thump: 200 },
-    grass: { loose: 0.7, grime: 0.5, c: ['#4f8f2f', '#6b4426', '#3f7d22'], mark: 'rgba(50,40,12,0.32)', snd: [700, 0.6, 0.035], thump: 260 },
-    sand: { loose: 1.3, grime: 0.5, c: ['#e0c38c', '#cda968', '#f3dfb1'], mark: 'rgba(130,90,40,0.36)', snd: [1500, 0.6, 0.05], thump: 420 },
-    snow: { loose: 1.4, grime: 0.9, c: ['#ffffff', '#dfeefb', '#c3dcf2'], mark: 'rgba(95,130,175,0.5)', snd: [1900, 1.1, 0.06], thump: 520, crunch: 1 },
-    ice: { loose: 0.35, grime: 0, c: ['#e8f7ff', '#bfe6fb'], mark: 'rgba(255,255,255,0.45)', snd: [4200, 2.2, 0.03], thump: 1500 },
-    moon: { loose: 1, grime: 0.6, c: ['#b8b8c0', '#8f8f98', '#d6d6dc'], mark: 'rgba(40,40,50,0.42)', snd: [260, 0.6, 0.02], thump: 130 },
-    grave: { loose: 0.8, grime: 0.6, c: ['#6a4a80', '#4a3060'], mark: 'rgba(20,8,30,0.4)', snd: [560, 0.8, 0.05], thump: 260 },
-    terrace: { loose: 1.1, grime: 2, c: ['#6b4a2a', '#8fc8e8', '#5aa03a'], mark: 'rgba(35,40,20,0.35)', snd: [900, 0.5, 0.055], thump: 700, wet: 1 },
-    road: { loose: 0, grime: 0, c: ['#8d8a80'], mark: 'rgba(10,10,14,0.4)', skid: 1, snd: [230, 0.5, 0.022], thump: 180 },
-    rock: { loose: 0.25, grime: 0.1, c: ['#8b8d94', '#5d6068'], mark: 'rgba(20,20,26,0.3)', skid: 1, snd: [950, 0.9, 0.035], thump: 330 },
-    plank: { loose: 0, grime: 0, c: ['#8d6e63'], snd: [180, 0.5, 0.012], thump: 150, plank: 1 },
-    metal: { loose: 0, grime: 0, c: ['#b0bec5'], snd: [900, 3, 0.02], thump: 900 }
-  };
+    dirt: { loose: 1, grime: 1, c: ['#7a4426', '#5d331b', '#9a5b34'], mark: 'rgba(45,22,8,0.38)', thump: 260 },
+    mud: { loose: 1.5, grime: 3, c: ['#4e2f1a', '#3a2212', '#6b4426'], mark: 'rgba(28,14,6,0.55)', thump: 200 },
+    grass: { loose: 0.7, grime: 0.5, c: ['#4f8f2f', '#6b4426', '#3f7d22'], mark: 'rgba(50,40,12,0.32)', thump: 260 },
+    sand: { loose: 1.3, grime: 0.5, c: ['#e0c38c', '#cda968', '#f3dfb1'], mark: 'rgba(130,90,40,0.36)', thump: 420 },
+    snow: { loose: 1.4, grime: 0.9, c: ['#ffffff', '#dfeefb', '#c3dcf2'], mark: 'rgba(95,130,175,0.5)', thump: 520 },
+    ice: { loose: 0.35, grime: 0, c: ['#e8f7ff', '#bfe6fb'], mark: 'rgba(255,255,255,0.45)', thump: 620 },
+    moon: { loose: 1, grime: 0.6, c: ['#b8b8c0', '#8f8f98', '#d6d6dc'], mark: 'rgba(40,40,50,0.42)', thump: 130 },
+    grave: { loose: 0.8, grime: 0.6, c: ['#6a4a80', '#4a3060'], mark: 'rgba(20,8,30,0.4)', thump: 260 },
+    terrace: { loose: 1.1, grime: 2, c: ['#6b4a2a', '#8fc8e8', '#5aa03a'], mark: 'rgba(35,40,20,0.35)', thump: 700, wet: 1 },
+    road: { loose: 0, grime: 0, c: ['#8d8a80'], mark: 'rgba(10,10,14,0.4)', skid: 1, thump: 180 },
+    rock: { loose: 0.25, grime: 0.1, c: ['#8b8d94', '#5d6068'], mark: 'rgba(20,20,26,0.3)', skid: 1, thump: 330 },
+    plank: { loose: 0, grime: 0, c: ['#8d6e63'], thump: 150, plank: 1 },
+    metal: { loose: 0, grime: 0, c: ['#b0bec5'], thump: 900 }
+  }; const NAME = new Map(Object.entries(S).map(([n, k]) => [k, n]));   // surface -> its name, for the sound
   Object.assign(S, { path: S.dirt, cliff: S.rock, boulder: S.rock, hwy: S.road, street: S.road, bridge: S.plank, wood: S.plank, log: S.plank, pipe: S.metal, tire: S.plank, tier: S.rock });
   const kind = t => S[t] || S.dirt, rainy = () => { const w = wx(); return w && w.rain || 0; };
   const surfAt = x => { const P = track.pts; let a = 0, b = P.length - 1; while (b - a > 1) { const m = (a + b) >> 1; P[m][0] <= x ? a = m : b = m; } return track.surf[a]; };
@@ -70,7 +70,7 @@ const Grit = (() => {
   }
   function burst(b, v, L, me) {
     b.broke = true; smashed++; const C = LOOKS[b.s]; for (let i = 0; i < 20; i++) { const n = 4 + Math.floor(Math.random() * 3), r = 4 + Math.random() * 8, p = []; for (let k = 0; k < n; k++) { const a = k / n * 6.283 + Math.random() * 0.5; p.push([Math.cos(a) * r, Math.sin(a) * r * (b.s === 'wood' ? 0.5 : 0.9)]); } bits.push({ x: b.x + (Math.random() - 0.5) * 34, y: b.y - 6 - Math.random() * 52, vx: 1 + v * (0.3 + Math.random() * 0.75), vy: -1.5 - Math.random() * (3 + v * 0.45), a: 0, w: (Math.random() - 0.5) * 0.5, p, c: C[i % 3], l: 130, lx: L.x, ly: L.y }); }
-    if (bits.length > 80) bits.splice(0, bits.length - 80); puff(b.x + L.x, b.y - 20 + L.y, b.s === 'snow' ? 'rgba(255,255,255,0.7)' : 'rgba(200,175,140,0.5)', 9, 3, 2, 34, 8); if (me) { Sound.noise(0.22, 0.16, b.s === 'snow' ? 700 : 1500); Sound.blip(130, 0.12, 'triangle', 0.09); Haptics.hit('land', 0.4); addPop(['SMASH!', 'CRUNCH!', 'KA-POW!', 'WHO PUT THAT THERE?'][Math.floor(Math.random() * 4)], '#ffd740', 45, 0.9); }
+    if (bits.length > 80) bits.splice(0, bits.length - 80); puff(b.x + L.x, b.y - 20 + L.y, b.s === 'snow' ? 'rgba(255,255,255,0.7)' : 'rgba(200,175,140,0.5)', 9, 3, 2, 34, 8); if (me) { Sound.noise(0.22, 0.16, b.s === 'snow' ? 600 : 1100); Sound.blip(130, 0.12, 'triangle', 0.09); Haptics.hit('land', 0.4); addPop(['SMASH!', 'CRUNCH!', 'KA-POW!', 'WHO PUT THAT THERE?'][Math.floor(Math.random() * 4)], '#ffd740', 45, 0.9); }
   }
   function drawStacks(L) {
     const vl = cam.x - 80, vr = cam.x + W / SC + 80; ctx.save(); ctx.translate(L.x, L.y); ctx.lineJoin = 'round'; ctx.lineWidth = 2.2; ctx.strokeStyle = '#15171c';
@@ -110,7 +110,7 @@ const Grit = (() => {
   function update() {   // once a frame
     for (const c of clods) { c.x += c.vx; c.y += c.vy; c.vy += 0.24; c.a += 0.2; c.l--; if (c.vy > 0 && c.y > groundY(c.x) + 2) c.l = Math.min(c.l, 5), c.vx = 0, c.vy = 0; } clods = clods.filter(c => c.l > 0);
     moveBits(); for (const q of splats) { q.l--; q.y += q.v; } splats = splats.filter(q => q.l > 0);
-    const h = heard && frame - heard[3] < 3 && (state === 'ride' || state === 'couchrun') ? heard : null, k = h && h[0]; Sound.ground(k ? k.snd[0] * (1 + h[1] * 0.03) * (h[2] ? 1.5 : 1) : 0, k ? k.snd[1] : 1, k ? k.snd[2] * Math.min(1.3, h[1] / 7) * (h[2] && h[1] > 1 ? 2 : 1) * (k.crunch ? 0.55 + Math.random() * 0.9 : 1) * (rainy() ? 1.25 : 1) : 0);
+    const h = heard && frame - heard[3] < 3 && (state === 'ride' || state === 'couchrun') ? heard : null, k = h && h[0]; Sound.ground(k ? NAME.get(k) : null, k ? h[1] : 0, k && h[2], rainy() ? 1.2 : 1);
   }
 
   // ---- drawing, inside the world ----
