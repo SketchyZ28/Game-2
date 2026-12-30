@@ -278,7 +278,7 @@ function drawRigIn(v, rider, bike, t, opts) {
   { const ox = afx - 35, oy = afy; ctx.beginPath(); ctx.moveTo(28 + ox, -24 + oy); ctx.quadraticCurveTo(40 + ox, -28 + oy, 50 + ox, -20 + oy); ctx.lineTo(46 + ox, -17 + oy); ctx.quadraticCurveTo(38 + ox, -22 + oy, 30 + ox, -19 + oy); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // front fender rides on the fork legs
   // racing stripe on the tank in the rider's colour
   ctx.strokeStyle = neon; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-3, -29); ctx.quadraticCurveTo(6, -37, 15, -32); ctx.stroke();
-  if (st === 'goat') { ctx.fillStyle = '#5d4037'; ctx.fillRect(-50, -44, 20, 4); ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.5 * THIN; ctx.strokeRect(-50, -44, 20, 4); }   // luggage rack
+  if (st === 'goat') { capsule(-46, -41, -45, -36, 1.6, '#455a64'); capsule(-33, -41, -34, -33, 1.6, '#455a64'); ctx.fillStyle = '#5d4037'; ctx.fillRect(-50, -44, 20, 4); ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.5 * THIN; ctx.strokeRect(-50, -44, 20, 4); }   // luggage rack
   ctx.fillStyle = '#1b1c20'; rr(-30, -37, 28, 6, 3); ctx.fill();
   if (opts.dirt) Grit.paint(opts.dirt);
   if (opts.dirt && !v.crashed) Grit.headlight(t);

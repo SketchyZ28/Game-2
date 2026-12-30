@@ -9,7 +9,7 @@ const Wheels = (() => {
   const LOOK = {
     scrapper: { rim: '#d5dde2', hub: '#ff7a14', wall: [0.2, 0.28], knobs: [30, 24], k: 2.5 },
     rocket: { rim: '#e53935', hub: '#eceff1', wall: [0.19, 0.27], knobs: [32, 26], k: 2.2 },
-    goat: { rim: '#39424a', hub: '#8bd046', wall: [0.32, 0.38], knobs: [22, 18], k: 3.6 },
+    goat: { rim: '#39424a', hub: '#8bd046', wall: [0.23, 0.31], knobs: [28, 22], k: 2.3 },
     trailking: { rim: '#2f7de1', hub: '#ffd93b', wall: [0.21, 0.29], knobs: [30, 24], k: 2.5 },
     zip: { rim: '#dfe7ec', hub: '#29b6f6', wall: [0.24, 0.28], knobs: [24, 22], k: 2, spokes: 20 }
   };
