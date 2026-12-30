@@ -296,7 +296,13 @@ function drawRigIn(v, rider, bike, t, opts) {
     ctx.lineCap = 'round'; ctx.strokeStyle = '#98a4ac'; ctx.lineWidth = 0.65; for (const [p, q] of [[[9.9, -28.6], [11, -25.9]], [[12.4, -29.2], [12.9, -26.6]]]) { path([p, q]); ctx.stroke(); }   // louvres
     ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 0.8; path([[17.8, -31.6], [16.8, -26.4], [13.2, low - 5]]); ctx.stroke(); }
   if (st === 'goat') { capsule(-46, -41, -45, -36, 1.6, '#455a64'); capsule(-33, -41, -34, -33, 1.6, '#455a64'); ctx.fillStyle = '#5d4037'; ctx.fillRect(-50, -44, 20, 4); ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.5 * THIN; ctx.strokeRect(-50, -44, 20, 4); }   // luggage rack
-  ctx.fillStyle = '#1b1c20'; rr(-30, -37, 28, 6, 3); ctx.fill();
+  // seat: climbs onto the tank, dips where you sit, kicks up at the back. Grippy top, smoother sides, a piping line between them
+  { const top = () => { ctx.moveTo(-33.5, -35.6); ctx.quadraticCurveTo(-33.2, -37.9, -30, -37.6); ctx.quadraticCurveTo(-20, -35.5, -11, -36.6); ctx.quadraticCurveTo(-4, -37.8, 4.6, -38.7); ctx.quadraticCurveTo(6.2, -38.4, 5, -37.6); };
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = '#0c0d10'; ctx.lineWidth = 2 * THIN; ctx.fillStyle = '#1f2126';
+    ctx.beginPath(); top(); ctx.quadraticCurveTo(-1.5, -35.6, -5.5, -30.8); ctx.lineTo(-25, -30.8); ctx.quadraticCurveTo(-31, -32, -33.5, -35.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.save(); ctx.clip(); ctx.fillStyle = '#31343c'; ctx.beginPath(); top(); ctx.quadraticCurveTo(-4, -36.2, -11, -34.6); ctx.quadraticCurveTo(-20, -33.6, -31, -35.2); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = plastic; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-32, -35.2); ctx.quadraticCurveTo(-20, -33.5, -11, -34.5); ctx.quadraticCurveTo(-4, -36, 3.8, -37.7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 0.6; ctx.beginPath(); for (let k = -28; k < 1; k += 3.4) { ctx.moveTo(k, -41); ctx.lineTo(k - 0.8, -34.9); } ctx.stroke(); ctx.restore(); }   // the ribs of the gripper cover
   if (opts.dirt) Grit.paint(opts.dirt);
   if (opts.dirt && !v.crashed) Grit.headlight(t);
   // number plate
