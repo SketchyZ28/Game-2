@@ -114,6 +114,7 @@ function replayUpdate(inp) {
   if (rp.t >= rp.end && s > 0) { if (++rp.endHold > 100) { rp.t = 0; rp.handT = 0; rp.endHold = 0; } }   // a moment at the finish, then it plays again
   else rp.endHold = 0;
   rpStep(s);
+  if (s > 0) Grit.watch('me', rp, rp.view, rp.bike, myLane(), false);
   if (s > 0 && rp.view.gas && !rp.view.air && Math.random() < 0.35 * s) { const R = rp.view.R; parts.push({ x: R.x - 10, y: R.y + (rp.bike.wr || 18) - 2, vx: -1 - Math.random() * 2, vy: -Math.random() * 1.5, life: 26, max: 26, col: 'rgba(200,170,130,0.5)', sz: 3, g: 0.05 }); }
 }
 function drawReplayHUD() {
@@ -170,7 +171,7 @@ function startRide() {
   rec = { frames: [], cpT: [] }; RunCode.start();
   wh = { on: false, f: 0, x0: 0, grace: 0, best: 0, bestM: 0, hi: 0, bestHi: 0, ang: 0 };
   tricks = { pts: 0, perfect: 0, pending: 0 };
-  debris = []; popups = []; parts = []; wakes = [];
+  debris = []; popups = []; parts = []; wakes = []; Grit.reset();
   climbTop = 0; finishAt = 0;   // a finish from a ride you quit during the finish celebration must not end this one
   state = 'ride';
   if (Input.tilt.on) { Input.tiltCenter(); addPop('TILT CENTRED: HOLD HOW YOU LIKE', '#80deea', 90, 0.7); }
@@ -258,7 +259,7 @@ function rideUpdate(inp) {
     if (e.k === 'crash') { tricks.pending = 0; Haptics.hit('crash'); const L = RIDERS[riderIdx].fur ? FUR_LINES : CRASH_LINES, l = L[e.why] || L.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
     if (e.k === 'respawn') { debris = []; addPop(RIDERS[riderIdx].fur ? 'BACK ON! GO GO GO' : 'REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
     if (e.k === 'splash' && e.big) { const pd = sim.pondAt(e.x, sim.mid().y), v = sim.speed; if (pd && v > 6) { for (let k = 0; k < 46; k++) { const a = -0.3 - Math.random() * 1.2; parts.push({ x: e.x, y: pd.y, vx: Math.cos(a) * (3 + Math.random() * 8) + v * 0.3, vy: Math.sin(a) * (5 + Math.random() * 9), life: 55, max: 55, col: 'rgba(235,250,255,0.9)', sz: 3 + Math.random() * 3, g: 0.2 }); } for (let k = 0; k < 14; k++) parts.push({ x: e.x + (Math.random() - 0.5) * 60, y: pd.y - 10, vx: v * 0.15 + (Math.random() - 0.5) * 2, vy: -0.5 - Math.random(), life: 80, max: 80, col: 'rgba(255,255,255,0.3)', sz: 12 + Math.random() * 10, g: -0.005 }); addPop('SPLASHDOWN!', '#80d8ff', 60, 1); } }
-    if (e.k === 'splash') { Haptics.hit('land', e.big ? 0.5 : 0.2); const pd = sim.pondAt(e.x, sim.mid().y); if (pd) for (let k = 0; k < (e.big ? 30 : 16); k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * (e.big ? 7 : 4), life: 40, max: 40, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); Sound.noise(0.25, 0.1, 2500); }
+    if (e.k === 'splash') { Grit.wash('me', e.x, 0, e.big, true); Haptics.hit('land', e.big ? 0.5 : 0.2); const pd = sim.pondAt(e.x, sim.mid().y); if (pd) for (let k = 0; k < (e.big ? 30 : 16); k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * (e.big ? 7 : 4), life: 40, max: 40, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); Sound.noise(0.25, 0.1, 2500); }
     if (e.k === 'skip') {   // stone skipping: count them up, each one a burst of spray
       const pd = sim.pondAt(e.x, sim.mid().y), n = e.n;
       addPop(n === 1 ? 'SKIP!' : 'SKIP ×' + n + '!', n >= 3 ? '#ffd740' : '#80d8ff', 60, 0.9 + Math.min(0.6, n * 0.12));
@@ -309,6 +310,7 @@ function rideUpdate(inp) {
     if (pd) { if (frame % 3 === 0) wakes.push({ x: q.x, y: pd.y, life: 70, max: 70 }); if (i === 0) for (let k = 0; k < 3; k++) parts.push({ x: q.x - 12, y: pd.y - 2, vx: -2 - Math.random() * 4, vy: -1.5 - Math.random() * 3.5, life: 30, max: 30, col: 'rgba(230,248,255,0.85)', sz: 3, g: 0.2 }); if (frame % 8 === 0) Sound.noise(0.12, 0.035, 3200); }
   }
   if (sim.jetOn) { const f = sim.frame(); for (let k = 0; k < 2; k++) parts.push({ x: f.ox - f.ux * 18 + f.nx * 30, y: f.oy - f.uy * 18 + f.ny * 30 - 40, vx: f.nx * 4 + (Math.random() - 0.5), vy: f.ny * 4 + Math.random(), life: 22, max: 22, col: Math.random() < 0.5 ? '#ff9100' : '#ffd740', sz: 3.5, g: 0 }); if (frame % 5 === 0) Sound.noise(0.1, 0.05, 900); }
+  Grit.sim('me', sim, BIKES[bikeIdx], myLane(), true);
   wakes.forEach(w => w.life--); wakes = wakes.filter(w => w.life > 0);
   if (sim.inLift && !sim._liftWas) { addPop(trackDef.id === 'bigair' ? 'CANYON WIND!' : 'SEA WIND!', '#ffe0b2', 80, 1.2); Haptics.hit('land', 0.25); Sound.noise(1.6, 0.07, 400); }   // the updraft catches you
   sim._liftWas = sim.inLift;
@@ -346,6 +348,7 @@ const SCREENS = {
   ] }),
   settings: () => ({ title: 'SETTINGS', back: () => openScreen('title'), rows: [
     { label: () => 'TRACK DEPTH: ' + Depth.name + '  ◀ ▶', left: () => Depth.step(-1), right: () => Depth.step(1), ok: () => Depth.step(), halves: true },
+    { label: () => 'MUD & SPRAY: ' + Grit.name + '  ◀ ▶', left: () => Grit.step(-1), right: () => Grit.step(1), ok: () => Grit.step(), halves: true },
     { label: () => 'SKY: ' + (window.SKYFX && SKYFX.on ? 'SHADER' : 'CLASSIC'), ok: () => window.SKYFX && SKYFX.set(!SKYFX.on) },
     { label: () => 'SOUND MIXER' + (Sound.muted ? ': OFF' : ''), ok: () => openScreen('mixer') },
     { label: 'CONTROLLER SETUP', ok: () => openScreen('setup') },
@@ -649,6 +652,7 @@ function drawWeather() {
 }
 
 // ---------------- drawing ----------------
+const myLane = () => !Depth.on ? { x: 0, y: 0 } : Race.riding ? Race.lane(Race.slot) : Depth.lane(Depth.ME);   // the strip of track I ride on
 function drawWorld(followSim) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const rv = state === 'replay' && replay ? replay.view : null;
@@ -670,8 +674,9 @@ function drawWorld(followSim) {
     cam.x = x; cam.y += ((isFinite(gy) ? gy : 0) - H / SC * 0.6 - cam.y) * 0.03;
   }
   theme.sky(frame); theme.far(frame); theme.mid(frame); if (theme.near) theme.near(frame);
+  Grit.smear();
   // 2.5D: the picture moves up by half the track's width, so the middle lane is where the camera expects the rider (the editor stays exact)
-  const deep = Depth.on, mid = deep ? Depth.lane(0.5) : { x: 0, y: 0 }, my = !deep ? mid : Race.riding ? Race.lane(Race.slot) : Depth.lane(Depth.ME), sh = state === 'editor' ? { x: 0, y: 0 } : mid;
+  const deep = Depth.on, mid = deep ? Depth.lane(0.5) : { x: 0, y: 0 }, my = myLane(), sh = state === 'editor' ? { x: 0, y: 0 } : mid;
   const at = (o, f) => { ctx.save(); ctx.translate(o.x, o.y); f(); ctx.restore(); }, fxAt = Couch.shot ? { x: 0, y: 0 } : my;
   ctx.save(); ctx.scale(SC, SC); ctx.translate(-cam.x - sh.x, -cam.y - sh.y);
   for (const g of M.gaps) if (g.x2 > cam.x - 300 && g.x1 < cam.x + W / SC + 300) drawWaterfall(g, frame);
@@ -679,11 +684,12 @@ function drawWorld(followSim) {
   drawTerrain(frame); drawDecor(frame); drawLandmarks(frame, sim && followSim ? sim.cpIdx : 0);
   drawProps(frame);
   if (deep) Depth.deck(frame, Couch.shot ? Couch.P.length : Race.riding ? Race.list.length : 3);
+  if (state !== 'editor') { Grit.tracks(); Grit.drawStacks(Couch.shot ? mid : my); }
   at(deep && M.tiers ? Depth.lane(1) : my, () => drawSkyRoute(frame, sim && followSim ? sim.t : frame, sim && followSim ? sim.ringsGot : null));
   drawLift(frame);
   ctx.save(); ctx.translate(fxAt.x, fxAt.y); drawWakes(wakes);
   for (const p of parts) { if (p.streak) { ctx.strokeStyle = p.col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + 30, p.y); ctx.stroke(); continue; } ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, p.sz * (1.6 - p.life / p.max * 0.6), 0, 7); ctx.fill(); }
-  ctx.globalAlpha = 1; ctx.restore();
+  ctx.globalAlpha = 1; ctx.restore(); Grit.spray();
   if (followSim) {
     ghosts.forEach((gh, gi) => {
       const gv = ghostView(gh, sim.t), gr = RIDERS.find(r => r.id === gh.rider) || RIDERS[0], gb = BIKES.find(b => b.id === gh.bike) || BIKES[0];
@@ -691,12 +697,12 @@ function drawWorld(followSim) {
       if (!gv.crashed && !gv.done) at(deep ? Depth.ghostLane(gi, ghosts.length) : my, () => drawRig(gv, gr, gb, frame, { ghost: true, tag: (lead ? '★ ' : '') + gr.name + (mine ? ' (YOUR BEST)' : '') }));
     });
     Race.draw(frame, -1);
-    ctx.save(); ctx.translate(my.x, my.y); drawRig(simView(sim), RIDERS[riderIdx], BIKES[bikeIdx], frame, { groundY, tag: (Race.riding ? Race.name : RIDERS[riderIdx].name) + (assist ? ' ★' : '') });
+    ctx.save(); ctx.translate(my.x, my.y); drawRig(simView(sim), RIDERS[riderIdx], BIKES[bikeIdx], frame, { groundY, lane: my, dirt: Grit.dirt('me'), tag: (Race.riding ? Race.name : RIDERS[riderIdx].name) + (assist ? ' ★' : '') });
     if (sim.crashed) drawDebris(debris, RIDERS[riderIdx]);
     ctx.restore(); Race.draw(frame, 1);
   }
   if (Couch.shot) Couch.riders(frame);
-  if (rv) at(my, () => drawRig(rv, replay.rider, replay.bike, frame, { groundY, tag: replay.clean ? '' : replay.rider.name }));
+  if (rv) at(my, () => drawRig(rv, replay.rider, replay.bike, frame, { groundY, lane: my, dirt: Grit.dirt('me'), tag: replay.clean ? '' : replay.rider.name }));
   if (state === 'intro' && intro) {
     ctx.save(); ctx.translate(my.x, my.y);
     const P = introPos(), b = BIKES[bikeIdx], wb = b.wb || 70, wr = b.wr || 18, yy = P.floorY - wr - 1;
@@ -710,6 +716,7 @@ function drawWorld(followSim) {
 function updateFx() {
   for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += p.g; p.life--; }
   parts = parts.filter(p => p.life > 0); if (parts.length > 500) parts.splice(0, parts.length - 500);
+  Grit.update();
   popups.forEach(p => p.life--); popups = popups.filter(p => p.life > 0);
 }
 
@@ -1010,7 +1017,7 @@ function render() {
   SC = SC0;
   drawWeather();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  if (riding) drawHUD();
+  if (riding) { Grit.lens(); drawHUD(); }
   if (state === 'replay') { drawReplayHUD(); drawPopupsOnly(); return; }
   if (state === 'intro') { drawPopupsOnly(); return; }
   if (state !== 'ride') {

@@ -42,6 +42,12 @@ const Sound = (function () {
     const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
     s.buffer = buf; s.connect(f); f.connect(g); g.connect(fxBus || AC.destination); s.start();
   }
+  // the tyres on the ground: one long hiss whose pitch, sharpness and loudness follow the surface (js/grit.js)
+  let roll = null;
+  function ground(freq, q, vol) {
+    if (!AC || !fxBus) return; if (!roll) { if (vol <= 0) return; const n = AC.sampleRate * 2, buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = buf; s.loop = true; f.type = 'bandpass'; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(fxBus); s.start(); roll = { f, g }; }
+    const now = AC.currentTime; if (vol > 0) { roll.f.frequency.setTargetAtTime(freq, now, 0.06); roll.f.Q.setTargetAtTime(q, now, 0.06); } roll.g.gain.setTargetAtTime(muted ? 0 : vol, now, vol > 0 ? 0.03 : 0.05);
+  }
   // speed, throttle, in the air?, electric bike?, on = riding
   function engine(speed, rev, air, electric, on) {
     if (!eng || !AC) return;
@@ -55,7 +61,7 @@ const Sound = (function () {
     eng.g.gain.setTargetAtTime(muted || !on ? 0 : vol, now, 0.1);
   }
   return {
-    init, blip, noise, engine,
+    init, blip, noise, engine, ground,
     get muted() { return muted; },
     toggle() { muted = !muted; Store.set('muted', muted); if (muted && eng) eng.g.gain.value = 0; applyMix(); return muted; },
     mix, setMix(k, v) { mix[k] = Math.max(0, Math.min(10, v)); Store.set('mix', mix); applyMix(); },

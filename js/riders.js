@@ -219,12 +219,14 @@ function drawRig(v, rider, bike, t, opts = {}) {
   const { R, F, a } = v, O = v.O || { x: (R.x + F.x) / 2, y: (R.y + F.y) / 2 }, mx = O.x, my = O.y, L = v.body;
   const plastic = bike.plastic, neon = rider.color, st = bike.style;
   ctx.save(); if (opts.ghost) ctx.globalAlpha = 0.38;
+  if (opts.groundY && !opts.ghost && !opts.mirror) Grit.mirror(v, rider, bike, t, Depth.on ? Depth.px - (opts.lane ? opts.lane.y : 0) : 8);
   // shadow on the ground (shrinks as you fly higher)
   if (opts.groundY && !opts.ghost) {
     const gy = opts.groundY(mx); if (isFinite(gy) && gy - my < 600 && gy > my - 10) { const k = Math.max(0.35, 1 - (gy - my) / 500); ctx.save(); ctx.globalAlpha = 0.25 * k + 0.08; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(mx, gy + 2, 52 * k, 7 * k, 0, 0, 7); ctx.fill(); ctx.restore(); }
+    Grit.shadow(v, bike, Depth.on ? Depth.px - (opts.lane ? opts.lane.y : 0) : 10);
   }
   const wr = bike.wr || 18, sx = Math.hypot(F.x - R.x, F.y - R.y) / 70, sy = 1 + (sx - 1) * 0.45;
-  drawWheel(R.x, R.y, wr, v.spin[0], st === 'goat'); drawWheel(F.x, F.y, wr, v.spin[1], st === 'goat');
+  drawWheel(R.x, R.y, wr, v.spin[0], st === 'goat'); drawWheel(F.x, F.y, wr, v.spin[1], st === 'goat'); if (opts.dirt) { Grit.tyre(R, wr, v.spin[0], opts.dirt); Grit.tyre(F, wr, v.spin[1], opts.dirt); }
   ctx.save(); ctx.translate(mx, my); ctx.rotate(a);
   ctx.save(); ctx.scale(sx, sy);   // the bike frame stretches to the wheelbase
   // where the wheels really are (in this drawing's coordinates): the suspension moves them
@@ -291,6 +293,8 @@ function drawRig(v, rider, bike, t, opts = {}) {
   ctx.strokeStyle = neon; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-3, -29); ctx.quadraticCurveTo(6, -37, 15, -32); ctx.stroke();
   if (st === 'goat') { ctx.fillStyle = '#5d4037'; ctx.fillRect(-50, -44, 20, 4); ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.5; ctx.strokeRect(-50, -44, 20, 4); }   // luggage rack
   ctx.fillStyle = '#1b1c20'; rr(-30, -37, 28, 6, 3); ctx.fill();
+  if (opts.dirt) Grit.paint(opts.dirt);
+  if (opts.dirt && !v.crashed) Grit.headlight(t);
   // number plate
   ctx.fillStyle = '#eceff1'; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; rr(19, -46, 11, 11, 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#263238'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.fillText(rider.name[0], 24.5, -37.5);

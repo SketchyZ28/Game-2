@@ -66,3 +66,6 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - `js/input.js` — keyboard, touch, controllers, button setup
 - `js/scores.js` — leaderboard rules (the same file goes in every game)
 - `js/game.js` — menus, ghosts, leaderboard, HUD, main loop
+
+## Mud, light and things to smash (`js/grit.js`)
+Only drawing and sound: the physics, times, ghosts and share codes don't change. Clods and tyre tracks per surface, bikes that get dirty and wash off in water, long shadows from a low sun, reflections on ice and wet ground, a headlight on dark tracks, scenery blur at speed, sparks, roadblocks that burst, lens splats, and a rolling sound for every surface. `S` holds each surface's settings. Players choose in Settings > Mud & Spray.

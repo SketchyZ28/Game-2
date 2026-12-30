@@ -171,7 +171,7 @@ const Race = (() => {
     if (!riding) return; const mineAt = list.findIndex(p => p.slot === slot);
     for (const p of [...list].reverse()) { if (p.slot === slot || (list.indexOf(p) > mineAt ? -1 : 1) !== side) continue; const v = view(p); if (!v) continue;   // (back rows first)
       if (v.crashed) { if (!p.crash) { p.crash = true; puff((v.R.x + v.F.x) / 2, v.R.y - 30, RIDERS[p.r].color, 18, 3, 3, 40, 4); addPop(p.name + ' CRASHED!', '#ff8a65', 60, 0.7); } continue; } p.crash = false;
-      const o = lane(p.slot); ctx.save(); ctx.translate(o.x, o.y); drawRig(v, RIDERS[p.r], BIKES[p.b], frame, { groundY, tag: p.name + (p.as ? ' ★' : '') }); ctx.restore(); }
+      const o = lane(p.slot); ctx.save(); ctx.translate(o.x, o.y); if (p.gritF !== frame) { p.gritF = frame; Grit.watch(p, p, v, BIKES[p.b], o, false); } drawRig(v, RIDERS[p.r], BIKES[p.b], frame, { groundY, lane: o, dirt: Grit.dirt(p), tag: p.name + (p.as ? ' ★' : '') }); ctx.restore(); }
   }
   function hud(w, P, bx, bw, by) {   // place + dots on the progress bar
     const o = order(), n = o.length; if (n < 1) return;

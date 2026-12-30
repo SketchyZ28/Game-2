@@ -54,7 +54,7 @@ const Couch = (() => {
 
   // ---------------- the race ----------------
   function start() {
-    Sound.music(trackDef.theme); HAND_EASY = trackDef.id === 'charm'; ghosts = []; ghost = null; popups = []; parts = []; wakes = []; debris = []; sim = null; sceneRef = null; trail = [];
+    Sound.music(trackDef.theme); HAND_EASY = trackDef.id === 'charm'; ghosts = []; ghost = null; popups = []; parts = []; wakes = []; Grit.reset(); debris = []; sim = null; sceneRef = null; trail = [];
     for (const p of P) { p.sim = createSim(track, tunedBike(BIKES[p.b])); p.sim.kid = p.as; Object.assign(p, { deb: [], bub: null, fin: 0, out: false, pulls: 0, off: 0, blink: 0, z: 1, scene: null, cam: null, late: 0, brain: p.kind === 'robot' ? Robots.make(RIDERS[p.r].id, tunedBike(BIKES[p.b])) : null }); }
     count = 200; clock = 0; endAt = 0; limit = 0; z = 1; view = null; state = 'couchrun'; prev = {}; if (cup) cup.scored = false; frameCams(true);
   }
@@ -68,12 +68,12 @@ const Couch = (() => {
     if (count > 0) { count--; if (count % 60 === 19 && count < 200) { const n = Math.floor(count / 60) + 1; if (n <= 3) { popups = []; addPop(String(n), '#ffffff', 45, 2.4); Sound.blip(440, 0.15); } }
       if (count === 0) { popups = []; addPop('GO!', '#76ff03', 60, 2.4); Sound.blip(880, 0.35); for (const p of P) { if (M.airStart) p.sim.launch(M.airStart.dy, M.airStart.vx, M.airStart.vy); else p.sim.started = true; } } frameCams(); return; }
     clock++;
-    let loud = null;
+    let loud = null; const loudest = P.filter(p => p.kind !== 'robot').sort((a, b) => b.sim.speed - a.sim.speed)[0];
     for (const p of P) {
       const s = p.sim, d = dev.find(q => q.key === p.key), h = p.fin || p.out ? { gas: 0, brake: 0.5, lean: 0, reset: false } : p.kind === 'robot' ? robot(p) : d ? { gas: d.gas, brake: d.brake, lean: d.lean, reset: press[p.key].cp } : { gas: 0, brake: 0, lean: 0, reset: false };
       s.step(h); if (p.blink > 0) p.blink--; if (p.bub && --p.bub.life <= 0) p.bub = null;
       for (const e of s.events) event(p, e);
-      if (s.crashed) updateDebris(p.deb, groundY); else dust(p);
+      Grit.sim(p, s, BIKES[p.b], lane(p), p === loudest); if (s.crashed) updateDebris(p.deb, groundY); else dust(p);
       if (p.kind !== 'robot' && (!loud || s.speed > loud.sim.speed)) loud = p;
     }
     if (loud) Sound.engine(loud.sim.speed, loud.sim.crashed || loud.fin ? 0 : loud.sim.gas, loud.sim.airF > 0, BIKES[loud.b].style === 'electric', true);
@@ -94,7 +94,7 @@ const Couch = (() => {
     if (e.k === 'land' && e.d < 0.14) say(p, 'PERFECT!', '#76ff03', 45);
     if (e.k === 'jetpack') say(p, 'JETPACK!', '#00e5ff');
     if (e.k === 'skip') say(p, 'SKIP ×' + e.n, '#80d8ff', 45);
-    if (e.k === 'splash') { const pd = s.pondAt(e.x, m.y); if (pd) for (let k = 0; k < 14; k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * 5, life: 36, max: 36, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); }
+    if (e.k === 'splash') { Grit.wash(p, e.x, 0, e.big, false); const pd = s.pondAt(e.x, m.y); if (pd) for (let k = 0; k < 14; k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * 5, life: 36, max: 36, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); }
     if (e.k === 'finish' && !p.fin && !p.out) { p.fin = clock; if (p.kind !== 'robot' && !p.pulls) record(p); const n = P.filter(q => q.fin).length; say(p, n === 1 ? 'FIRST ACROSS!' : 'FINISHED!', '#ffd740', 100); Sound.blip(523 + n * 80, 0.2); if (n === 1) limit = 60 * 30; }
   }
   // people's times go on the Records boards. Robots never save anything, and neither does a ride that was pulled forward.
@@ -141,7 +141,7 @@ const Couch = (() => {
     const far = [...P].reverse();
     // back row first, so P1 in the front row is drawn last, in full
     for (const p of far) { const o = lane(p); ctx.save(); ctx.translate(o.x, o.y);
-      if (p.sim.crashed) drawDebris(p.deb, RIDERS[p.r]); else if (!(p.blink % 8 > 4)) drawRig(simView(p.sim), RIDERS[p.r], BIKES[p.b], frame, { groundY });
+      if (p.sim.crashed) drawDebris(p.deb, RIDERS[p.r]); else if (!(p.blink % 8 > 4)) drawRig(simView(p.sim), RIDERS[p.r], BIKES[p.b], frame, { groundY, lane: o, dirt: Grit.dirt(p) });
       const m = p.sim.mid(); ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(5,3,13,0.9)'; const k = clamp(0.7 / SC, 1, 1.9);
       ctx.font = `bold ${Math.round(15 * k)}px monospace`; ctx.lineWidth = 4 * k; const lab = 'P' + (p.i + 1), ly = m.y - 100 - (P.some(q => q !== p && Math.abs(q.sim.mid().x - m.x) < 90) ? P.indexOf(p) * 14 * k : 0); ctx.strokeText(lab, m.x, ly); ctx.fillStyle = COL[p.i]; ctx.fillText(lab, m.x, ly);
       if (p.bub) { ctx.globalAlpha = Math.min(1, p.bub.life / 15); ctx.font = `bold ${Math.round(17 * k)}px monospace`; const by = ly - (P.length > 1 ? 18 : 20) * k; ctx.strokeText(p.bub.t, m.x, by); ctx.fillStyle = p.bub.col; ctx.fillText(p.bub.t, m.x, by); }
