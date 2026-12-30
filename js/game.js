@@ -165,10 +165,10 @@ function startRide() {
   Arcade.fix(); Dash.reset();
   Sound.music(trackDef.theme, trackDef.id); Sound.init();
   HAND_EASY = trackDef.mode === 'wheelie' || trackDef.id === 'charm';
-  Store.set('track', trackIdx); Store.set('rider', riderIdx); Store.set('bike', bikeIdx); Store.set('assist', assist);
-  sim = createSim(track, tunedBike(BIKES[bikeIdx])); sim.kid = assist;
+  if (!Shop.on) Store.set('track', trackIdx); Store.set('rider', riderIdx); Store.set('bike', bikeIdx); Store.set('assist', assist);
+  sim = createSim(track, Shop.on ? Shop.bike() : tunedBike(BIKES[bikeIdx])); sim.kid = assist;
   ghost = loadGhost(trackDef.id);
-  ghosts = pickGhosts(trackDef.id);
+  ghosts = pickGhosts(trackDef.id); if (Shop.on) { ghosts = Shop.ghosts(); ghost = ghosts[0] || null; Shop.begin(); }
   rec = { frames: [], cpT: [] }; RunCode.start();
   wh = { on: false, f: 0, x0: 0, grace: 0, best: 0, bestM: 0, hi: 0, bestHi: 0, ang: 0 };
   tricks = { pts: 0, perfect: 0, pending: 0 };
@@ -181,6 +181,7 @@ function startRide() {
   if (M.airStart) { state = 'intro'; intro = { f: 0 }; zoom = 1; Sound.noise(3.2, 0.06, 110); return; }   // Drop Zone: the cargo plane first
   addPop(trackDef.name, '#ffd740', 90, 1.3);
   addPop('HOLD GAS TO GO!', '#ffffff', 90, 0.8);
+  if (Shop.on) addPop(Input.usedTouch ? 'TAP THE LABEL TO SWAP PARTS' : 'T / SELECT SWAPS STOCK AND YOURS', '#ffd740', 150, 0.75);
 }
 function addPop(text, col, life = 70, size = 1) { popups.push({ text, col, life, max: life, size }); if (popups.length > 4) popups.shift(); }
 const CRASH_LINES = { saw: ['SAWED IN HALF!', 'DRONE STRIKE!', 'BZZZT!'], head: ['FACEPLANT!', 'ARM POPPED OFF!', 'HEAD OVER HEELS!', 'SPARE PARTS EVERYWHERE!', 'OOF!'], water: ['SPLASHDOWN!', 'RUST ALERT!', 'GLUG GLUG!'] },
@@ -195,7 +196,7 @@ function medalFor(t, f) {
 function finishRide() {
   if (!sim || !sim.finished || sim.t <= 0) return;   // only a real finish counts
   const wm = trackDef.mode === 'wheelie';
-  endWheelie();
+  endWheelie(); if (Shop.on) { Shop.done(); return; }   // the test track keeps its own numbers, nothing goes on the boards
   const entry = { rider: RIDERS[riderIdx].id, bike: BIKES[bikeIdx].id, t: sim.t, f: sim.faults, kid: assist, flips: sim.flips, wh: +(wh.best / 60).toFixed(2), whm: Math.round(wh.bestM), perf: tricks.perfect, pts: tricks.pts, twelve: +(Math.max(wh.bestHi || 0, wh.hi || 0) / 60).toFixed(1) };
   if (trackDef.custom && !sim.faults) {   // MY LEVELS: your own best time sets the medals (gold = your best, silver = a bit slower)
     const l = myLevels().find(x => x.id === trackDef.custom.id);
@@ -249,7 +250,8 @@ function rideUpdate(inp) {
   if (Race.riding && Race.ride(inp)) return;   // racing friends: the countdown, and no freezing the clock
   if (inp.ride.pause) { openScreen('pause'); return; }
   const r = inp.ride, press = RunCode.round({ gas: r.gas, brake: r.brake, lean: r.lean, reset: r.cp }); if (!sim.finished) RunCode.add(press);
-  Dash.feed(press); sim.step(press);
+  if (Shop.on) Shop.input(inp);
+  Dash.feed(press); sim.step(press); if (Shop.on) Shop.watch();
   // record the run for the ghost (every 2nd frame once the clock is running)
   if (sim.started && !sim.finished && sim.t % 2 === 0) {
     rec.frames.push(...sampleRun(sim));
@@ -333,7 +335,7 @@ let climbTop = 0, finishAt = 0, airTipShown = false, wakeLock = null, wakes = []
 // a screen = rows the stick / arrows move between. Every row can be tapped too.
 let screen = null, focus = 0, hits = [], setup = null, calib = null;
 function openScreen(name) {
-  if (name === 'title') Arcade.off();
+  if (name === 'title') { Arcade.off(); Shop.off(); }
   state = name; focus = 0; screen = SCREENS[name](); setup = null; Haptics.hold(0); Haptics.stopAll();
   if (name !== 'ride') Sound.engine(0, 0, false, false, false);
   if (name === 'title') Sound.music(null);
@@ -347,6 +349,7 @@ const SCREENS = {
     { label: 'COUCH RACE + ROBOTS', ok: () => Couch.open() },
     { label: 'RACE FRIENDS ONLINE', ok: () => openScreen('race') },
     { label: 'MY LEVELS & EDITOR', ok: () => { myPage = 0; openScreen('mylevels'); } },
+    { label: 'WORKSHOP', ok: () => Shop.open() },
     { label: 'RECORDS', ok: () => openScreen('records') },
     { label: 'SETTINGS', ok: () => openScreen('settings') }
   ] }),
@@ -366,6 +369,8 @@ const SCREENS = {
     { label: () => 'SPEED IN: ' + Dash.unit, left: () => Dash.units(), right: () => Dash.units(), ok: () => Dash.units() },
     { label: 'BACK', ok: () => openScreen('settings') }
   ] }),
+  shop: () => Shop.screen(),
+  shopres: () => Shop.results(),
   arcade: () => Arcade.screen(),
   track: () => ({ title: 'PICK A TRACK', back: () => openScreen('title'), rows: [
     { carousel: 'track', label: () => TRACKS[trackIdx].name, left: () => { loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + BASE_TRACKS - 1) % BASE_TRACKS); }, right: () => { loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + 1) % BASE_TRACKS); }, ok: () => openScreen('rider') },
@@ -420,7 +425,7 @@ const SCREENS = {
       { label: 'BACK', ok: () => openScreen('mylevels') }
     ] };
   },
-  pause: () => ({ title: 'PAUSED', back: () => { state = 'ride'; }, rows: [
+  pause: () => Shop.on ? Shop.pause() : ({ title: 'PAUSED', back: () => { state = 'ride'; }, rows: [
     { label: 'RESUME', ok: () => { state = 'ride'; } },
     { label: 'RESTART', ok: () => startRide() },
     ...(editingTest && ED ? [{ label: '✎ BACK TO EDITOR', ok: () => { state = 'editor'; editingTest = false; edRebuild(false); } }] : []),
@@ -703,12 +708,12 @@ function drawWorld(followSim) {
   ctx.globalAlpha = 1; ctx.restore(); Grit.spray();
   if (followSim) {
     ghosts.forEach((gh, gi) => {
-      const gv = ghostView(gh, sim.t), gr = RIDERS.find(r => r.id === gh.rider) || RIDERS[0], gb = BIKES.find(b => b.id === gh.bike) || BIKES[0];
+      const gv = ghostView(gh, sim.t), gr = RIDERS.find(r => r.id === gh.rider) || RIDERS[0], gb = gh.rig || BIKES.find(b => b.id === gh.bike) || BIKES[0];
       const lead = ghost && gh.rider === ghost.rider && gh.t === ghost.t, mine = gh.rider === RIDERS[riderIdx].id;
-      if (!gv.crashed && !gv.done) at(deep ? Depth.ghostLane(gi, ghosts.length) : my, () => drawRig(gv, gr, gb, frame, { ghost: true, tag: (lead ? '★ ' : '') + gr.name + (mine ? ' (YOUR BEST)' : '') }));
+      if (!gv.crashed && !gv.done) at(deep ? Depth.ghostLane(gi, ghosts.length) : my, () => drawRig(gv, gr, gb, frame, { ghost: true, tag: gh.tag || (lead ? '★ ' : '') + gr.name + (mine ? ' (YOUR BEST)' : '') }));
     });
     Race.draw(frame, -1);
-    ctx.save(); ctx.translate(my.x, my.y); drawRig(simView(sim), RIDERS[riderIdx], BIKES[bikeIdx], frame, { groundY, lane: my, dirt: Grit.dirt('me'), tag: (Race.riding ? Race.name : RIDERS[riderIdx].name) + (assist ? ' ★' : '') });
+    ctx.save(); ctx.translate(my.x, my.y); drawRig(simView(sim), RIDERS[riderIdx], Shop.on ? Shop.bike() : BIKES[bikeIdx], frame, { groundY, lane: my, dirt: Grit.dirt('me'), tag: (Race.riding ? Race.name : RIDERS[riderIdx].name) + (assist ? ' ★' : '') });
     if (sim.crashed) drawDebris(debris, RIDERS[riderIdx]);
     ctx.restore(); Race.draw(frame, 1);
   }
@@ -962,6 +967,7 @@ function drawHUD() {
     ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 126, 250, 24, 5); ctx.fill();
     text(`TRICKS ${tricks.pts}${tricks.pending ? ' +' + tricks.pending + '?' : ''}`, 18, 142, 12, '#ea80fc', 'left'); text(`PERFECT ${tricks.perfect}`, 252, 142, 11, '#76ff03', 'right');
   }
+  if (Shop.on) Shop.hud(s);
   if (sim.jet > 0) {
     ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 154, 250, 24, 5); ctx.fill();
     text('JET FUEL', 18, 170, 11, '#00e5ff', 'left'); ctx.fillStyle = '#2a2140'; ctx.fillRect(90, 161, 160, 10);

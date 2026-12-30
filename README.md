@@ -52,6 +52,9 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 ## Dashboard
 A speedometer with a rev ring, plus gas, brake and lean. SETTINGS > DASHBOARD has MPH or KM/H, a scrolling input trace, and the old SIMPLE boxes.
 
+## Workshop
+Chassis parts for every bike: long-travel fork and shock (the Zip MX gets a full-size fork), a +2 / +4 / +6 in swingarm, and rake up to 3° slacker or steeper. The bench shows rake, wheelbase, trail, travel and a 10 ft drop test, stock against yours. On the test track, **T**, **SELECT** or a tap on the label swaps between stock and your parts while you ride, and your other run rides along as a ghost. Parts only work on the test track for now: every other mode and record is stock.
+
 ## Couch race
 1 to 4 players on one screen, with robots for empty seats. Every controller, three sets of keys (WASD+Q, arrows+/, IJKL+U) and the touch screen each get a rider. One camera or split screen. TRACK DEPTH is in SETTINGS.
 
@@ -64,6 +67,7 @@ A speedometer with a rev ring, plus gas, brake and lean. SETTINGS > DASHBOARD ha
 - `js/riders.js` — riders and bikes (stats 1–5) and how they're drawn
 - `js/koon.js` — Captain Koon: his character maker file, fur, tail, jetpack and lantern. `js/kit.js` is the character maker's drawing code, copied from Game-4 (made by its `tools/kit.py`), with `parts` added for the bikes. Copying it again means adding `parts` back
 - `js/songs.js` — four songs from Ultimate Random Smashers: No Gravity, No Manners (Moon Base), First Draft Energy (Drop Zone), Have You Tried Turning It Off (The Gauntlet), Too Many Cooks (Skipping Stone, couch lobby)
+- `js/shop.js` — the workshop, its parts and the test track
 - `js/scenery.js` — background themes and the ground
 - `js/depth.js` — the 2.5D look (drawing only; the ground line in the levels is the back edge of the track)
 - `js/couch.js` — COUCH RACE: up to 4 on one screen, cups

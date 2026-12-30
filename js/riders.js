@@ -225,7 +225,7 @@ function drawRig(v, rider, bike, t, opts = {}) {
     const gy = opts.groundY(mx); if (isFinite(gy) && gy - my < 600 && gy > my - 10) { const k = Math.max(0.35, 1 - (gy - my) / 500); ctx.save(); ctx.globalAlpha = 0.25 * k + 0.08; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(mx, gy + 2, 52 * k, 7 * k, 0, 0, 7); ctx.fill(); ctx.restore(); }
     Grit.shadow(v, bike, Depth.on ? Depth.px - (opts.lane ? opts.lane.y : 0) : 10);
   }
-  const wr = bike.wr || 18, sx = Math.hypot(F.x - R.x, F.y - R.y) / 70, sy = 1 + (sx - 1) * 0.45;
+  const wr = bike.wr || 18, sx = (bike.geo ? bike.wb || 70 : Math.hypot(F.x - R.x, F.y - R.y)) / 70, sy = 1 + (sx - 1) * 0.45;
   drawWheel(R.x, R.y, wr, v.spin[0], st === 'goat'); drawWheel(F.x, F.y, wr, v.spin[1], st === 'goat'); if (opts.dirt) { Grit.tyre(R, wr, v.spin[0], opts.dirt); Grit.tyre(F, wr, v.spin[1], opts.dirt); }
   ctx.save(); ctx.translate(mx, my); ctx.rotate(a);
   ctx.save(); ctx.scale(sx, sy);   // the bike frame stretches to the wheelbase
@@ -256,13 +256,13 @@ function drawRig(v, rider, bike, t, opts = {}) {
   const fw = st === 'electric' ? 3 : 4;
   capsule(-8, -14, 20, -32, fw, '#455a64'); capsule(-26, -30, 20, -32, fw, '#455a64'); capsule(-8, -14, -26, -30, fw - 0.5, '#455a64');
   // forks: silver tubes fixed to the frame, the yellow legs (holding the axle) slide up over them
-  { const fdx = 15 / Math.hypot(15, 34), fdy = 34 / Math.hypot(15, 34);
+  { const fl = bike.geo ? Math.hypot(afx - 20, afy + 34) : Math.hypot(15, 34), fdx = (bike.geo ? afx - 20 : 15) / fl, fdy = (bike.geo ? afy + 34 : 34) / fl;
     capsule(20, -34, 20 + fdx * 30, -34 + fdy * 30, 5, '#cfd8dc');
     capsule(afx - fdx * 22, afy - fdy * 22, afx, afy, st === 'goat' ? 8 : 7, st === 'electric' ? '#4fc3f7' : '#ffb300', '#3e2723');
     ctx.fillStyle = '#263238'; ctx.fillRect(afx - fdx * 22 - 3.5, afy - fdy * 22 - 1, 7, 2.5); }   // fork seal
   // rear shock: a coil-over from the frame down to the swingarm. The damper body is a fixed length;
   // the chrome shaft slides out of it, and the coil spring (top collar to the bottom perch) squashes as it compresses.
-  { const sbx = -6 + (arx + 6) * 0.38, sby = -13 + (ary + 13) * 0.38, stx = -11.5, sty = -29;
+  { const mt = bike.geo ? 0.38 * 31.8 / Math.hypot(arx + 6, ary + 13) : 0.38, sbx = -6 + (arx + 6) * mt, sby = -13 + (ary + 13) * mt, stx = -11.5, sty = -29;
     const L = Math.hypot(sbx - stx, sby - sty), ux = (sbx - stx) / L, uy = (sby - sty) / L, nx = -uy, ny = ux;
     const P = (u, s) => [stx + ux * u + nx * s, sty + uy * u + ny * s];
     const springCol = st === 'electric' ? '#4fc3f7' : (st === 'rocket' ? '#ff5252' : '#ffb300');
