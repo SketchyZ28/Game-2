@@ -279,10 +279,22 @@ function drawRigIn(v, rider, bike, t, opts) {
     servo(stx, sty, 1.8, '#78909c'); servo(sbx, sby, 1.8, '#607d8b'); }   // mounting eyes
   // plastics: tank, rear fender, front fender
   ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN;
+  // radiator + shroud: the finned core peeks out in front, the plastic wraps over it from the tank and points down at the engine
+  { const edge = '#15171c';
+    if (st !== 'electric') { ctx.save(); ctx.translate(14.2, -21.5); ctx.rotate(-0.36); rr(-3.4, -8, 6.8, 16, 1); ctx.fillStyle = '#7d8a93'; ctx.fill(); ctx.strokeStyle = edge; ctx.lineWidth = 2 * THIN; ctx.stroke();
+      ctx.strokeStyle = '#2b3238'; ctx.lineWidth = 0.7; ctx.beginPath(); for (let k = -6; k <= 6; k += 1.7) { ctx.moveTo(-2.4, k); ctx.lineTo(2.4, k); } ctx.stroke(); ctx.restore(); }
+    ctx.fillStyle = plastic; ctx.strokeStyle = edge; ctx.lineWidth = 2 * THIN; }
   ctx.beginPath(); ctx.moveTo(-6, -30); ctx.quadraticCurveTo(6, st === 'rocket' ? -45 : -42, 18, -34); ctx.lineTo(12, -24); ctx.lineTo(-6, -24); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(-28, -33); ctx.lineTo(-52, -38); ctx.lineTo(-48, -32); ctx.lineTo(-24, -27); ctx.closePath(); ctx.fill(); ctx.stroke();
   // racing stripe on the tank in the rider's colour
   ctx.strokeStyle = neon; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-3, -29); ctx.quadraticCurveTo(6, -37, 15, -32); ctx.stroke();
+  { const low = st === 'electric' ? -15 : -11, path = p => { ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); };   // the shroud, over the tank (the electric's is shorter: it cools the battery)
+    ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(-1, -28.6); ctx.quadraticCurveTo(8, -33.4, 18.8, -33.2); ctx.quadraticCurveTo(20, -29.6, 17.8, -25.6); ctx.lineTo(11.4, low); ctx.quadraticCurveTo(10.4, low + 0.9, 9.6, low - 0.4); ctx.quadraticCurveTo(7.4, -20.5, 3, -24); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,0.16)'; ctx.beginPath(); ctx.moveTo(3.4, -24); ctx.quadraticCurveTo(7.8, -20.5, 10, low - 0.2); ctx.lineTo(10.6, low); ctx.quadraticCurveTo(9.6, -22, 1, -28); ctx.closePath(); ctx.fill();   // shade along the back edge
+    ctx.fillStyle = '#14161a'; path([[7.6, -28.6], [15.2, -30.4], [13.8, -26.4], [9.6, -24.8]]); ctx.closePath(); ctx.fill(); path([[10.6, -22.8], [13.6, -23.9], [11.6, low - 4.4], [11, low - 4.6]]); ctx.closePath(); ctx.fill();   // the air ducts
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#98a4ac'; ctx.lineWidth = 0.65; for (const [p, q] of [[[9.9, -28.6], [11, -25.9]], [[12.4, -29.2], [12.9, -26.6]]]) { path([p, q]); ctx.stroke(); }   // louvres
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 0.8; path([[17.8, -31.6], [16.8, -26.4], [13.2, low - 5]]); ctx.stroke(); }
   if (st === 'goat') { capsule(-46, -41, -45, -36, 1.6, '#455a64'); capsule(-33, -41, -34, -33, 1.6, '#455a64'); ctx.fillStyle = '#5d4037'; ctx.fillRect(-50, -44, 20, 4); ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.5 * THIN; ctx.strokeRect(-50, -44, 20, 4); }   // luggage rack
   ctx.fillStyle = '#1b1c20'; rr(-30, -37, 28, 6, 3); ctx.fill();
   if (opts.dirt) Grit.paint(opts.dirt);
