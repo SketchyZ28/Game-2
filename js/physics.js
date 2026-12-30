@@ -24,6 +24,7 @@ function makeTrackBuilder() {
     flat(len, t = 'dirt') { const n = Math.max(1, Math.round(len / 40)); for (let i = 1; i <= n; i++) push(x + len * i / n, y, t); x += len; return B; },
     // smooth S-curve up or down (negative dy = uphill, the screen's y points down)
     slope(len, dy, t = 'dirt') { const n = Math.max(2, Math.round(len / 20)), y0 = y; for (let i = 1; i <= n; i++) { const k = i / n; push(x + len * k, y0 + dy * (1 - Math.cos(Math.PI * k)) / 2, t); } x += len; y = y0 + dy; return B; },
+    straight(len, dy, t = 'dirt') { const n = Math.max(1, Math.round(len / 40)), y0 = y; for (let i = 1; i <= n; i++) push(x + len * i / n, y0 + dy * i / n, t); x += len; y = y0 + dy; return B; },   // a plain slope at one angle
     // kicker: gets steeper towards the lip
     ramp(len, dy, t = 'dirt') { const n = Math.max(2, Math.round(len / 20)), y0 = y; for (let i = 1; i <= n; i++) { const k = i / n; push(x + len * k, y0 + dy * k * k, t); } x += len; y = y0 + dy; return B; },
     hills(len, amp, waves, t = 'dirt', dy = 0) { const n = Math.max(2, Math.round(len / 20)), y0 = y; for (let i = 1; i <= n; i++) { const k = i / n; push(x + len * k, y0 + dy * k - amp * Math.sin(Math.PI * 2 * waves * k), t); } x += len; y = y0 + dy; return B; },   // (dy: the rollers run uphill (−) or downhill (+))
@@ -210,7 +211,7 @@ function createSim(track, bike) {
   const LEV_F = lever(HEADF.x), LEV_R = lever((PIV.x - 10 * SX) / 1);
 
   const S = {
-    T, segs, groundY, closest,
+    bike, T, segs, groundY, closest,
     p: [], kid: false, crashed: 0, crashWhy: '', airF: 0, flipAcc: 0, lastAng: 0, airMax: 0,
     t: 0, started: false, finished: false, faults: 0, flips: 0, bestAir: 0, cpIdx: 0,
     contact: [false, false], normals: [null, null], spin: [0, 0], spinV: [0, 0], wind: 0, inWind: false,

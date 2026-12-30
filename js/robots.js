@@ -44,7 +44,7 @@ const Robots = (() => {
   }
   // GAPS (Sketchy's idea): see one coming early, sit up, and commit. No holding back on the run-up or over it, whatever the difficulty,
   // and look far enough ahead to know whether this jump makes it to the other side
-  function gapAhead(s) { const m = s.mid(), v = Math.max(3, s.speed); for (const g of s.T.M.gaps) if (m.x < g.x2 + 30 && g.x1 - m.x < 700 + v * 45) return g; return null; }
+  function gapAhead(s) { const m = s.mid(), v = Math.max(3, s.speed); for (const L of [s.T.M.gaps, s.T.M.hucks || []]) for (const g of L) if (m.x < g.x2 + 30 && g.x1 - m.x < 700 + v * 45) return g; return null; }   // (hucks: big ledges with no water under them, but just as bad to roll off slowly)
   // the first moves worth trying: [gas, brake, lean]  (null = just follow instinct)
   const MOVES = [null, [1, 0, 0], [1, 0, 1], [1, 0, -1], [0, 0, 1], [0, 0, -1], [0, 1, 0.5], [0.45, 0, 0], [1, 0, 0.5], [0, 1, -0.6], [0.45, 0, 0.7]];
   function make(riderId, bike, lv = level) {
@@ -71,7 +71,8 @@ const Robots = (() => {
     return v + fun;
   }
   // which moves to test this time: instinct, whatever is working now, and a few others in turn (all of them take turns, so nothing is forgotten)
-  function pickMoves(b) { const q = [0]; if (b.plan) q.push(b.plan); const n = b.focus ? MOVES.length - 1 : b.gap ? b.L.tests + 1 : b.L.tests; while (q.length < n) { b.turn = (b.turn || 0) % (MOVES.length - 1) + 1; if (!q.includes(b.turn)) q.push(b.turn); } b.queue = q; }
+  // (bogged down: only full-gas moves. Given the choice, 'a little gas now, commit later' always scores a touch better, so it would dither there forever)
+  function pickMoves(b) { if (b.push) { b.queue = [0, 1, 2, 3, 8]; return; } const q = [0]; if (b.plan) q.push(b.plan); const n = b.focus ? MOVES.length - 1 : b.gap ? b.L.tests + 1 : b.L.tests; while (q.length < n) { b.turn = (b.turn || 0) % (MOVES.length - 1) + 1; if (!q.includes(b.turn)) q.push(b.turn); } b.queue = q; }
   // five goes from the same checkpoint and it's still not getting through: the tow truck takes it to the next one (the race adds the seconds)
   function tow(b, s) {
     const cps = s.T.M.checkpoints, x = s.mid().x, i = cps.findIndex((c, k) => k >= s.cpIdx && c.x > x + 60), c = cps[i]; b.tow = false;
@@ -89,7 +90,7 @@ const Robots = (() => {
     }
     if (b.cpV[s.cpIdx] === undefined && !s.crashed) b.cpV[s.cpIdx] = s.speed;
     const near = Math.round(x / 700); b.focus = (b.fails[near] || 0) + (b.fails[near + 1] || 0) >= 2;   // crashed here twice already: slow down and think
-    b.push = b.stuck > 45 && s.speed < 4;   // bogged down on a climb: everything it's got
+    b.push = s.speed < 4 && (b.stuck > 45 || b.push && s.contact[0]);   // bogged down on a climb: everything it's got
     if (s.crashed || s.finished) { b.plan = null; b.i = 0; b.bestV = -1e9; b.from = null; o.gas = 0; o.lean = 0; o.brake = 0; return o; }
     if (b.oops > 0) { b.oops--; return o; }
     if (!b.from) { b.from = b.from0 || (b.from0 = createSim(s.T, b.bike)); copy(s, b.from); b.gap = gapAhead(s); pickMoves(b); b.i = 0; b.bestV = -1e9; b.best = null; b.age = 0; }

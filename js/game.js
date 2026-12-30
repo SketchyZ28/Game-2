@@ -23,22 +23,24 @@ function loadTrack(i) {
 
 // ---------------- leaderboard + ghosts ----------------
 const score = r => r.t + r.f * 300;   // every fault costs 5 seconds
-function board(id) { const d = TRACKS.find(t => t.id === id), rv = (d && d.rev) || 1; return Store.get('lb_' + id, []).filter(e => (e.rev || 1) === rv && e.t > 0); }   // (t > 0: drops bogus instant finishes from an old bug)
+// runs on MY PARTS live under their own names, next to the stock ones
+const modNow = () => !!Shop.fitted(), tag = m => m ? '~m' : '';
+function board(id, m = modNow()) { const d = TRACKS.find(t => t.id === id), rv = (d && d.rev) || 1; return Store.get('lb_' + id + tag(m), []).filter(e => (e.rev || 1) === rv && e.t > 0); }   // (t > 0: drops bogus instant finishes from an old bug)
 // what "better" means on this track: longest wheelie, most trick points, or the quickest time with faults added
 const boardOrder = id => (a, c) => (id === 'wheelie' ? (c.wh || 0) - (a.wh || 0) : 0) || (id === 'flips' ? (c.pts || 0) - (a.pts || 0) : 0) || score(a) - score(c);
-const bikeBoard = (id, bike) => board(id).filter(e => !bike || e.bike === bike);
+const bikeBoard = (id, bike, m = modNow()) => board(id, m).filter(e => !bike || e.bike === bike);
 const saveFull = what => addPop('STORAGE FULL: ' + what + ' NOT SAVED. CLEAR SOME GHOSTS', '#ff5252', 260, 0.7);
-function addToBoard(id, entry) {
+function addToBoard(id, entry, m = modNow()) {
   entry.rev = trackRev(); Scores.stamp(entry, BUILD, PHYS);
-  const b = Scores.add(board(id), entry, boardOrder(id), 'bike');
-  if (!Store.set('lb_' + id, b)) saveFull('TIME');
+  const b = Scores.add(board(id, m), entry, boardOrder(id), 'bike');
+  if (!Store.set('lb_' + id + tag(m), b)) saveFull('TIME');
   const at = b.indexOf(entry); return at < 10 ? at : -1;
 }
 const GS = 9;   // numbers stored per ghost sample
 const trackRev = () => trackDef.rev || 1;
 const okGhost = g => g && g.v === 2 && g.frames && g.frames.length && (g.rev || 1) === trackRev() ? g : null;   // ghosts from an older track shape would ride through the ground
-function loadGhost(id) { return okGhost(Store.get('ghost_' + id, null)); }               // the track record
-function riderGhost(id, rider) { const g = okGhost(Store.get('ghost_' + id + '_' + rider, null)); if (g) return g; const best = loadGhost(id); return best && best.rider === rider ? best : null; }
+function loadGhost(id) { return okGhost(Store.get('ghost_' + id + tag(modNow()), null)); }               // the track record
+function riderGhost(id, rider) { const g = okGhost(Store.get('ghost_' + id + tag(modNow()) + '_' + rider, null)); if (g) return g; const best = loadGhost(id); return best && best.rider === rider ? best : null; }
 function allGhosts(id) { return RIDERS.map(r => riderGhost(id, r.id)).filter(Boolean); }
 // how many ghosts ride along: everyone's best, the fastest 5 or 3, the track record only, or none
 const GHOST_STEPS = [99, 5, 3, 1, 0];
@@ -55,7 +57,7 @@ function pickGhosts(id) {
 function clearGhosts(id) {
   const keys = []; for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
   let n = 0;
-  for (const k of keys) if (k && (id ? (k === 'game2_ghost_' + id || k.startsWith('game2_ghost_' + id + '_')) : k.startsWith('game2_ghost_'))) { localStorage.removeItem(k); n++; }
+  for (const k of keys) if (k && (id ? (k === 'game2_ghost_' + id || k.startsWith('game2_ghost_' + id + '_') || k.startsWith('game2_ghost_' + id + '~m')) : k.startsWith('game2_ghost_'))) { localStorage.removeItem(k); n++; }
   return n;
 }
 function ghostView(g, tFrame) {
@@ -80,7 +82,7 @@ const RP_SPEEDS = [-2, -1, 0, 0.25, 0.5, 1, 2];
 const RP_NAMES = ['◀◀ REWIND ×2', '◀ REWIND', '❚❚ PAUSED', 'SLOW-MO ¼', 'SLOW-MO ½', '▶ PLAY', '▶▶ FAST ×2'];
 function startReplay(g, label, back) {
   HAND_EASY = trackDef.mode === 'wheelie' || trackDef.id === 'charm';
-  replay = { g, label, back, t: 0, sp: 5, handT: 0, endHold: 0, end: (g.frames.length / GS - 1) * 2, rider: RIDERS.find(r => r.id === g.rider) || RIDERS[0], bike: BIKES.find(b => b.id === g.bike) || BIKES[0] };
+  replay = { g, label, back, t: 0, sp: 5, handT: 0, endHold: 0, end: (g.frames.length / GS - 1) * 2, rider: RIDERS.find(r => r.id === g.rider) || RIDERS[0], bike: Shop.rigOf(g) };
   popups = []; parts = []; debris = []; wakes = [];
   rpStep(0);
   const v = replay.view; cam.x = (v.R.x + v.F.x) / 2 - W / SC * 0.36; cam.y = (v.R.y + v.F.y) / 2 - H / SC * 0.56;
@@ -166,7 +168,7 @@ function startRide() {
   Sound.music(trackDef.theme, trackDef.id); Sound.init();
   HAND_EASY = trackDef.mode === 'wheelie' || trackDef.id === 'charm';
   if (!Shop.on) Store.set('track', trackIdx); Store.set('rider', riderIdx); Store.set('bike', bikeIdx); Store.set('assist', assist);
-  sim = createSim(track, Shop.on ? Shop.bike() : tunedBike(BIKES[bikeIdx])); sim.kid = assist;
+  sim = createSim(track, Shop.on ? Shop.bike() : Shop.solo()); sim.kid = assist;
   ghost = loadGhost(trackDef.id);
   ghosts = pickGhosts(trackDef.id); if (Shop.on) { ghosts = Shop.ghosts(); ghost = ghosts[0] || null; Shop.begin(); }
   rec = { frames: [], cpT: [] }; RunCode.start();
@@ -198,7 +200,8 @@ function finishRide() {
   const wm = trackDef.mode === 'wheelie';
   endWheelie(); if (Shop.on) { Shop.done(); return; }   // the test track keeps its own numbers, nothing goes on the boards
   const entry = { rider: RIDERS[riderIdx].id, bike: BIKES[bikeIdx].id, t: sim.t, f: sim.faults, kid: assist, flips: sim.flips, wh: +(wh.best / 60).toFixed(2), whm: Math.round(wh.bestM), perf: tricks.perfect, pts: tricks.pts, twelve: +(Math.max(wh.bestHi || 0, wh.hi || 0) / 60).toFixed(1) };
-  if (trackDef.custom && !sim.faults) {   // MY LEVELS: your own best time sets the medals (gold = your best, silver = a bit slower)
+  const mod = modNow(); if (mod) entry.parts = Shop.fitted();
+  if (trackDef.custom && !sim.faults && !mod) {   // MY LEVELS: your own best time sets the medals (gold = your best, silver = a bit slower)
     const l = myLevels().find(x => x.id === trackDef.custom.id);
     if (l && (!l.best || sim.t < l.best)) { l.best = sim.t; l.gold = Math.round(sim.t * 1.03); l.silver = Math.round(sim.t * 1.35); storeLevel(l); trackDef.gold = l.gold; trackDef.silver = l.silver; trackDef.custom = l; }
   }
@@ -206,16 +209,16 @@ function finishRide() {
   const place = addToBoard(trackDef.id, entry);
   const fm = trackDef.mode === 'flips';
   const isRecord = !prevBest || (wm ? entry.wh > prevBest.wh : fm ? entry.pts > (prevBest.pts || 0) : score(entry) < score(prevBest));
-  const ghostData = { v: 2, rev: trackRev(), rider: entry.rider, bike: entry.bike, t: entry.t, f: entry.f, frames: rec.frames, cpT: rec.cpT };
+  const ghostData = { v: 2, rev: trackRev(), rider: entry.rider, bike: entry.bike, t: entry.t, f: entry.f, frames: rec.frames, cpT: rec.cpT, ...(mod ? { parts: entry.parts } : {}) };
   // every rider keeps their own best run as a ghost (checked before the record is overwritten)
-  const pb = okGhost(Store.get('ghost_' + trackDef.id + '_' + entry.rider, null)), isPB = !pb || score(entry) < score(pb);
+  const pb = okGhost(Store.get('ghost_' + trackDef.id + tag(mod) + '_' + entry.rider, null)), isPB = !pb || score(entry) < score(pb);
   const isBikeRec = !isRecord && (!prevBike || boardOrder(trackDef.id)(entry, prevBike) < 0);
   let kept = true;
-  if (isRecord) kept = Store.set('ghost_' + trackDef.id, ghostData);
-  if (isPB) kept = Store.set('ghost_' + trackDef.id + '_' + entry.rider, ghostData) && kept;
+  if (isRecord) kept = Store.set('ghost_' + trackDef.id + tag(mod), ghostData);
+  if (isPB) kept = Store.set('ghost_' + trackDef.id + tag(mod) + '_' + entry.rider, ghostData) && kept;
   if (!kept) saveFull('GHOST');
-  lastRun = ghostData; lastInputs = RunCode.log && !trackDef.custom && !M.climb && !Race.riding ? { track: trackDef.id, rev: trackRev(), rider: entry.rider, bike: entry.bike, tune: tuneOf(entry.bike), kid: assist ? 1 : 0, t: entry.t, f: entry.f, phys: PHYS, ev: RunCode.log.ev } : null;
-  lastResult = { entry, place, isRecord, isPB: isPB && !isRecord && kept, isBikeRec, medal: wm || fm ? null : medalFor(entry.t, entry.f), wm, fm };
+  lastRun = ghostData; lastInputs = RunCode.log && !mod && !trackDef.custom && !M.climb && !Race.riding ? { track: trackDef.id, rev: trackRev(), rider: entry.rider, bike: entry.bike, tune: tuneOf(entry.bike), kid: assist ? 1 : 0, t: entry.t, f: entry.f, phys: PHYS, ev: RunCode.log.ev } : null;
+  lastResult = { entry, mod, place, isRecord, isPB: isPB && !isRecord && kept, isBikeRec, medal: wm || fm ? null : medalFor(entry.t, entry.f), wm, fm };
   if (!Race.riding) lastResult.arc = Arcade.result(entry, lastResult.medal);
   if (Race.riding) Race.done(); else openScreen('results');
 }
@@ -238,7 +241,7 @@ function endWheelie() {
   wh.on = false;
   const meters = (sim.mid().x - wh.x0) * PX_TO_M;
   if (wh.f > wh.best) { wh.best = wh.f; wh.bestM = meters; }
-  const key = 'wh_' + trackDef.id, rec2 = Store.get(key, 0);
+  const key = 'wh_' + trackDef.id + tag(modNow()), rec2 = Store.get(key, 0);
   if (wh.f >= 60 && !sim.crashed) {
     const isRec = wh.f / 60 > rec2; if (isRec) Store.set(key, +(wh.f / 60).toFixed(2));
     addPop(`WHEELIE ${(wh.f / 60).toFixed(1)}s · ${Math.round(meters)} m${isRec ? '  NEW BEST!' : ''}`, isRec ? '#76ff03' : '#ffd740', 90, 0.9);
@@ -340,7 +343,7 @@ function openScreen(name) {
   if (name !== 'ride') Sound.engine(0, 0, false, false, false);
   if (name === 'title') Sound.music(null);
 }
-let recBike = null;   // the RECORDS screen: one bike's board, or all of them
+let recMod = false, recBike = null;   // the RECORDS screen: one bike's board, or all of them
 function stepRecBike(d) { const ids = [null, ...BIKES.map(b => b.id)]; recBike = ids[(ids.indexOf(recBike) + d + ids.length) % ids.length]; }
 const SCREENS = {
   title: () => ({ title: 'THROTTLE BOTS', sub: 'BETA · BUILD ' + BUILD, rows: [
@@ -370,6 +373,7 @@ const SCREENS = {
     { label: 'BACK', ok: () => openScreen('settings') }
   ] }),
   shop: () => Shop.screen(),
+  fit: () => Shop.fit(),
   shopres: () => Shop.results(),
   arcade: () => Arcade.screen(),
   track: () => ({ title: 'PICK A TRACK', back: () => openScreen('title'), rows: [
@@ -382,6 +386,7 @@ const SCREENS = {
   ] }),
   bike: () => ({ title: 'PICK A BIKE', back: () => openScreen('rider'), rows: [
     { carousel: 'bike', label: () => BIKES[bikeIdx].name, left: () => { bikeIdx = (bikeIdx + BIKES.length - 1) % BIKES.length; }, right: () => { bikeIdx = (bikeIdx + 1) % BIKES.length; }, ok: () => startRide() },
+    { label: () => 'PARTS: ' + (Shop.use ? modNow() ? 'MY PARTS' : 'NONE FITTED YET' : 'STOCK') + '  ➜', ok: () => openScreen('fit'), left: () => Shop.flipUse(), right: () => Shop.flipUse() },
     { label: 'TUNE SUSPENSION', ok: () => openScreen('tune') },
     { label: () => 'GHOSTS & REPLAYS (' + ghostLabel() + ')', ok: () => openScreen('ghostmenu'), left: () => cycleGhosts(-1), right: () => cycleGhosts(1) },
     { label: () => 'KID ASSIST: ' + (assist ? 'ON (stays upright)' : 'OFF'), ok: () => { assist = !assist; }, left: () => { assist = !assist; }, right: () => { assist = !assist; } },
@@ -443,6 +448,7 @@ const SCREENS = {
   ] }),
   records: () => ({ title: 'RECORDS', back: () => openScreen('title'), rows: [
     { carousel: 'records', label: () => TRACKS[trackIdx].name, left: () => loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + BASE_TRACKS - 1) % BASE_TRACKS), right: () => loadTrack(trackIdx >= BASE_TRACKS ? 0 : (trackIdx + 1) % BASE_TRACKS) },
+    { label: () => 'TIMES ON: ◀ ' + (recMod ? 'MY PARTS' : 'STOCK BIKES') + ' ▶', left: () => { recMod = !recMod; }, right: () => { recMod = !recMod; }, ok: () => { recMod = !recMod; } },
     { label: () => 'BIKE: ◀ ' + (recBike ? BIKES.find(b => b.id === recBike).name : 'ALL BIKES') + ' ▶', left: () => stepRecBike(-1), right: () => stepRecBike(1), ok: () => stepRecBike(1) },
     { label: 'BACK', ok: () => openScreen('title') }
   ] }),
@@ -630,6 +636,8 @@ const WEATHER = {
   water:   { sky: 'storm',     tint: 'rgba(28,34,52,0.30)', rain: 0.35, bolts: 0.0035 },
   jet:     { sky: 'storm',     tint: 'rgba(22,26,44,0.36)', rain: 0.9, bolts: 0.007 },
   tiers:   { sky: 'afterrain', tint: 'rgba(255,140,110,0.12)' },
+  rattler: { sky: 'golden',    tint: 'rgba(255,150,60,0.12)' },
+  widow:   { sky: 'afterrain', tint: 'rgba(120,90,140,0.14)' },
   drop:    { sky: 'snownight', tint: 'rgba(25,40,90,0.42)' },
   skip:    { sky: 'sunset', tint: 'rgba(255,130,90,0.13)', glitter: true }
 };
@@ -708,12 +716,12 @@ function drawWorld(followSim) {
   ctx.globalAlpha = 1; ctx.restore(); Grit.spray();
   if (followSim) {
     ghosts.forEach((gh, gi) => {
-      const gv = ghostView(gh, sim.t), gr = RIDERS.find(r => r.id === gh.rider) || RIDERS[0], gb = gh.rig || BIKES.find(b => b.id === gh.bike) || BIKES[0];
+      const gv = ghostView(gh, sim.t), gr = RIDERS.find(r => r.id === gh.rider) || RIDERS[0], gb = gh.rig || Shop.rigOf(gh);
       const lead = ghost && gh.rider === ghost.rider && gh.t === ghost.t, mine = gh.rider === RIDERS[riderIdx].id;
       if (!gv.crashed && !gv.done) at(deep ? Depth.ghostLane(gi, ghosts.length) : my, () => drawRig(gv, gr, gb, frame, { ghost: true, tag: gh.tag || (lead ? '★ ' : '') + gr.name + (mine ? ' (YOUR BEST)' : '') }));
     });
     Race.draw(frame, -1);
-    ctx.save(); ctx.translate(my.x, my.y); drawRig(simView(sim), RIDERS[riderIdx], Shop.on ? Shop.bike() : BIKES[bikeIdx], frame, { groundY, lane: my, dirt: Grit.dirt('me'), tag: (Race.riding ? Race.name : RIDERS[riderIdx].name) + (assist ? ' ★' : '') });
+    ctx.save(); ctx.translate(my.x, my.y); drawRig(simView(sim), RIDERS[riderIdx], sim.bike, frame, { groundY, lane: my, dirt: Grit.dirt('me'), tag: (Race.riding ? Race.name : RIDERS[riderIdx].name) + (assist ? ' ★' : '') });
     if (sim.crashed) drawDebris(debris, RIDERS[riderIdx]);
     ctx.restore(); Race.draw(frame, 1);
   }
@@ -745,7 +753,7 @@ function drawPreviewRig(cx, cy, s, rider, bike) {
   ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
   const wb = bike.wb || 70, wr = bike.wr || 18;
   ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, wr + 1, wb * 0.8, 6, 0, 0, 7); ctx.fill();
-  drawRig({ R: { x: -wb / 2, y: 0 }, F: { x: wb / 2, y: 0 }, a: 0, spin: [frame * 0.05, frame * 0.05], body: Math.sin(frame * 0.03) * 0.15, speed: 2, air: false, airF: 0, gas: 1, crashed: false }, rider, bike, frame, {});
+  drawRig({ R: { x: -wb / 2 - (bike.geo ? bike.geo.arm : 0), y: 0 }, F: { x: wb / 2, y: 0 }, O: { x: 0, y: bike.geo ? -bike.geo.fork : 0 }, a: 0, spin: [frame * 0.05, frame * 0.05], body: Math.sin(frame * 0.03) * 0.15, speed: 2, air: false, airF: 0, gas: 1, crashed: false }, rider, bike, frame, {});
   ctx.restore();
 }
 
@@ -806,11 +814,11 @@ function drawCarousel(kind, x, y, w, h) {
     const d = TRACKS[trackIdx];
     text(d.name, cx, y + 40, 26, '#ffd740'); text(d.sub, cx, y + 62, 12, '#80deea');
     text(`${trackIdx + 1} / ${TRACKS.length}`, cx, y + 82, 11, '#8a8fa8');
-    const b = kind === 'records' ? bikeBoard(d.id, recBike) : board(d.id);
+    const b = kind === 'records' ? bikeBoard(d.id, recBike, recMod) : board(d.id);
     if (kind === 'track') {
       if (d.mode === 'flips') text(b.length ? `BEST TRICK SCORE: ${b[0].pts || 0} · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'LEAN BACK OR FORWARD IN THE AIR TO FLIP', cx, y + h - 30, 13, '#e0e0e0');
       else       if (d.mode === 'wheelie') text(b.length ? `LONGEST WHEELIE: ${(b[0].wh || 0).toFixed(1)}s · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'PRACTISE WHEELIES AND TABLETOPS', cx, y + h - 30, 13, '#e0e0e0');
-      else       text(b.length ? `BEST: ${fmt(b[0].t)} · ${b[0].f} faults · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'NO RECORD YET — BE THE FIRST!', cx, y + h - 30, 13, '#e0e0e0');
+      else       text(b.length ? `${modNow() ? 'BEST ON PARTS' : 'BEST'}: ${fmt(b[0].t)} · ${b[0].f} faults · ${(RIDERS.find(r => r.id === b[0].rider) || {}).name || ''}` : 'NO RECORD YET — BE THE FIRST!', cx, y + h - 30, 13, '#e0e0e0');
       text(d.mode === 'flips' ? '5 kickers, each bigger · land on the downslope' : d.mode === 'wheelie' ? 'long straights · rollers · 3 tabletops' : [M.checkpoints.length + ' checkpoints', M.gaps.length ? M.gaps.length + ' waterfall jump' + (M.gaps.length === 1 ? '' : 's') : '', M.ponds.length ? M.ponds.length + ' water skim' + (M.ponds.length === 1 ? '' : 's') : '', M.jetpacks.length ? 'secret jetpacks' : ''].filter(Boolean).join(' · '), cx, y + h - 12, 11, '#8a8fa8', 'center', false);
     } else {
       if (!b.length) text(recBike ? 'NO RUNS ON THIS BIKE YET' : 'NO RECORDS YET', cx, y + 130, 14, '#8a8fa8');
@@ -831,9 +839,9 @@ function drawCarousel(kind, x, y, w, h) {
     const b = BIKES[bikeIdx];
     text(b.name, cx, y + 36, 24, b.plastic); text(b.line, cx, y + 56, 11, '#e0e0e0', 'center', false);
     const wide = w > 520;
-    drawPreviewRig(wide ? x + w * 0.3 : cx, y + h - (wide ? 40 : 108), wide ? Math.min(1.4, (h - 80) / 125) : Math.min(1, (h - 200) / 90), RIDERS[riderIdx], b);
-    const sx = wide ? x + w * 0.56 : cx - 110, sy = wide ? y + 84 : y + h - 92;
-    STAT_NAMES.forEach(([k, n], i) => { text(n, sx, sy + i * 17 + 8, 11, '#80deea', 'left'); stars(sx + 92, sy + i * 17, b[k], b.plastic); });
+    drawPreviewRig(wide ? x + w * 0.3 : cx, y + h - (wide ? 40 : 108), wide ? Math.min(1.4, (h - 80) / 125) : Math.min(1, (h - 200) / 90), RIDERS[riderIdx], Shop.fitted() ? Shop.rig(b, Shop.fitted()) : b);
+    const sx = wide ? x + w * 0.56 : cx - 110, st = wide ? clamp((h - 74) / 5, 11, 17) : 17, sy = wide ? y + Math.min(84, h - 5 * st - 4) : y + h - 92;
+    STAT_NAMES.forEach(([k, n], i) => { text(n, sx, sy + i * st + 8, 11, '#80deea', 'left'); stars(sx + 92, sy + i * st, b[k], b.plastic); });
   }
 }
 
@@ -863,9 +871,10 @@ function drawResultsCard(w, h) {
   // shift the buttons down: results sit above them
   panel(cx, cy - 4, cw, ch, R.isRecord || R.isBikeRec ? '#76ff03' : '#ff9100');
   text(R.isRecord ? '★ NEW TRACK RECORD ★' : R.isBikeRec ? '★ BEST ON THE ' + (BIKES.find(b => b.id === R.entry.bike) || BIKES[0]).name + ' ★' : (R.place >= 0 ? `#${R.place + 1} ON THE BOARD` : 'FINISHED!'), w / 2, cy + 22, 16, R.isRecord || R.isBikeRec ? '#76ff03' : '#ffd740');
-  text(r.name, w / 2, cy + 46, 20, r.color);
+  text(r.name + (R.mod ? ' · MY PARTS' : ''), w / 2, cy + 46, R.mod ? 17 : 20, r.color);
   text(`TIME ${fmt(R.entry.t)}   FAULTS ${R.entry.f}`, w / 2, cy + 74, 16, '#e0e0e0');
-  text(`FLIPS ${R.entry.flips}${R.entry.twelve >= 0.5 ? `   12 O'CLOCK ${R.entry.twelve}s` : ''}${R.entry.kid ? '   ★ KID ASSIST' : ''}`, w / 2, cy + 96, 12, '#ea80fc');
+  if (R.arc && R.arc.part) text(R.arc.part, w / 2, cy + 98, Math.min(14, (cw - 20) / R.arc.part.length / 0.61), '#ffd740');
+  else text(`FLIPS ${R.entry.flips}${R.entry.twelve >= 0.5 ? `   12 O'CLOCK ${R.entry.twelve}s` : ''}${R.entry.kid ? '   ★ KID ASSIST' : ''}`, w / 2, cy + 96, 12, '#ea80fc');
   if (R.wm) text(`LONGEST WHEELIE ${R.entry.wh.toFixed(1)}s · ${R.entry.whm} m`, w / 2, cy + 126, 17, '#76ff03');
   else if (R.fm) text(`TRICK SCORE ${R.entry.pts} · ${R.entry.perf} PERFECT LANDINGS`, w / 2, cy + 126, 15, '#ea80fc');
   else if (R.medal) text(R.medal[0] + ' MEDAL', w / 2, cy + 126, 20, R.medal[1]);
@@ -974,7 +983,7 @@ function drawHUD() {
     const fu = sim.jet / sim.JET_MAX; ctx.fillStyle = fu < 0.25 ? '#ff5252' : '#00e5ff'; ctx.fillRect(90, 161, 160 * fu, 10);
   }
   if (wh && (wh.on && wh.f > 20 || trackDef.mode === 'wheelie' || trackDef.id === 'charm')) {
-    const live = wh.on ? wh.f : 0, bestS = Math.max(wh.best, 0) / 60, rec2 = Store.get('wh_' + trackDef.id, 0);
+    const live = wh.on ? wh.f : 0, bestS = Math.max(wh.best, 0) / 60, rec2 = Store.get('wh_' + trackDef.id + tag(modNow()), 0);
     ctx.fillStyle = 'rgba(10,6,20,0.72)'; rr(10, 126, 250, 24, 5); ctx.fill();
     const deg = Math.round((wh.ang || 0) * 57.3), twelve = deg >= 75;
     text(`WHEELIE ${(live / 60).toFixed(1)}s ${wh.on ? (deg >= 30 ? deg + '°' : Math.round((sim.mid().x - wh.x0) * PX_TO_M) + 'm') : ''}`, 18, 142, 12, twelve ? `rgba(255,82,82,${0.7 + 0.3 * Math.sin(frame * 0.4)})` : (wh.on ? '#76ff03' : '#8a8fa8'), 'left');

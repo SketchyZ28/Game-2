@@ -1,15 +1,18 @@
 // =========================================================
-// ARCADE.JS - arcade mode: 18 stages, easy to brutal. Beat a stage and the next one unlocks.
+// ARCADE.JS - arcade mode: 20 stages, easy to brutal. Beat a stage and the next one unlocks, and some of them win you a part (PRIZES).
 // Kept apart from everything else: RIDE, couch and online still have every track open, and old medals don't count here.
 // To change the order, or add a new track to it, edit ORDER.
 // =========================================================
 const Arcade = (() => {
-  const ORDER = ['first', 'palm', 'water', 'terrace', 'rock', 'kelingking', 'charm', 'frost', 'moon', 'coast', 'doubles', 'drop', 'skip', 'jet', 'bigair', 'mega', 'tiers', 'gauntlet'];
+  const ORDER = ['first', 'palm', 'water', 'terrace', 'rock', 'kelingking', 'charm', 'frost', 'moon', 'coast', 'doubles', 'drop', 'rattler', 'skip', 'jet', 'bigair', 'mega', 'tiers', 'widow', 'gauntlet'];
+  const PRIZES = [[2, 'fork', 1, 'LONG-TRAVEL FORK'], [4, 'arm', 2, '+2 IN SWINGARM'], [6, 'shock', 1, 'LONG-TRAVEL SHOCK'], [8, 'rake', 1, 'ADJUSTABLE RAKE'], [10, 'arm', 4, '+4 IN SWINGARM'], [13, 'arm', 6, '+6 IN SWINGARM']];   // [stages beaten, part, how much, name]
   const RANK = { BRONZE: 1, SILVER: 2, GOLD: 3 }, COL = ['#5a4a7a', '#d4884a', '#cfd8dc', '#ffd740'], GOALS = ['', 'JUST FINISH', 'SILVER OR BETTER', 'GOLD ONLY'];
-  const fresh = () => ({ open: 1, goal: 2, medals: {} });
-  let S = Object.assign(fresh(), Store.get('arcade', {})), on = false, at = 0;
+  const fresh = () => ({ open: 1, goal: 2, medals: {}, v: 2 });
+  let S = Object.assign(fresh(), { v: 1 }, Store.get('arcade', { v: 2 })), on = false, at = 0;
+  if (S.v < 2) { for (const id of ['rattler', 'widow']) if (S.open > ORDER.indexOf(id)) S.open++; S.v = 2; Store.set('arcade', S); }   // two stages were added in the middle: nobody loses a stage they had opened
   const def = i => TRACKS.find(t => t.id === ORDER[i]), medal = i => S.medals[ORDER[i]] || 0, beaten = i => i < S.open - 1 || (i === S.open - 1 && medal(i) >= S.goal);
   const champ = () => S.open === ORDER.length && beaten(ORDER.length - 1), save = () => Store.set('arcade', S);
+  const count = () => S.open - 1 + (champ() ? 1 : 0), prizeAt = i => PRIZES.find(p => p[0] === i + 1);
   // open the next stage for as long as the last open one has a good enough medal
   function settle() { const was = S.open; while (S.open < ORDER.length && medal(S.open - 1) >= S.goal) S.open++; save(); return S.open > was; }
   const load = () => { const i = TRACKS.findIndex(t => t.id === ORDER[at]); if (i !== trackIdx) loadTrack(i); };
@@ -19,6 +22,8 @@ const Arcade = (() => {
   const play = () => { if (at >= S.open) { addPop('LOCKED! BEAT STAGE ' + S.open + ' FIRST', '#ff8a65', 90, 0.9); Sound.blip(160, 0.2, 'sawtooth'); return; } openScreen('rider'); };
   function lock(x, y, k, col) { ctx.strokeStyle = col; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.arc(x, y - 5 * k, 6 * k, Math.PI, 0); ctx.stroke(); ctx.fillStyle = col; rr(x - 10 * k, y - 5 * k, 20 * k, 15 * k, 3 * k); ctx.fill(); ctx.fillStyle = '#120a00'; ctx.beginPath(); ctx.arc(x, y + 2 * k, 2.4 * k, 0, 7); ctx.fill(); }
   return {
+    won() { const w = { fork: 0, shock: 0, arm: 0, rake: 0 }; for (const [n, k, v] of PRIZES) if (count() >= n) w[k] = Math.max(w[k], v); return w; },
+    stageFor: k => PRIZES.find(p => p[1] === k)[0],
     get on() { return on; }, off() { on = false; }, get S() { return S; }, ORDER,
     open() { on = true; go(S.open - 1); openScreen('arcade'); },
     // a replay or run code can swap the track behind our back: put the stage's own track back before riding
@@ -36,9 +41,10 @@ const Arcade = (() => {
       const d = def(at), cx = x + w / 2, shut = at >= S.open, m = medal(at);
       text(`STAGE ${at + 1} OF ${ORDER.length}`, cx, y + 20, 12, '#ff9100');
       text(d.name, cx, y + 48, 26, shut ? '#8a8fa8' : '#ffd740');
-      if (shut) { lock(cx, y + h * 0.5 + 6, 1.25, '#8a8fa8'); text('BEAT STAGE ' + S.open + ' TO GET HERE', cx, y + h - 40, 12, '#b0a8c8'); }
+      if (shut) { lock(cx, y + h * 0.5 + 6, 1.25, '#8a8fa8'); text('BEAT STAGE ' + S.open + ' TO GET HERE', cx, y + h - 40, 12, '#b0a8c8'); const z = prizeAt(at); if (z && h > 165) text('★ WIN A PART: ' + z[3], cx, y + 72, 12, '#ffd740'); }
       else {
         if (h > 150) text(d.sub, cx, y + 68, 11, '#80deea');
+        { const z = prizeAt(at); if (z && h > 165) text(count() >= z[0] ? 'PART WON: ' + z[3] : '★ WIN A PART: ' + z[3], cx, y + 90, 12, count() >= z[0] ? '#76ff03' : '#ffd740'); }
         text(goalText(d), cx, y + h - 62, 12, '#e0e0e0');
         text(m ? ['', 'BRONZE', 'SILVER', 'GOLD'][m] + ' MEDAL' + (beaten(at) ? ' · BEATEN!' : '') : beaten(at) ? 'BEATEN!' : 'NOT BEATEN YET', cx, y + h - 40, 14, m ? COL[m] : '#8a8fa8');
       }
@@ -55,9 +61,10 @@ const Arcade = (() => {
     // after a ride: keep the better medal, and see whether it opened the next stage
     result(entry, md) {
       if (!on || trackDef.id !== ORDER[at]) return null;
-      const r = md ? RANK[md[0]] : 1, was = champ(), hit = r >= S.goal; S.medals[trackDef.id] = Math.max(medal(at), r);
+      const r = md ? RANK[md[0]] : 1, was = champ(), had = count(), hit = r >= S.goal; S.medals[trackDef.id] = Math.max(medal(at), r);
       const opened = settle(), won = !was && champ(); if (opened || won) [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => Sound.blip(f, 0.16, 'triangle', 0.08), 200 + i * 130));
-      return { hit, won, stage: at + 1, line: won ? '★ YOU BEAT THE WHOLE GAME! ★' : opened ? 'UNLOCKED: ' + def(S.open - 1).name : hit ? 'STAGE BEATEN' : goalText(trackDef) };
+      const got = PRIZES.filter(p => p[0] > had && p[0] <= count()); if (got.length) addPop('NEW PART: ' + got[got.length - 1][3], '#ffd740', 150, 1);
+      return { hit, won, part: got.length ? 'NEW PART: ' + got.map(p => p[3]).join(' + ') + '!' : '', stage: at + 1, line: won ? '★ YOU BEAT THE WHOLE GAME! ★' : opened ? 'UNLOCKED: ' + def(S.open - 1).name : hit ? 'STAGE BEATEN' : goalText(trackDef) };
     },
     results(R) {
       const more = at + 1 < S.open;

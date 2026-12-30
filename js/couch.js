@@ -23,12 +23,13 @@ const Couch = (() => {
   const drop = p => { P = P.filter(q => q !== p); Sound.blip(300, 0.08); };
   const stepTrack = d => { const a = tracks(), i = a.indexOf(trackDef); loadTrack(TRACKS.indexOf(a[(i + d + a.length) % a.length])); };
   const flip = () => { split = !split; Store.set('couchSplit', split); };
-  const rider = (p, d) => { p.r = (p.r + d + RIDERS.length) % RIDERS.length; p.ready = false; }, bike = (p, d = 1) => { p.b = (p.b + d + BIKES.length) % BIKES.length; p.ready = false; };
+  const rider = (p, d) => { p.r = (p.r + d + RIDERS.length) % RIDERS.length; p.ready = false; }, bike = p => { if (p.kind !== 'robot' && !p.mod && Shop.forBike(BIKES[p.b])) p.mod = true; else { p.mod = false; p.b = (p.b + 1) % BIKES.length; } p.ready = false; };   // each bike comes round stock, then again with the parts it has in the workshop
   // ---------------- CUP: four tracks, points for places ----------------
   const CUPS = [
     { name: 'SUNRISE CUP', ids: ['first', 'palm', 'terrace', 'water'] },
     { name: 'CITY AND SNOW CUP', ids: ['charm', 'frost', 'moon', 'kelingking'] },
-    { name: 'BIG AIR CUP', ids: ['rock', 'drop', 'bigair', 'mega'] }
+    { name: 'BIG AIR CUP', ids: ['rock', 'drop', 'bigair', 'mega'] },
+    { name: 'GARAGE CUP', ids: ['rattler', 'gauntlet', 'widow', 'doubles'] }
   ], PTS = [10, 7, 5, 3]; let cup = null, cupPick = 0;   // cupPick 0 = single race
   const cupTrack = () => loadTrack(TRACKS.findIndex(t => t.id === cup.c.ids[cup.n]));
   const pickCup = d => { cupPick = (cupPick + d + CUPS.length + 1) % (CUPS.length + 1); if (cupPick) loadTrack(TRACKS.findIndex(t => t.id === CUPS[cupPick - 1].ids[0])); };
@@ -55,7 +56,7 @@ const Couch = (() => {
   // ---------------- the race ----------------
   function start() {
     Sound.music(trackDef.theme, trackDef.id); HAND_EASY = trackDef.id === 'charm'; ghosts = []; ghost = null; popups = []; parts = []; wakes = []; Grit.reset(); debris = []; sim = null; sceneRef = null; trail = [];
-    for (const p of P) { p.sim = createSim(track, tunedBike(BIKES[p.b])); p.sim.kid = p.as; Object.assign(p, { deb: [], bub: null, fin: 0, out: false, pulls: 0, off: 0, blink: 0, z: 1, scene: null, cam: null, late: 0, brain: p.kind === 'robot' ? Robots.make(RIDERS[p.r].id, tunedBike(BIKES[p.b])) : null }); }
+    for (const p of P) { p.sim = createSim(track, p.mod && Shop.forBike(BIKES[p.b]) || tunedBike(BIKES[p.b])); p.sim.kid = p.as; Object.assign(p, { deb: [], bub: null, fin: 0, out: false, pulls: 0, off: 0, blink: 0, z: 1, scene: null, cam: null, late: 0, brain: p.kind === 'robot' ? Robots.make(RIDERS[p.r].id, tunedBike(BIKES[p.b])) : null }); }
     count = 200; clock = 0; endAt = 0; limit = 0; z = 1; view = null; state = 'couchrun'; prev = {}; if (cup) cup.scored = false; frameCams(true);
   }
   function robot(p) {   // the thinking is in robots.js
@@ -98,7 +99,7 @@ const Couch = (() => {
     if (e.k === 'finish' && !p.fin && !p.out) { p.fin = clock; if (p.kind !== 'robot' && !p.pulls) record(p); const n = P.filter(q => q.fin).length; say(p, n === 1 ? 'FIRST ACROSS!' : 'FINISHED!', '#ffd740', 100); Sound.blip(523 + n * 80, 0.2); if (n === 1) limit = 60 * 30; }
   }
   // people's times go on the Records boards. Robots never save anything, and neither does a ride that was pulled forward.
-  function record(p) { const s = p.sim; addToBoard(trackDef.id, { rider: RIDERS[p.r].id, bike: BIKES[p.b].id, t: s.t, f: s.faults, kid: p.as, flips: s.flips, wh: 0, whm: 0, perf: 0, pts: 0, twelve: 0, couch: 1 }); }
+  function record(p) { const s = p.sim; addToBoard(trackDef.id, { rider: RIDERS[p.r].id, bike: BIKES[p.b].id, t: s.t, f: s.faults, kid: p.as, flips: s.flips, wh: 0, whm: 0, perf: 0, pts: 0, twelve: 0, couch: 1 }, !!s.bike.geo); }
   function dust(p) { const s = p.sim, R = s.p[0], o = lane(p); if (s.contact[0] && s.speed > 3 && Math.random() < 0.3) puff(R.x - 10 + o.x, R.y + 16 + o.y, 'rgba(190,150,110,0.5)', 1, 1, 0.8, 26, 4); }
 
   // SHARED view: remember where the leader rode cleanly, and bring anyone left off the screen back onto that line
@@ -141,7 +142,7 @@ const Couch = (() => {
     const far = [...P].reverse();
     // back row first, so P1 in the front row is drawn last, in full
     for (const p of far) { const o = lane(p); ctx.save(); ctx.translate(o.x, o.y);
-      if (p.sim.crashed) drawDebris(p.deb, RIDERS[p.r]); else if (!(p.blink % 8 > 4)) drawRig(simView(p.sim), RIDERS[p.r], BIKES[p.b], frame, { groundY, lane: o, dirt: Grit.dirt(p) });
+      if (p.sim.crashed) drawDebris(p.deb, RIDERS[p.r]); else if (!(p.blink % 8 > 4)) drawRig(simView(p.sim), RIDERS[p.r], p.sim.bike, frame, { groundY, lane: o, dirt: Grit.dirt(p) });
       const m = p.sim.mid(); ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(5,3,13,0.9)'; const k = clamp(0.7 / SC, 1, 1.9);
       ctx.font = `bold ${Math.round(15 * k)}px monospace`; ctx.lineWidth = 4 * k; const lab = 'P' + (p.i + 1), ly = m.y - 100 - (P.some(q => q !== p && Math.abs(q.sim.mid().x - m.x) < 90) ? P.indexOf(p) * 14 * k : 0); ctx.strokeText(lab, m.x, ly); ctx.fillStyle = COL[p.i]; ctx.fillText(lab, m.x, ly);
       if (p.bub) { ctx.globalAlpha = Math.min(1, p.bub.life / 15); ctx.font = `bold ${Math.round(17 * k)}px monospace`; const by = ly - (P.length > 1 ? 18 : 20) * k; ctx.strokeText(p.bub.t, m.x, by); ctx.fillStyle = p.bub.col; ctx.fillText(p.bub.t, m.x, by); }
@@ -181,8 +182,8 @@ const Couch = (() => {
       const p = P.find(q => q.i === i), x = x0 + i * (cw + 10); panel(x, cy, cw, ch, p ? COL[i] : '#5a4a7a'); const mx = x + cw / 2;
       if (!p) { text('PLAYER ' + (i + 1), mx, cy + ch * 0.4, 15, '#8a8fa8'); const l = Input.isTouch && !hasTouch ? 'TAP TO JOIN' : 'PRESS GAS'; text(l, mx, cy + ch * 0.4 + 24, 13, frame % 60 < 40 ? '#ffd740' : '#8a7a3a'); if (Input.isTouch && !hasTouch) hit(x, cy, cw, ch, () => join('touch', 'touch')); continue; }
       const r = RIDERS[p.r], b = BIKES[p.b]; text('P' + (i + 1), x + 10, cy + 22, 16, COL[i], 'left'); text(HOW[p.kind] || HOW.pad, x + cw - 10, cy + 20, 9, '#8a8fa8', 'right', false);
-      drawPreviewRig(mx, cy + ch * 0.55, Math.min(1.15, cw / 150, ch / 230), r, b);
-      text(r.name, mx, cy + ch - 72, Math.min(15, (cw - 50) / r.name.length / 0.61), r.color); text(b.name + (p.as ? ' ★' : ''), mx, cy + ch - 54, 10, b.plastic); if (p.kind === 'robot') { const nm = Robots.STYLE[r.id].name; text(nm, mx, cy + 38, Math.min(11, (cw - 14) / nm.length / 0.61), '#ffd740'); }
+      drawPreviewRig(mx, cy + ch * 0.55, Math.min(1.15, cw / 150, ch / 230), r, p.mod && Shop.forBike(b) || b);
+      text(r.name, mx, cy + ch - 72, Math.min(15, (cw - 50) / r.name.length / 0.61), r.color); text(b.name + (p.mod ? ' + PARTS' : '') + (p.as ? ' ★' : ''), mx, cy + ch - 54, 10, p.mod ? '#76ff03' : b.plastic); if (p.kind === 'robot') { const nm = Robots.STYLE[r.id].name; text(nm, mx, cy + 38, Math.min(11, (cw - 14) / nm.length / 0.61), '#ffd740'); }
       const easy = p.kind === 'touch' || p.kind === 'robot';
       if (easy) { text('◀', x + 14, cy + ch - 70, 18, '#ffd740'); text('▶', x + cw - 14, cy + ch - 70, 18, '#ffd740'); hit(x, cy + ch * 0.3, cw / 2, ch * 0.7 - 46, () => rider(p, -1)); hit(mx, cy + ch * 0.3, cw / 2, ch * 0.7 - 46, () => rider(p, 1)); hit(x, cy, cw, ch * 0.3, () => bike(p)); }
       if (p.kind === 'robot') { p.ready = true; btn('REMOVE', x + 8, cy + ch - 42, cw - 16, 34, () => drop(p)); }
@@ -193,7 +194,7 @@ const Couch = (() => {
     const cu = cupPick ? CUPS[cupPick - 1] : null, st = cu ? pickCup : stepTrack; btn('◀', bx, by, u * 5, bh, () => st(-1)); btn(cu ? cu.name : trackDef.name, bx + u * 6, by, u * 20, bh, () => st(1), !!cu); btn('▶', bx + u * 27, by, u * 5, bh, () => st(1));
     const y2 = by + bh + 8; btn(cu ? 'MODE: CUP (4 RACES)' : 'MODE: SINGLE RACE', bx, y2, u * 32, bh, () => { cupPick = cupPick ? 0 : 1; if (cupPick) pickCup(0); }); btn('ROBOTS: ' + Robots.levelName, bx + u * 33.5, y2, u * 18, bh, () => Robots.step());
     btn('VIEW: ' + (split ? 'SPLIT SCREEN' : 'ONE CAMERA'), bx + u * 33.5, by, u * 18, bh, flip); btn('DEPTH: ' + Depth.name, bx + u * 53, by, u * 16, bh, () => Depth.step()); btn('+ ROBOT', bx + u * 70.5, by, u * 12, bh, () => join('bot' + ++robots, 'robot')); btn('START ➜', bx + u * 84, by, u * 16, bh, begin, P.length > 1);
-    text('LEAN rider · BRAKE bike · CHECKPOINT kid assist ★ · GAS ready', bx + u * 76.5, y2 + 18, 10, '#d0c8e8', 'center', false); text('keys: T track · C cup · V view · G depth · B robot · R skill · ENTER', bx + u * 76.5, y2 + 34, 9, '#a098b8', 'center', false);
+    text('LEAN rider · BRAKE bike / parts · CHECKPOINT kid assist ★ · GAS ready', bx + u * 76.5, y2 + 18, 10, '#d0c8e8', 'center', false); text('keys: T track · C cup · V view · G depth · B robot · R skill · ENTER', bx + u * 76.5, y2 + 34, 9, '#a098b8', 'center', false);
     ctx.restore();
   }
   function finish() { const o = order(); if (o[0] && o[0].fin) o[0].wins++; if (cup && !cup.scored) { cup.scored = true; o.forEach((p, i) => { p.got = p.fin ? PTS[i] || 1 : 0; p.pts += p.got; }); } Sound.engine(0, 0, false, false, false); openScreen(cup ? 'couchcup' : 'couchend'); menuLock = frame + 50; }

@@ -466,6 +466,42 @@ function buildGauntlet() {
   return b.finish(900, 'road');
 }
 
+function buildRattler() {
+  // desert whoops and flat landings: everything here is trying to shake the bike to bits. Long travel soaks it up
+  const b = makeTrackBuilder(), t = 'sand';
+  const ledge = fall => { (b.M.hucks = b.M.hucks || []).push({ x1: b.x, x2: b.x + 90, land: b.y + fall }); return b.drop(fall, 'dirt'); };   // (tells the robots to commit)
+  const huck = (len, h, fall, out) => { b.ramp(len, -h, 'dirt'); return ledge(fall).flat(out, 'dirt'); };   // off a ledge, down onto the FLAT: no landing ramp
+  b.flat(480, 'road').sign('THE RATTLER', 'HOLD ON TIGHT ➜');
+  const whoops = (n, h, dy = 0) => b.hills(n * 128, h, n, t, dy);                                       // n of them, this high
+  whoops(8, 9).flat(200, t);
+  huck(200, 60, 150, 620); b.cp();
+  whoops(10, 11).flat(140, t).bumps(420, 'rock').flat(200, 'dirt');
+  huck(240, 80, 230, 760); b.cp();
+  for (const h of [9, 11, 13, 15]) whoops(4, h);                                                       // the rattle: every set bigger than the last
+  b.flat(260, 'dirt').sign('SNAKE STAIRS', 'STEP DOWN ➜');
+  for (let i = 0; i < 4; i++) { b.flat(300, 'rock'); ledge(60 + i * 12); }                           // four ledges, each a bit further down
+  b.flat(420, 'rock'); b.cp();
+  whoops(12, 12, 240).flat(160, t);                                                                    // whoops downhill, flat out
+  b.flat(200, 'dirt').slope(760, -150, 'dirt').flat(160, 'dirt'); huck(280, 100, 320, 1000); b.cp();                     // the big one
+  whoops(8, 11).flat(80, t).bumps(340, 'rock').flat(80, t); whoops(10, 13);                            // and the tail end, when you're tired
+  return b.finish(900, 'sand');
+}
+function buildWidowmaker() {
+  // hill climbs that keep kicking the front wheel up: rock steps and kickers in the middle of the climb, while you're flat on the gas.
+  // Tested with robots: a longer swingarm really does crash less here. (Plain steep hills don't care: those are all about power)
+  const b = makeTrackBuilder();
+  const steps = (n, run, rise, step) => { for (let i = 0; i < n; i++) b.straight(run, -rise, 'dirt').straight(20, -step, 'rock'); return b; };          // climb, rock step, climb, rock step...
+  const kicks = (n, run, rise, h) => { for (let i = 0; i < n; i++) b.straight(run, -rise, 'dirt').ramp(72, -h, 'dirt').flat(270, i % 2 ? 'grass' : 'dirt'); return b; };   // a kicker at the top of each pitch, onto a shelf
+  const down = (len, dy, t = 'grass') => b.flat(200, 'grass').slope(len, dy, t).flat(240, 'dirt');
+  b.flat(480, 'road').sign('WIDOWMAKER', 'KEEP IT DOWN ➜').slope(200, -30, 'dirt').flat(160, 'dirt');
+  steps(4, 170, 62, 18); down(620, 270); b.cp();                                                            // hill one: small steps
+  kicks(3, 270, 130, 52); down(700, 380); b.cp();                                                           // hill two: shelves
+  steps(7, 160, 72, 26); b.flat(200, 'rock'); down(820, 560, 'dirt'); b.cp();                               // hill three: the staircase
+  b.sign('KICKERS', 'LEAN FORWARD ➜').flat(200, 'dirt'); for (let i = 0; i < 4; i++) b.ramp(96, -46, 'dirt').slope(70, 46, 'dirt').flat(360, 'dirt'); b.cp();
+  b.sign('THE WIDOWMAKER', 'DO NOT STOP ➜').flat(220, 'dirt'); steps(5, 160, 78, 26); b.flat(240, 'rock'); kicks(3, 280, 155, 60); steps(5, 150, 80, 30); b.flat(360, 'grass');   // the big one, all of it together
+  b.cp(); b.slope(1900, 1080, 'grass').flat(240, 'dirt').ramp(220, -80, 'dirt').slope(520, 300, 'dirt').flat(200, 'dirt');                    // and all the way back down in one go
+  return b.finish(900, 'dirt');
+}
 function buildFrostbitePass() {
   // snow grips almost like dirt; the blue ice doesn't: no traction to climb, no brakes to stop
   const b = makeTrackBuilder();
@@ -528,6 +564,8 @@ const TRACKS = [
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · FIVE GIANT JUMPS · 6 SECONDS IN THE CANYON', theme: 'sunset', build: buildBigAir, gold: 1800, silver: 2200 },
   { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · MOTOCROSS JUMPS', theme: 'sunset', build: buildCanyonDoubles, gold: 840, silver: 1140 },
   { id: 'mega', name: 'MEGA RAMP', sub: 'HARD · THE TOWER · QUARTER PIPES · MEGA GAPS', theme: 'sunset', build: buildMegaRamp, gold: 1740, silver: 2160, rev: 2 },
+  { id: 'rattler', name: 'THE RATTLER', sub: 'HARD · DESERT WHOOPS · LEDGES · FLAT LANDINGS · BRING LONG TRAVEL', theme: 'sunset', build: buildRattler, gold: 1800, silver: 2400 },
+  { id: 'widow', name: 'WIDOWMAKER', sub: 'HARD · HILL CLIMBS · ROCK STEPS · BRING A LONG SWINGARM', theme: 'tropic', build: buildWidowmaker, gold: 1920, silver: 2520 },
   { id: 'jet', name: 'JETPACK JUNGLE', sub: 'SECRET · FIND THE JETPACK', theme: 'tropic', build: buildJetpackJungle, gold: 1050, silver: 1380 },
   { id: 'flips', name: 'FLIP SCHOOL', sub: 'PRACTICE · FLIPS & LANDINGS', theme: 'tropic', build: buildFlipSchool, gold: 0, silver: 0, mode: 'flips' },
   { id: 'wheelie', name: 'WHEELIE PARK', sub: 'PRACTICE · WHEELIES & TABLETOPS', theme: 'tropic', build: buildWheeliePark, gold: 0, silver: 0, mode: 'wheelie' }
