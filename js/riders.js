@@ -251,6 +251,9 @@ function drawRigIn(v, rider, bike, t, opts) {
   { const fl = bike.geo ? Math.hypot(afx - 20, afy + 34) : Math.hypot(15, 34), fdx = (bike.geo ? afx - 20 : 15) / fl, fdy = (bike.geo ? afy + 34 : 34) / fl;
     const tube = Math.min(30, Math.hypot(afx - 20, afy + 34) - 3); capsule(20, -34, 20 + fdx * tube, -34 + fdy * tube, 5, '#cfd8dc');
     capsule(20 + fdx * 2.6 - fdy * 3.4, -34 + fdy * 2.6 + fdx * 3.4, 20 + fdx * 2.6 + fdy * 3.4, -34 + fdy * 2.6 - fdx * 3.4, 2.6, '#546e7a');   // the lower triple clamp
+    // above it: the tubes run on up through the upper clamp, with a cap on top
+    { const at = (d, s) => [20 - fdx * d + fdy * s, -34 - fdy * d - fdx * s]; capsule(20, -34, ...at(6.6, 0), 4.2, '#cfd8dc'); capsule(...at(7.4, -0.9), ...at(7.4, 0.9), 1.6, st === 'electric' ? '#4fc3f7' : '#ffb300');
+      capsule(...at(5, -3.2), ...at(5, 3.2), 2.6, '#6d7f89'); for (const s of [-3, 3]) { ctx.fillStyle = '#20252a'; ctx.beginPath(); ctx.arc(...at(5, s), 0.7, 0, 7); ctx.fill(); } }
     capsule(afx - fdx * 22, afy - fdy * 22, afx, afy, st === 'goat' ? 8 : 7, st === 'electric' ? '#4fc3f7' : '#ffb300', '#3e2723');
     ctx.fillStyle = '#263238'; ctx.fillRect(afx - fdx * 22 - 3.5, afy - fdy * 22 - 1, 7, 2.5); }   // fork seal
   // rear shock: a coil-over from the frame down to the swingarm. The damper body is a fixed length;
@@ -306,10 +309,16 @@ function drawRigIn(v, rider, bike, t, opts) {
   if (opts.dirt) Grit.paint(opts.dirt);
   if (opts.dirt && !v.crashed) Grit.headlight(t);
   // number plate
-  ctx.fillStyle = '#eceff1'; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; rr(19, -46, 11, 11, 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#263238'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.fillText(rider.name[0], 24.5, -37.5);
-  capsule(17, -36, 15, -46, 3, '#90a4ae');
-  ctx.fillStyle = '#15171c'; ctx.fillRect(11, -49, 8, 4);
+  ctx.save(); ctx.translate(26.8, -40.6); ctx.rotate(-0.24); ctx.scale(0.84, 0.84);   // tilted back with the forks
+  ctx.fillStyle = '#eceff1'; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(-4.4, -5.6); ctx.lineTo(4.6, -5.6); ctx.quadraticCurveTo(5.8, -5.4, 5.6, -4); ctx.lineTo(4.4, 4.4); ctx.quadraticCurveTo(4, 5.8, 2.6, 5.8); ctx.lineTo(-2.8, 5.8); ctx.quadraticCurveTo(-4.4, 5.6, -4.7, 4.2); ctx.lineTo(-5.5, -4); ctx.quadraticCurveTo(-5.6, -5.5, -4.4, -5.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#263238'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.fillText(rider.name[0], 0, 2.7); ctx.restore();
+  // handlebars: a clamp on the upper triple, the bar bending up and back, a crossbar pad, then the grip with its flange and lever
+  { const bar = (w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(17, -40.6); ctx.lineTo(19, -44.6); ctx.quadraticCurveTo(19.4, -47.6, 16.6, -48); ctx.lineTo(13.5, -47.7); ctx.stroke(); };
+    capsule(16.6, -49, 21.6, -48.2, 0.9, '#b0bec5');   // lever
+    bar(2 + 3 * EDGE, '#15171c'); bar(2, st === 'electric' ? '#cfd8dc' : '#dfa437'); capsule(16.7, -41, 17.7, -41.4, 2.2, '#546e7a');
+    capsule(18.7, -43.9, 19.1, -45, 2.5, plastic);   // the pad
+    capsule(15.6, -48, 10.6, -47, 2.9, '#24272d'); capsule(15.9, -49.4, 15.6, -46.5, 1, '#24272d');
+    ctx.strokeStyle = '#3f444d'; ctx.lineWidth = 0.5; ctx.beginPath(); for (let k = 11.2; k < 15; k += 1.1) { ctx.moveTo(k, -48.4 - (k - 11) * 0.2); ctx.lineTo(k, -45.9 - (k - 11) * 0.2); } ctx.stroke(); }
   ctx.restore();
   if (!v.crashed) {
     const crouch = v.air ? 3 : (v.speed > 6 ? 2 : 0);
