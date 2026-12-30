@@ -47,20 +47,6 @@ function wheelieUp(sim) {
   return Math.max(0, sl - sim.angle());
 }
 
-function drawWheel(x, y, r, spin, fat) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(spin);
-  ctx.fillStyle = '#121316';
-  const knob = fat ? 3.4 : 2.4;
-  ctx.beginPath(); for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2, r2 = r + (k % 2 ? 0 : knob); ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); } ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#2b2e35'; ctx.beginPath(); ctx.arc(0, 0, r - 3, 0, 7); ctx.fill();
-  ctx.fillStyle = '#0d0e11'; ctx.beginPath(); ctx.arc(0, 0, r - (fat ? 8 : 6), 0, 7); ctx.fill();
-  ctx.strokeStyle = '#90a4ae'; ctx.lineWidth = 1.2;
-  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 3, Math.sin(a) * 3); ctx.lineTo(Math.cos(a + 0.3) * (r - 6), Math.sin(a + 0.3) * (r - 6)); ctx.stroke(); }
-  ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, r - (fat ? 8 : 6), 0, 7); ctx.stroke();
-  servo(0, 0, 4, '#ff9100');
-  ctx.restore();
-}
-
 // heads: the four from Spare Parts Smash. (x forward, y down, centred on the head)
 // ---- the family's riders: Amelia and Tommy (the cats) and Buddy Dude (the kids' bunny) ----
 // Front-facing cartoon heads, nudged forward. Ears sweep back with speed and in the air, eyes go wide when it's scary,
@@ -180,7 +166,7 @@ function drawHead(rider, v, t) {
   if (rider.head === 'amelia' || rider.head === 'tommy' || rider.head === 'bunny') { drawCritterHead(rider.head, v, t, scared, hype); return; }
   if (rider.head === 'maniac') { drawManiacHead(v, t, scared, hype); return; }
   if (rider.head === 'cube') {
-    ctx.fillStyle = metal; ctx.fillRect(-10, -10, 20, 18); ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.strokeRect(-10, -10, 20, 18);
+    ctx.fillStyle = metal; ctx.fillRect(-10, -10, 20, 18); ctx.strokeStyle = edge; ctx.lineWidth = 1.1; ctx.strokeRect(-10, -10, 20, 18);
     ctx.fillStyle = '#4fc3f7'; ctx.beginPath(); ctx.moveTo(1, -6); ctx.lineTo(11, -6); ctx.lineTo(11, 1); ctx.lineTo(4, 1); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#80d8ff'; ctx.beginPath(); ctx.moveTo(-3, -10); ctx.lineTo(0, -16); ctx.lineTo(3, -10); ctx.closePath(); ctx.fill();
     ctx.fillStyle = neon; ctx.shadowColor = neon; ctx.shadowBlur = 6;
@@ -188,10 +174,10 @@ function drawHead(rider, v, t) {
     ctx.shadowBlur = 0;
     return;
   }
-  rr(-10, -9, 21, 17, 5); ctx.fillStyle = metal; ctx.fill(); ctx.strokeStyle = edge; ctx.lineWidth = 2; ctx.stroke();
+  rr(-10, -9, 21, 17, 5); ctx.fillStyle = metal; ctx.fill(); ctx.strokeStyle = edge; ctx.lineWidth = 1.1; ctx.stroke();
   ctx.fillStyle = '#90a4ae'; ctx.fillRect(-10, 2, 21, 3);
   if (rider.head === 'hound') {
-    ctx.fillStyle = '#90a4ae'; ctx.strokeStyle = edge; ctx.lineWidth = 1.2;
+    ctx.fillStyle = '#90a4ae'; ctx.strokeStyle = edge; ctx.lineWidth = 0.7;
     const flop = v.air ? -3 : Math.min(4, v.speed * 0.4);   // ears blow back with speed
     [[-8, -8, -11 - flop, -21, -2, -9], [0, -9, 2 - flop, -22, 8, -8]].forEach(([a, b, c, d, e, f]) => { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.lineTo(e, f); ctx.closePath(); ctx.fill(); ctx.stroke(); });
     ctx.fillStyle = '#90a4ae'; ctx.fillRect(10, -2, 6, 6); ctx.fillStyle = edge; ctx.beginPath(); ctx.arc(15, -1, 1.4, 0, 7); ctx.fill();
@@ -215,7 +201,8 @@ function drawHead(rider, v, t) {
 }
 
 // the whole rig: bike + robot. opts: { ghost, tag, groundY }
-function drawRig(v, rider, bike, t, opts = {}) {
+function drawRig(v, rider, bike, t, opts = {}) { const was = EDGE; EDGE = THIN; try { drawRigIn(v, rider, bike, t, opts); } finally { EDGE = was; } }
+function drawRigIn(v, rider, bike, t, opts) {
   const { R, F, a } = v, O = v.O || { x: (R.x + F.x) / 2, y: (R.y + F.y) / 2 }, mx = O.x, my = O.y, L = v.body;
   const plastic = bike.plastic, neon = rider.color, st = bike.style;
   ctx.save(); if (opts.ghost) ctx.globalAlpha = 0.38;
@@ -226,7 +213,7 @@ function drawRig(v, rider, bike, t, opts = {}) {
     Grit.shadow(v, bike, Depth.on ? Depth.px - (opts.lane ? opts.lane.y : 0) : 10);
   }
   const wr = bike.wr || 18, sx = (bike.geo ? bike.wb || 70 : Math.hypot(F.x - R.x, F.y - R.y)) / 70, sy = 1 + (sx - 1) * 0.45;
-  drawWheel(R.x, R.y, wr, v.spin[0], st === 'goat'); drawWheel(F.x, F.y, wr, v.spin[1], st === 'goat'); if (opts.dirt) { Grit.tyre(R, wr, v.spin[0], opts.dirt); Grit.tyre(F, wr, v.spin[1], opts.dirt); }
+  Wheels.draw(R.x, R.y, wr, v.spin[0], bike, false, v.speed); Wheels.draw(F.x, F.y, wr, v.spin[1], bike, true, v.speed); if (opts.dirt) { Grit.tyre(R, wr, v.spin[0], opts.dirt); Grit.tyre(F, wr, v.spin[1], opts.dirt); }
   ctx.save(); ctx.translate(mx, my); ctx.rotate(a);
   ctx.save(); ctx.scale(sx, sy);   // the bike frame stretches to the wheelbase
   // where the wheels really are (in this drawing's coordinates): the suspension moves them
@@ -240,16 +227,16 @@ function drawRig(v, rider, bike, t, opts = {}) {
   // engine
   const eng = st === 'rocket' ? 1.25 : (st === 'electric' ? 0.7 : 1);
   ctx.save(); ctx.translate(-3, -16); ctx.scale(eng, eng);
-  rr(-11, -8, 22, 15, 3); ctx.fillStyle = '#263238'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; ctx.stroke();
+  rr(-11, -8, 22, 15, 3); ctx.fillStyle = '#263238'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.stroke();
   ctx.fillStyle = '#455a64'; for (let k = 0; k < 4; k++) ctx.fillRect(-8 + k * 5, -6, 3, 11);
   ctx.restore();
   servo(-3, -12, 3.5, '#607d8b');
   // exhaust (rocket: twin pipes with flame; electric: none)
-  if (st !== 'electric') { ctx.strokeStyle = '#15171c'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(4, -18); ctx.quadraticCurveTo(-10, -6, -30, -24); ctx.stroke();
+  if (st !== 'electric') { ctx.strokeStyle = '#15171c'; ctx.lineWidth = 4 + 2 * THIN; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(4, -18); ctx.quadraticCurveTo(-10, -6, -30, -24); ctx.stroke();
   ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 4; ctx.stroke(); }
-  else { rr(-16, -26, 26, 16, 3); ctx.fillStyle = '#212121'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = v.gas ? '#76ff03' : '#33691e'; ctx.fillRect(-12, -21, 4, 6); ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.moveTo(2, -24); ctx.lineTo(-2, -17); ctx.lineTo(1, -17); ctx.lineTo(-1, -12); ctx.lineTo(4, -19); ctx.lineTo(1, -19); ctx.closePath(); ctx.fill(); }
+  else { rr(-16, -26, 26, 16, 3); ctx.fillStyle = '#212121'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.stroke(); ctx.fillStyle = v.gas ? '#76ff03' : '#33691e'; ctx.fillRect(-12, -21, 4, 6); ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.moveTo(2, -24); ctx.lineTo(-2, -17); ctx.lineTo(1, -17); ctx.lineTo(-1, -12); ctx.lineTo(4, -19); ctx.lineTo(1, -19); ctx.closePath(); ctx.fill(); }
   if (st === 'rocket') {
-    ctx.strokeStyle = '#15171c'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(4, -20); ctx.quadraticCurveTo(-10, -10, -32, -30); ctx.stroke(); ctx.strokeStyle = '#ffcc80'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.strokeStyle = '#15171c'; ctx.lineWidth = 4 + 2 * THIN; ctx.beginPath(); ctx.moveTo(4, -20); ctx.quadraticCurveTo(-10, -10, -32, -30); ctx.stroke(); ctx.strokeStyle = '#ffcc80'; ctx.lineWidth = 4; ctx.stroke();
     if (v.gas && !opts.ghost) { const f = 6 + Math.random() * 8; ctx.fillStyle = 'rgba(255,145,0,0.85)'; ctx.beginPath(); ctx.moveTo(-31, -33); ctx.lineTo(-31 - f, -31 - f * 0.4); ctx.lineTo(-30, -27); ctx.fill(); ctx.fillStyle = 'rgba(255,235,59,0.9)'; ctx.beginPath(); ctx.moveTo(-31, -31); ctx.lineTo(-31 - f * 0.5, -30 - f * 0.2); ctx.lineTo(-30, -28); ctx.fill(); }
   }
   // frame + forks
@@ -278,25 +265,25 @@ function drawRig(v, rider, bike, t, opts = {}) {
     capsule(stx, sty, ...P(BODY, 0), 3.4, '#2b3238', '#111');            // damper body
     { const [hx, hy] = P(1.6, 0); ctx.strokeStyle = '#90a4ae'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(hx + nx * 2.2, hy + ny * 2.2); ctx.lineTo(hx - nx * 2.2, hy - ny * 2.2); ctx.stroke(); }
     // spring collars: the threaded preload collar at the top, the perch at the bottom
-    for (const [u, w] of [[c0 - 0.6, R + 0.7], [c1 + 0.5, R + 0.4]]) { const [ax, ay] = P(u, w), [bx, by] = P(u, -w); ctx.strokeStyle = '#111'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 1.4; ctx.stroke(); }
+    for (const [u, w] of [[c0 - 0.6, R + 0.7], [c1 + 0.5, R + 0.4]]) { const [ax, ay] = P(u, w), [bx, by] = P(u, -w); ctx.strokeStyle = '#111'; ctx.lineWidth = 1.4 + 1.2 * THIN; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 1.4; ctx.stroke(); }
     // front half of each coil (bright, over the body)
     for (let k = 0; k < n; k++) { const u = c0 + k * pitch; const [ax, ay] = P(u, -R), [bx, by] = P(u + pitch * 0.5, R);
-      ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      ctx.strokeStyle = '#15171c'; ctx.lineWidth = 1.2 + 0.8 * THIN; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
       ctx.strokeStyle = springCol; ctx.lineWidth = 1.2; ctx.stroke(); }
     servo(stx, sty, 1.8, '#78909c'); servo(sbx, sby, 1.8, '#607d8b'); }   // mounting eyes
   // plastics: tank, rear fender, front fender
-  ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2;
+  ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN;
   ctx.beginPath(); ctx.moveTo(-6, -30); ctx.quadraticCurveTo(6, st === 'rocket' ? -45 : -42, 18, -34); ctx.lineTo(12, -24); ctx.lineTo(-6, -24); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(-28, -33); ctx.lineTo(-52, -38); ctx.lineTo(-48, -32); ctx.lineTo(-24, -27); ctx.closePath(); ctx.fill(); ctx.stroke();
   { const ox = afx - 35, oy = afy; ctx.beginPath(); ctx.moveTo(28 + ox, -24 + oy); ctx.quadraticCurveTo(40 + ox, -28 + oy, 50 + ox, -20 + oy); ctx.lineTo(46 + ox, -17 + oy); ctx.quadraticCurveTo(38 + ox, -22 + oy, 30 + ox, -19 + oy); ctx.closePath(); ctx.fill(); ctx.stroke(); }   // front fender rides on the fork legs
   // racing stripe on the tank in the rider's colour
   ctx.strokeStyle = neon; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-3, -29); ctx.quadraticCurveTo(6, -37, 15, -32); ctx.stroke();
-  if (st === 'goat') { ctx.fillStyle = '#5d4037'; ctx.fillRect(-50, -44, 20, 4); ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.5; ctx.strokeRect(-50, -44, 20, 4); }   // luggage rack
+  if (st === 'goat') { ctx.fillStyle = '#5d4037'; ctx.fillRect(-50, -44, 20, 4); ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.5 * THIN; ctx.strokeRect(-50, -44, 20, 4); }   // luggage rack
   ctx.fillStyle = '#1b1c20'; rr(-30, -37, 28, 6, 3); ctx.fill();
   if (opts.dirt) Grit.paint(opts.dirt);
   if (opts.dirt && !v.crashed) Grit.headlight(t);
   // number plate
-  ctx.fillStyle = '#eceff1'; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; rr(19, -46, 11, 11, 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#eceff1'; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; rr(19, -46, 11, 11, 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#263238'; ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.fillText(rider.name[0], 24.5, -37.5);
   capsule(17, -36, 15, -46, 3, '#90a4ae');
   ctx.fillStyle = '#15171c'; ctx.fillRect(11, -49, 8, 4);
@@ -332,7 +319,7 @@ function drawRig(v, rider, bike, t, opts = {}) {
       ctx.save(); ctx.translate(tl * 0.56, -5); ctx.rotate(Math.PI / 2); drawKoonPack(t, v.jet && v.jetOn); ctx.restore();
       koonBody(tl);
     } else {
-    rr(-2, -8, tl + 4, 16, 4); ctx.fillStyle = '#78909c'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; ctx.stroke();
+    rr(-2, -8, tl + 4, 16, 4); ctx.fillStyle = '#78909c'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.stroke();
     ctx.fillStyle = '#546e7a'; rr(4, -6, tl - 8, 6, 2); ctx.fill();
     ctx.fillStyle = neon; ctx.fillRect(5, 3.5, tl - 10, 1.6);
     if (rider.cape) {   // Masked Maniac: glowing chest gem and the gold collar spikes
@@ -410,7 +397,8 @@ function updateDebris(debris, groundY) {
     if (isFinite(gy) && d.y > gy - 4 && d.y < gy + 40) { d.y = gy - 4; d.vy *= -0.4; d.vx *= 0.75; d.va *= 0.7; }
   }
 }
-function drawDebris(debris, rider) {
+function drawDebris(debris, rider) { const was = EDGE; EDGE = THIN; try { drawDebrisIn(debris, rider); } finally { EDGE = was; } }
+function drawDebrisIn(debris, rider) {
   const neon = rider.color;
   for (const d of debris) {
     ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.a);
@@ -421,7 +409,7 @@ function drawDebris(debris, rider) {
     else if (d.kind === 'head') {
       drawHead(rider, { a: 0, air: false, airF: 0, gas: 0, speed: 0 }, 0);
       ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(2.5, -3); ctx.lineTo(8, 2); ctx.moveTo(8, -3); ctx.lineTo(2.5, 2); ctx.stroke();   // X_X
-    } else if (d.kind === 'torso') { rr(-7, -14, 14, 28, 4); ctx.fillStyle = '#78909c'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = neon; ctx.fillRect(3, -10, 1.6, 20); }
+    } else if (d.kind === 'torso') { rr(-7, -14, 14, 28, 4); ctx.fillStyle = '#78909c'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.stroke(); ctx.fillStyle = neon; ctx.fillRect(3, -10, 1.6, 20); }
     else if (d.kind === 'arm') { capsule(0, -12, 0, 0, 6, '#90a4ae'); capsule(0, 0, 4, 12, 5.5, '#90a4ae'); servo(0, 0, 3.4); servo(0, -12, 4); }
     else if (d.kind === 'leg') { capsule(0, -14, 0, 0, 7, '#90a4ae'); capsule(0, 0, 0, 14, 6, '#90a4ae'); servo(0, 0, 3.6); ctx.fillStyle = '#263238'; rr(-5, 12, 11, 5, 2); ctx.fill(); }
     else { ctx.fillStyle = '#cfd8dc'; ctx.fillRect(-2, -2, 4, 4); }

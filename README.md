@@ -64,6 +64,7 @@ Chassis parts for every bike: long-travel fork and shock (the Zip MX gets a full
 ## Files
 - `js/physics.js` — bike physics + track builder pieces
 - `js/tracks.js` — the courses (add new ones here)
+- `js/wheels.js` — tyres, rims, spokes, discs and sprockets for each bike (colours and knob counts at the top). Outline thickness: `THIN` in `js/core.js`
 - `js/riders.js` — riders and bikes (stats 1–5) and how they're drawn
 - `js/koon.js` — Captain Koon: his character maker file, fur, tail, jetpack and lantern. `js/kit.js` is the character maker's drawing code, copied from Game-4 (made by its `tools/kit.py`), with `parts` added for the bikes. Copying it again means adding `parts` back
 - `js/songs.js` — four songs from Ultimate Random Smashers: No Gravity, No Manners (Moon Base), First Draft Energy (Drop Zone), Have You Tried Turning It Off (The Gauntlet), Too Many Cooks (Skipping Stone, couch lobby)

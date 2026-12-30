@@ -2,7 +2,7 @@
 // CORE.JS - canvas, screen size, shared drawing helpers, storage.
 // Load this first.
 // =========================================================
-const BUILD = '2026-12-30c';
+const BUILD = '2026-12-30d';
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 let W = 0, H = 0, DPR = 1, SC = 1;
 // the phone's "safe area": space taken by rounded corners, the notch and the home bar
@@ -43,15 +43,17 @@ function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function fmt(f) { const s = f / 60; return `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`; }
 
 // ---- drawing helpers (robot parts are built from these) ----
+// how heavy the dark outlines are: 1 = the old thick lines, 0.46 = the thin ones from Ultimate Random Smashers (the bike and the robots use those)
+let EDGE = 1; const THIN = 0.46;
 function capsule(x1, y1, x2, y2, w, fill, edge = '#15171c') {
   ctx.lineCap = 'round';
-  ctx.strokeStyle = edge; ctx.lineWidth = w + 3; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.strokeStyle = edge; ctx.lineWidth = w + 3 * EDGE; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
   ctx.strokeStyle = fill; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
   const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ox = -dy / L * w * 0.22, oy = dx / L * w * 0.22;
   ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = Math.max(1, w * 0.22); ctx.beginPath(); ctx.moveTo(x1 - ox, y1 - oy); ctx.lineTo(x2 - ox, y2 - oy); ctx.stroke();
 }
 function servo(x, y, r, col = '#546e7a') {
-  ctx.fillStyle = '#15171c'; ctx.beginPath(); ctx.arc(x, y, r + 1.5, 0, 7); ctx.fill();
+  ctx.fillStyle = '#15171c'; ctx.beginPath(); ctx.arc(x, y, r + 1.5 * EDGE, 0, 7); ctx.fill();
   ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
   ctx.fillStyle = '#cfd8dc'; ctx.beginPath(); ctx.arc(x, y, r * 0.35, 0, 7); ctx.fill();
 }
