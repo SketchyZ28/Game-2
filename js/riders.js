@@ -200,6 +200,36 @@ function drawHead(rider, v, t) {
   servo(-5, 0, 2.6);
 }
 
+// the exhaust: header out of the front of the engine, round and back up to a muffler under the tail.
+// Stock is plain on purpose. race = the upgraded pipe: bigger bore, heat-blued titanium, welds, a carbon tip (bike.pipe = 'race')
+function drawExhaust(st, race, fire, can) {   // can: just the race muffler, which bolts on outside the side panel
+  const pipe = (w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(7, -19); ctx.bezierCurveTo(16, -17, 11, -7.5, 0, -11); ctx.bezierCurveTo(-9, -14, -15, -23, -25, -28.2); ctx.stroke(); };
+  const edge = '#15171c', big = st === 'rocket' ? 0.7 : 0; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (can) raceCan(big, edge); else if (!race) {
+    pipe(3.2 + 2 * THIN, edge); pipe(3.2, st === 'rocket' ? '#c99a68' : '#87939b');
+    capsule(-26, -28.8, -41, -32.2, 4.4 + big, '#8f9ba3'); capsule(-41.6, -32.4, -42.6, -32.6, 3 + big, '#2b3035');
+  } else {
+    const heat = ctx.createLinearGradient(10, 0, -25, 0); [[0, '#b9853c'], [0.18, '#c79a4e'], [0.36, '#8d5fb0'], [0.55, '#4a74c9'], [0.75, '#7fb0cf'], [1, '#cfd6da']].forEach(([k, c]) => heat.addColorStop(k, c));
+    pipe(4.4 + 2 * THIN, edge); pipe(4.4, heat); ctx.save(); ctx.translate(-0.3, -0.9); pipe(0.8, 'rgba(255,255,255,0.45)'); ctx.restore();
+    ctx.strokeStyle = 'rgba(30,24,40,0.55)'; ctx.lineWidth = 0.5; for (const [px, py, qx, qy] of [[11.9, -17.5, 9.9, -13.8], [2.6, -12.6, 1.8, -8.2], [-6.6, -15.6, -9, -11.9], [-14.5, -23.4, -17, -20]]) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(qx, qy); ctx.stroke(); }   // weld beads
+  }
+  if (fire && (can || (st === 'rocket' && !race))) { const f = 5 + Math.random() * 7; for (const [k, w, c] of [[1, 2.4, 'rgba(255,145,0,0.85)'], [0.55, 1.5, race ? 'rgba(130,200,255,0.95)' : 'rgba(255,235,59,0.9)']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-43.4, -32.8 - w); ctx.quadraticCurveTo(-44 - f * k * 0.5, -33.4 - w, -44 - f * k, -33 - f * 0.22 * k); ctx.quadraticCurveTo(-44 - f * k * 0.5, -32 + w * 0.6, -43, -32.8 + w); ctx.closePath(); ctx.fill(); } }
+}
+
+function raceCan(big, edge) {
+    ctx.save(); ctx.translate(-20.5, -27); ctx.rotate(Math.atan2(-5, -21)); const L = 23, h = 3.7 + big * 0.6;   // the can lies along +x from here, pointing back (so 'up' is +y)
+    const body = [[0, -1.8], [3.4, -h], [L - 3.6, -h], [L - 0.6, -h * 0.62], [L - 0.6, h * 0.62], [L - 3.6, h], [3.4, h], [0, 1.8]], shape = () => { ctx.beginPath(); body.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); };
+    const g = ctx.createLinearGradient(0, -h, 0, h); g.addColorStop(0, '#6f7b83'); g.addColorStop(0.45, '#b9c3c9'); g.addColorStop(0.7, '#f2f6f8'); g.addColorStop(1, '#9aa6ad');
+    shape(); ctx.fillStyle = g; ctx.fill(); ctx.save(); ctx.clip();
+    const tint = ctx.createLinearGradient(0, 0, 8, 0); tint.addColorStop(0, 'rgba(74,116,201,0.75)'); tint.addColorStop(0.45, 'rgba(150,95,180,0.45)'); tint.addColorStop(1, 'rgba(200,150,70,0)'); ctx.fillStyle = tint; ctx.fillRect(0, -h, 8, h * 2);
+    ctx.fillStyle = '#1b1d21'; ctx.fillRect(L - 4.4, -h, 5, h * 2); ctx.strokeStyle = '#3b4048'; ctx.lineWidth = 0.45; ctx.beginPath(); for (let k = -h; k < h + 5; k += 1.1) { ctx.moveTo(L - 4.4, k); ctx.lineTo(L, k - 4.4); ctx.moveTo(L - 4.4, k - 4.4); ctx.lineTo(L, k); } ctx.stroke();   // carbon weave
+    ctx.strokeStyle = 'rgba(20,24,28,0.5)'; ctx.lineWidth = 0.4; ctx.beginPath(); ctx.moveTo(3, h * 0.36); ctx.lineTo(L - 4.4, h * 0.36); ctx.moveTo(3, -h * 0.36); ctx.lineTo(L - 4.4, -h * 0.36); ctx.stroke(); ctx.restore();   // folds of the six-sided can
+    ctx.strokeStyle = edge; ctx.lineWidth = 2 * THIN; shape(); ctx.stroke();
+    ctx.fillStyle = '#d32f2f'; rr(6.2, -1.1, 5.4, 2.2, 0.5); ctx.fill(); ctx.fillStyle = '#fff'; for (const k of [7, 8.3, 9.6]) ctx.fillRect(k, -0.45, 0.8, 0.9);   // badge
+    ctx.fillStyle = '#3a4046'; for (const k of [3.6, L - 4.9]) for (const s of [-h + 0.9, h - 0.9]) { ctx.beginPath(); ctx.arc(k, s, 0.4, 0, 7); ctx.fill(); }   // rivets
+    ctx.fillStyle = '#08090b'; ctx.beginPath(); ctx.ellipse(L - 0.5, 0, 0.9, h * 0.5, 0, 0, 7); ctx.fill(); ctx.restore();
+}
+
 // the whole rig: bike + robot. opts: { ghost, tag, groundY }
 function drawRig(v, rider, bike, t, opts = {}) { const was = EDGE; EDGE = THIN; try { drawRigIn(v, rider, bike, t, opts); } finally { EDGE = was; } }
 function drawRigIn(v, rider, bike, t, opts) {
@@ -231,14 +261,9 @@ function drawRigIn(v, rider, bike, t, opts) {
   ctx.fillStyle = '#455a64'; for (let k = 0; k < 4; k++) ctx.fillRect(-8 + k * 5, -6, 3, 11);
   ctx.restore();
   servo(-3, -12, 3.5, '#607d8b');
-  // exhaust (rocket: twin pipes with flame; electric: none)
-  if (st !== 'electric') { ctx.strokeStyle = '#15171c'; ctx.lineWidth = 4 + 2 * THIN; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(4, -18); ctx.quadraticCurveTo(-10, -6, -30, -24); ctx.stroke();
-  ctx.strokeStyle = '#b0bec5'; ctx.lineWidth = 4; ctx.stroke(); }
+  // exhaust (electric: a battery box instead)
+  if (st !== 'electric') drawExhaust(st, bike.pipe === 'race', v.gas && !opts.ghost, false);
   else { rr(-16, -26, 26, 16, 3); ctx.fillStyle = '#212121'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.stroke(); ctx.fillStyle = v.gas ? '#76ff03' : '#33691e'; ctx.fillRect(-12, -21, 4, 6); ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.moveTo(2, -24); ctx.lineTo(-2, -17); ctx.lineTo(1, -17); ctx.lineTo(-1, -12); ctx.lineTo(4, -19); ctx.lineTo(1, -19); ctx.closePath(); ctx.fill(); }
-  if (st === 'rocket') {
-    ctx.strokeStyle = '#15171c'; ctx.lineWidth = 4 + 2 * THIN; ctx.beginPath(); ctx.moveTo(4, -20); ctx.quadraticCurveTo(-10, -10, -32, -30); ctx.stroke(); ctx.strokeStyle = '#ffcc80'; ctx.lineWidth = 4; ctx.stroke();
-    if (v.gas && !opts.ghost) { const f = 6 + Math.random() * 8; ctx.fillStyle = 'rgba(255,145,0,0.85)'; ctx.beginPath(); ctx.moveTo(-31, -33); ctx.lineTo(-31 - f, -31 - f * 0.4); ctx.lineTo(-30, -27); ctx.fill(); ctx.fillStyle = 'rgba(255,235,59,0.9)'; ctx.beginPath(); ctx.moveTo(-31, -31); ctx.lineTo(-31 - f * 0.5, -30 - f * 0.2); ctx.lineTo(-30, -28); ctx.fill(); }
-  }
   // frame + forks
   const fw = st === 'electric' ? 3 : 4;
   capsule(-8, -14, 20, -32, fw, '#455a64'); capsule(-26, -30, 20, -32, fw, '#455a64'); capsule(-8, -14, -26, -30, fw - 0.5, '#455a64');
@@ -288,7 +313,12 @@ function drawRigIn(v, rider, bike, t, opts) {
       ctx.strokeStyle = '#2b3238'; ctx.lineWidth = 0.7; ctx.beginPath(); for (let k = -6; k <= 6; k += 1.7) { ctx.moveTo(-2.4, k); ctx.lineTo(2.4, k); } ctx.stroke(); ctx.restore(); }
     ctx.fillStyle = plastic; ctx.strokeStyle = edge; ctx.lineWidth = 2 * THIN; }
   ctx.beginPath(); ctx.moveTo(-6, -30); ctx.quadraticCurveTo(6, st === 'rocket' ? -45 : -42, 18, -34); ctx.lineTo(12, -24); ctx.lineTo(-6, -24); ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-28, -33); ctx.lineTo(-52, -38); ctx.lineTo(-48, -32); ctx.lineTo(-24, -27); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(-15, -31.4); ctx.lineTo(-26, -30.6); ctx.quadraticCurveTo(-32, -29.8, -36.6, -28.2); ctx.quadraticCurveTo(-37.4, -27.4, -36, -27); ctx.lineTo(-26.6, -23.8); ctx.quadraticCurveTo(-21, -23.6, -18.4, -25.6); ctx.closePath(); ctx.fill(); ctx.stroke();   // side panel
+  const tail = () => { ctx.fillStyle = plastic; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.beginPath(); ctx.moveTo(-24, -31); ctx.lineTo(-30, -36.6); ctx.quadraticCurveTo(-42, -37.6, -52.6, -40.6); ctx.quadraticCurveTo(-54, -40.6, -53.2, -39.5); ctx.quadraticCurveTo(-44, -35.2, -34, -34); ctx.closePath(); ctx.fill(); ctx.stroke(); };   // slim, sweeping up
+  ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.moveTo(-20.4, -29.8); ctx.lineTo(-30.6, -28.6); ctx.lineTo(-26.4, -25.4); ctx.lineTo(-21.4, -25.6); ctx.closePath(); ctx.fill();   // number panel
+  if (bike.pipe === 'race' && st !== 'electric') drawExhaust(st, true, v.gas && !opts.ghost, true);
+  tail();
   // racing stripe on the tank in the rider's colour
   ctx.strokeStyle = neon; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-3, -29); ctx.quadraticCurveTo(6, -37, 15, -32); ctx.stroke();
   { const low = st === 'electric' ? -15 : -11, path = p => { ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); };   // the shroud, over the tank (the electric's is shorter: it cools the battery)
@@ -298,7 +328,7 @@ function drawRigIn(v, rider, bike, t, opts) {
     ctx.fillStyle = '#14161a'; path([[7.6, -28.6], [15.2, -30.4], [13.8, -26.4], [9.6, -24.8]]); ctx.closePath(); ctx.fill(); path([[10.6, -22.8], [13.6, -23.9], [11.6, low - 4.4], [11, low - 4.6]]); ctx.closePath(); ctx.fill();   // the air ducts
     ctx.lineCap = 'round'; ctx.strokeStyle = '#98a4ac'; ctx.lineWidth = 0.65; for (const [p, q] of [[[9.9, -28.6], [11, -25.9]], [[12.4, -29.2], [12.9, -26.6]]]) { path([p, q]); ctx.stroke(); }   // louvres
     ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 0.8; path([[17.8, -31.6], [16.8, -26.4], [13.2, low - 5]]); ctx.stroke(); }
-  if (st === 'goat') { capsule(-46, -41, -45, -36, 1.6, '#455a64'); capsule(-33, -41, -34, -33, 1.6, '#455a64'); ctx.fillStyle = '#5d4037'; ctx.fillRect(-50, -44, 20, 4); ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.5 * THIN; ctx.strokeRect(-50, -44, 20, 4); }   // luggage rack
+  if (st === 'goat') { capsule(-46, -41, -45.4, -39.2, 1.6, '#455a64'); capsule(-33, -41, -33.6, -37.2, 1.6, '#455a64'); ctx.fillStyle = '#5d4037'; ctx.fillRect(-50, -44, 20, 4); ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.5 * THIN; ctx.strokeRect(-50, -44, 20, 4); }   // luggage rack
   // seat: climbs onto the tank, dips where you sit, kicks up at the back. Grippy top, smoother sides, a piping line between them
   { const top = () => { ctx.moveTo(-33.5, -35.6); ctx.quadraticCurveTo(-33.2, -37.9, -30, -37.6); ctx.quadraticCurveTo(-20, -35.5, -11, -36.6); ctx.quadraticCurveTo(-4, -37.8, 4.6, -38.7); ctx.quadraticCurveTo(6.2, -38.4, 5, -37.6); };
     ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = '#0c0d10'; ctx.lineWidth = 2 * THIN; ctx.fillStyle = '#1f2126';
