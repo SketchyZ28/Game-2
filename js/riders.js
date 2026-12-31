@@ -56,14 +56,14 @@ function drawCritterHead(kind, v, t, scared, hype) {
   ctx.save(); ctx.translate(2, -1); ctx.scale(1.15, 1.15); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (kind === 'bunny') {
     const BL = '#1e56c8', FACE = '#93c5f3', bob = Math.sin(t * 0.35) * 0.06 * sp + (v.air ? 0 : Math.sin(t * 0.9) * 0.02);
-    ctx.lineWidth = 1.6; ctx.strokeStyle = BL; ctx.fillStyle = FACE;
+    ctx.lineWidth = 0.65; ctx.strokeStyle = BL; ctx.fillStyle = FACE;
     [[-5.5, -1], [4.5, 1]].forEach(([ex, side], k) => {   // tall rounded ears, swept back by the wind
       ctx.save(); ctx.translate(ex, -7); ctx.rotate(-back * 0.9 - bob * (k ? 1.4 : 1));
       ctx.beginPath(); ctx.moveTo(-3.4, 2); ctx.lineTo(-3.4, -12); ctx.quadraticCurveTo(-3.4, -17, 0, -17); ctx.quadraticCurveTo(3.4, -17, 3.4, -12); ctx.lineTo(3.4, 2); ctx.fill(); ctx.stroke();
-      if (k) { ctx.strokeStyle = '#4f8de0'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.arc(0.6, -11, 1.8, 2.4, 3.6); ctx.stroke(); ctx.beginPath(); ctx.arc(-0.8, -11, 1.8, -0.6, 0.6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-1.4, -8.6); ctx.quadraticCurveTo(0, -9.4, 1.2, -8.4); ctx.stroke(); }   // the cross mark
+      if (k) { ctx.strokeStyle = '#4f8de0'; ctx.lineWidth = 0.55; ctx.beginPath(); ctx.arc(0.6, -11, 1.8, 2.4, 3.6); ctx.stroke(); ctx.beginPath(); ctx.arc(-0.8, -11, 1.8, -0.6, 0.6); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-1.4, -8.6); ctx.quadraticCurveTo(0, -9.4, 1.2, -8.4); ctx.stroke(); }   // the cross mark
       ctx.restore();
     });
-    ctx.strokeStyle = BL; ctx.lineWidth = 1.6; ctx.fillStyle = FACE;
+    ctx.strokeStyle = BL; ctx.lineWidth = 0.65; ctx.fillStyle = FACE;
     ctx.beginPath(); ctx.moveTo(-10, 2); ctx.quadraticCurveTo(-12, -6, -5, -8.5); ctx.lineTo(5, -8.5); ctx.quadraticCurveTo(12.5, -6, 11.5, 2); ctx.quadraticCurveTo(10, 9, 0.5, 9.5); ctx.quadraticCurveTo(-9, 9, -10, 2); ctx.fill(); ctx.stroke();
     const big = scared ? 1.25 : 1;
     // every few seconds he side-eyes to the left (like in the kids' drawing), holds it, and looks back
@@ -71,20 +71,20 @@ function drawCritterHead(kind, v, t, scared, hype) {
     const cyc = t % 360, gl = scared ? 0 : Math.min(1, Math.max(0, Math.min((cyc - 190) / 28, (318 - cyc) / 28)));
     const look = 1.9 - 3.8 * gl * gl * (3 - 2 * gl);
     [[-4.6, 0], [4.8, 0]].forEach(([ex, ey]) => {   // white eyes, pupils with the deep blue ring, glancing forward
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, ey, 3.6 * big, 2.7 * big, 0, 0, 7); ctx.fill(); ctx.strokeStyle = BL; ctx.lineWidth = 1.1; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, ey, 3.6 * big, 2.7 * big, 0, 0, 7); ctx.fill(); ctx.strokeStyle = BL; ctx.lineWidth = 0.55; ctx.stroke();
       ctx.save(); ctx.beginPath(); ctx.ellipse(ex, ey, 3.6 * big, 2.7 * big, 0, 0, 7); ctx.clip();   // the pupil tucks right into the corner of the eye
-      ctx.fillStyle = '#1a1a22'; ctx.beginPath(); ctx.arc(ex + look, ey, 2.1 * big, 0, 7); ctx.fill(); ctx.strokeStyle = BL; ctx.lineWidth = 0.9; ctx.stroke();
+      ctx.fillStyle = '#1a1a22'; ctx.beginPath(); ctx.arc(ex + look, ey, 2.1 * big, 0, 7); ctx.fill(); ctx.strokeStyle = BL; ctx.lineWidth = 0.55; ctx.stroke();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + look - 0.5, ey - 0.8, 0.55, 0, 7); ctx.fill();
-      ctx.restore(); ctx.strokeStyle = BL; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.ellipse(ex, ey, 3.6 * big, 2.7 * big, 0, 0, 7); ctx.stroke();
+      ctx.restore(); ctx.strokeStyle = BL; ctx.lineWidth = 0.55; ctx.beginPath(); ctx.ellipse(ex, ey, 3.6 * big, 2.7 * big, 0, 0, 7); ctx.stroke();
     });
-    ctx.strokeStyle = '#1a1a22'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-5.6, -4.4); ctx.lineTo(-4.6, -4.2); ctx.moveTo(3.8, -4.8); ctx.lineTo(4.8, -5.3); ctx.stroke();   // little brows
-    ctx.strokeStyle = BL; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-1.6, 4.6); ctx.lineTo(-0.6, 4.2); ctx.moveTo(0.6, 6.6); ctx.quadraticCurveTo(2.4, 5.8, 3.4, 3.8); ctx.stroke();   // the smirk
+    ctx.strokeStyle = '#1a1a22'; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(-5.6, -4.4); ctx.lineTo(-4.6, -4.2); ctx.moveTo(3.8, -4.8); ctx.lineTo(4.8, -5.3); ctx.stroke();   // little brows
+    ctx.strokeStyle = BL; ctx.lineWidth = 0.55; ctx.beginPath(); ctx.moveTo(-1.6, 4.6); ctx.lineTo(-0.6, 4.2); ctx.moveTo(0.6, 6.6); ctx.quadraticCurveTo(2.4, 5.8, 3.4, 3.8); ctx.stroke();   // the smirk
     ctx.restore(); return;
   }
   const cat = kind === 'amelia'
     ? { fur: '#6e5c47', dark: '#3a2e22', line: '#1c1712', inner: '#c98a8a', eye: '#c3dc62', nose: '#9c6262', muzzle: '#b89a78' }
     : { fur: '#8f969d', dark: '#4f565d', line: '#1d2024', inner: '#d39a9e', eye: '#efd977', nose: '#d58a8e', muzzle: '#d9dcdf' };
-  ctx.lineWidth = 1.5; ctx.strokeStyle = cat.line;
+  ctx.lineWidth = 0.6; ctx.strokeStyle = cat.line;
   [-1, 1].forEach(s => {   // pointed ears, swept back with speed
     ctx.save(); ctx.translate(s * 6.5, -6.5); ctx.rotate(s * 0.15 - back * 0.7);
     ctx.fillStyle = cat.fur; ctx.beginPath(); ctx.moveTo(-4, 2); ctx.lineTo(s * 1.2, -8.5); ctx.lineTo(4, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -100,16 +100,16 @@ function drawCritterHead(kind, v, t, scared, hype) {
   } else { ctx.fillStyle = cat.muzzle; ctx.beginPath(); ctx.ellipse(-2, 5, 3.6, 2.6, 0, 0, 7); ctx.ellipse(2, 5, 3.6, 2.6, 0, 0, 7); ctx.fill(); }
   const big = kind === 'tommy' ? 1.25 : 1, wide = scared ? 1.25 : 1;
   [-4.6, 4.6].forEach(ex => {
-    ctx.fillStyle = cat.eye; ctx.strokeStyle = cat.line; ctx.lineWidth = 1;
+    ctx.fillStyle = cat.eye; ctx.strokeStyle = cat.line; ctx.lineWidth = 0.55;
     ctx.beginPath(); kind === 'tommy' ? ctx.arc(ex, -1, 3.2 * wide, 0, 7) : ctx.ellipse(ex, -1, 3.4 * wide, 2.4 * wide, 0, 0, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#121214'; ctx.beginPath();
     if (kind === 'tommy') ctx.arc(ex + 0.4, -1, 2.2 * wide * (hype ? 0.8 : 1), 0, 7); else ctx.ellipse(ex + 0.3, -1, (scared ? 1.6 : 1) * 0.95, 2.2 * wide, 0, 0, 7);
     ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 1.1, -2.1, 0.75 * big, 0, 7); ctx.fill();
   });
   ctx.fillStyle = cat.nose; ctx.beginPath(); ctx.moveTo(-1.6, 2.6); ctx.lineTo(1.6, 2.6); ctx.lineTo(0, 4.4); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = cat.line; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(0, 4.4); ctx.quadraticCurveTo(-1.2, 6, -2.4, 5.2); ctx.moveTo(0, 4.4); ctx.quadraticCurveTo(1.2, 6, 2.4, 5.2); ctx.stroke();
+  ctx.strokeStyle = cat.line; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(0, 4.4); ctx.quadraticCurveTo(-1.2, 6, -2.4, 5.2); ctx.moveTo(0, 4.4); ctx.quadraticCurveTo(1.2, 6, 2.4, 5.2); ctx.stroke();
   const sw = Math.sin(t * 0.25) * sp * 1.4 - sp * 1.2;   // whiskers sway and stream back
-  ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 0.6;
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 0.45;
   for (const s of [-1, 1]) for (const k of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(s * 3.5, 4.6 + k * 0.6); ctx.quadraticCurveTo(s * 8, 4 + k * 1.2 + sw * 0.4, s * 13, 3.4 + k * 2 + sw); ctx.stroke(); }
   ctx.restore();
 }
@@ -135,11 +135,11 @@ function drawManiacHead(v, t, scared, hype) {
   }
   // helmet
   const hg = ctx.createRadialGradient(-2, -4, 2, 0, 0, 12); hg.addColorStop(0, '#454a5c'); hg.addColorStop(1, '#22242e');
-  ctx.fillStyle = hg; ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5;
+  ctx.fillStyle = hg; ctx.strokeStyle = '#111'; ctx.lineWidth = 0.65;
   ctx.beginPath(); ctx.moveTo(-9, -6); ctx.quadraticCurveTo(-10, -11, 0, -11); ctx.quadraticCurveTo(10, -11, 9.5, -5); ctx.lineTo(9.5, 4); ctx.lineTo(6, 9); ctx.lineTo(-6, 9); ctx.lineTo(-9.5, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#111'; for (const [dx, dy, rd] of [[-2.2, -7.6, 0.8], [0, -8, 0.8], [2.2, -7.6, 0.8], [-1.2, -6, 0.55], [1.2, -6, 0.55], [0, -4.8, 0.45]]) { ctx.beginPath(); ctx.arc(dx, dy, rd, 0, 7); ctx.fill(); }
   // gold wavy crown band over the top
-  ctx.strokeStyle = '#f2c12e'; ctx.lineWidth = 1.6; ctx.beginPath(); for (let k = 0; k <= 12; k++) { const a = Math.PI * (1 + k / 12), x = Math.cos(a) * 9.6, y = -3 + Math.sin(a) * 8.6 + (k % 2 ? -0.7 : 0.4); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+  ctx.strokeStyle = '#f2c12e'; ctx.lineWidth = 1.3; ctx.beginPath(); for (let k = 0; k <= 12; k++) { const a = Math.PI * (1 + k / 12), x = Math.cos(a) * 9.6, y = -3 + Math.sin(a) * 8.6 + (k % 2 ? -0.7 : 0.4); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
   // the teal visor slits (wider and brighter when it's hype or scary)
   const glow = 0.75 + 0.25 * Math.sin(t * 0.15) + (hype || scared ? 0.3 : 0);
   ctx.fillStyle = '#2ee0d0'; ctx.shadowColor = '#2ee0d0'; ctx.shadowBlur = 6 * glow;
@@ -152,13 +152,13 @@ function drawCape(sh, v, t, a) {
   const wl = Math.hypot(wx, wy), c = Math.cos(-a), s = Math.sin(-a), dx = (wx * c - wy * s) / wl, dy = (wx * s + wy * c) / wl, nx = -dy, ny = dx, L = 46;
   const P = (u, side) => { const fl = Math.sin(t * (0.25 + sp * 0.2) - u * 5 + side) * (1.5 + u * 5 * (0.4 + sp)); const wdt = (5 + u * 12) * side; return [sh[0] + dx * L * u + nx * (wdt + fl), sh[1] + dy * L * u + ny * (wdt + fl)]; };
   const g = ctx.createLinearGradient(sh[0], sh[1], sh[0] + dx * L, sh[1] + dy * L); g.addColorStop(0, '#8a46d0'); g.addColorStop(1, '#341258');
-  ctx.fillStyle = g; ctx.strokeStyle = '#120a1c'; ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+  ctx.fillStyle = g; ctx.strokeStyle = '#120a1c'; ctx.lineWidth = 0.75; ctx.lineJoin = 'round';
   ctx.beginPath(); let p = P(0, -1); ctx.moveTo(p[0], p[1]);
   for (let k = 1; k <= 8; k++) { p = P(k / 8, -1); ctx.lineTo(p[0], p[1]); }
   for (let k = 0; k <= 6; k++) { const u = k / 6, a1 = P(1, -1 + u * 2), j = k % 2 ? 0 : 5; ctx.lineTo(a1[0] - dx * j, a1[1] - dy * j); }   // ragged hem
   for (let k = 8; k >= 0; k--) { p = P(k / 8, 1); ctx.lineTo(p[0], p[1]); }
   ctx.closePath(); ctx.fill(); ctx.stroke();
-  ctx.strokeStyle = 'rgba(20,8,30,0.5)'; ctx.lineWidth = 1; for (const sd of [-0.4, 0.3]) { ctx.beginPath(); const q0 = P(0.35, sd), q1 = P(0.95, sd); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(20,8,30,0.5)'; ctx.lineWidth = 0.7; for (const sd of [-0.4, 0.3]) { ctx.beginPath(); const q0 = P(0.35, sd), q1 = P(0.95, sd); ctx.moveTo(q0[0], q0[1]); ctx.lineTo(q1[0], q1[1]); ctx.stroke(); }
 }
 
 function drawHead(rider, v, t) {
@@ -167,7 +167,7 @@ function drawHead(rider, v, t) {
   if (rider.head === 'amelia' || rider.head === 'tommy' || rider.head === 'bunny') { drawCritterHead(rider.head, v, t, scared, hype); return; }
   if (rider.head === 'maniac') { drawManiacHead(v, t, scared, hype); return; }
   if (rider.head === 'cube') {
-    ctx.fillStyle = metal; ctx.fillRect(-10, -10, 20, 18); ctx.strokeStyle = edge; ctx.lineWidth = 1.1; ctx.strokeRect(-10, -10, 20, 18);
+    ctx.fillStyle = metal; ctx.fillRect(-10, -10, 20, 18); ctx.strokeStyle = edge; ctx.lineWidth = 0.75; ctx.strokeRect(-10, -10, 20, 18);
     ctx.fillStyle = '#4fc3f7'; ctx.beginPath(); ctx.moveTo(1, -6); ctx.lineTo(11, -6); ctx.lineTo(11, 1); ctx.lineTo(4, 1); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#80d8ff'; ctx.beginPath(); ctx.moveTo(-3, -10); ctx.lineTo(0, -16); ctx.lineTo(3, -10); ctx.closePath(); ctx.fill();
     ctx.fillStyle = neon; ctx.shadowColor = neon; ctx.shadowBlur = 6;
@@ -175,10 +175,10 @@ function drawHead(rider, v, t) {
     ctx.shadowBlur = 0;
     return;
   }
-  rr(-10, -9, 21, 17, 5); ctx.fillStyle = metal; ctx.fill(); ctx.strokeStyle = edge; ctx.lineWidth = 1.1; ctx.stroke();
+  rr(-10, -9, 21, 17, 5); ctx.fillStyle = metal; ctx.fill(); ctx.strokeStyle = edge; ctx.lineWidth = 0.75; ctx.stroke();
   ctx.fillStyle = '#90a4ae'; ctx.fillRect(-10, 2, 21, 3);
   if (rider.head === 'hound') {
-    ctx.fillStyle = '#90a4ae'; ctx.strokeStyle = edge; ctx.lineWidth = 0.7;
+    ctx.fillStyle = '#90a4ae'; ctx.strokeStyle = edge; ctx.lineWidth = 0.6;
     const flop = v.air ? -3 : Math.min(4, v.speed * 0.4);   // ears blow back with speed
     [[-8, -8, -11 - flop, -21, -2, -9], [0, -9, 2 - flop, -22, 8, -8]].forEach(([a, b, c, d, e, f]) => { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.lineTo(e, f); ctx.closePath(); ctx.fill(); ctx.stroke(); });
     ctx.fillStyle = '#90a4ae'; ctx.fillRect(10, -2, 6, 6); ctx.fillStyle = edge; ctx.beginPath(); ctx.arc(15, -1, 1.4, 0, 7); ctx.fill();
@@ -188,7 +188,7 @@ function drawHead(rider, v, t) {
     const bob = Math.sin(t * 0.3) * (v.speed > 1 ? 1.5 : 0.3);
     ctx.beginPath(); ctx.arc(-1 - v.speed * 0.3, -20 + bob, 4, 0, 7); ctx.fill();
   } else {
-    ctx.strokeStyle = edge; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-5, -9); ctx.lineTo(-9 - v.speed * 0.5, -17); ctx.stroke();
+    ctx.strokeStyle = edge; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(-5, -9); ctx.lineTo(-9 - v.speed * 0.5, -17); ctx.stroke();
     ctx.fillStyle = neon; ctx.beginPath(); ctx.arc(-9 - v.speed * 0.5, -17, 2, 0, 7); ctx.fill();
   }
   rr(0, -5, 10, 8, 2); ctx.fillStyle = '#0b1a22'; ctx.fill();
@@ -480,7 +480,7 @@ function drawDebrisIn(debris, rider) {
     else if (d.kind === 'pack') { ctx.translate(6, 0); drawKoonPack(0, false); }
     else if (d.kind === 'ball' && !rider.fur) { ctx.translate(0, -8); Bodies.ball(rider); drawHead(rider, { a: 0, air: false, airF: 0, gas: 0, speed: 0 }, 0); }
     else if (d.kind !== 'head' && d.kind !== 'bolt' && Bodies.has(rider) && !rider.fur && d.kind !== 'ball') Bodies.piece(rider, d.kind, 0);
-    else if (d.kind === 'ball') { const F = rider.fur; ctx.translate(0, -8); ctx.fillStyle = F.near; ctx.strokeStyle = F.edge; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(-3, 3, 14, 0, 7); ctx.fill(); ctx.stroke(); ctx.lineCap = 'butt'; for (const [w, c] of [[11, F.edge], [8, F.near]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(-3, 3, 13, 0.5, 3.4); ctx.stroke(); } ctx.strokeStyle = F.stripe; ctx.lineWidth = 8; for (const q of [0.9, 1.6, 2.3]) { ctx.beginPath(); ctx.arc(-3, 3, 13, q, q + 0.32); ctx.stroke(); } ctx.fillStyle = F.paw; for (const [x, y] of [[9, 10], [2, 16]]) { ctx.beginPath(); ctx.arc(x, y, 3.6, 0, 7); ctx.fill(); }
+    else if (d.kind === 'ball') { const F = rider.fur; ctx.translate(0, -8); ctx.fillStyle = F.near; ctx.strokeStyle = F.edge; ctx.lineWidth = 0.75; ctx.beginPath(); ctx.arc(-3, 3, 14, 0, 7); ctx.fill(); ctx.stroke(); ctx.lineCap = 'butt'; for (const [w, c] of [[11, F.edge], [8, F.near]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(-3, 3, 13, 0.5, 3.4); ctx.stroke(); } ctx.strokeStyle = F.stripe; ctx.lineWidth = 8; for (const q of [0.9, 1.6, 2.3]) { ctx.beginPath(); ctx.arc(-3, 3, 13, q, q + 0.32); ctx.stroke(); } ctx.fillStyle = F.paw; for (const [x, y] of [[9, 10], [2, 16]]) { ctx.beginPath(); ctx.arc(x, y, 3.6, 0, 7); ctx.fill(); }
       drawHead(rider, { a: 0, air: false, airF: 0, gas: 0, speed: 0 }, 0); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; }
     else if (d.kind === 'head') {
       drawHead(rider, { a: 0, air: false, airF: 0, gas: 0, speed: 0 }, 0);
