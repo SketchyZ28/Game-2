@@ -67,7 +67,7 @@ function makeTrackBuilder() {
     // a ski-jump lander shaped to the flight: (vx, vy) = take-off speed in px per frame (up = negative), hang = frames in the air.
     // It traces the fall with the game's own gravity and wind drag, stays a little under you (clear at the top, closing to 0),
     // meets you at the landing point, then curves out to flat over outLen.
-    lander(vx, vy, hang, clear = 160, outLen = 900, t = 'snow', oy = 0, ox = 0, lift = 0, floor = 0) {   // (floor: the ground never comes up higher than this far below the lip)   // (lift: an updraft over the flight cancels this share of gravity)   // (oy, ox: take-off this far above / behind the edge, for the plane)
+    lander(vx, vy, hang, clear = 160, outLen = 900, t = 'snow', oy = 0, ox = 0, lift = 0, floor = 0, steep = 0) {   // (steep: how steep it is where you touch down, in degrees. 0 = the same as your fall, which is the softest)   // (floor: the ground never comes up higher than this far below the lip)   // (lift: an updraft over the flight cancels this share of gravity)   // (oy, ox: take-off this far above / behind the edge, for the plane)
       const G2 = 0.105 * (M.grav || 1) * (1 - lift), VT = (M.vterm || 34) / 2, x0 = x, y0 = y, path = [];
       (M.lips = M.lips || []).push(x0);
       let px = -ox, py = -oy, sx = vx / 2, sy = vy / 2;
@@ -80,9 +80,11 @@ function makeTrackBuilder() {
         }
       }
       const RIDE = 34;   // the bike's middle rides about this far above the snow
+      const [fx, fy] = path[hang], own = (fy - path[hang - 1][1]) / (fx - path[hang - 1][0]), tan = steep ? Math.tan(steep * Math.PI / 180) : own, face = a => steep ? y0 + fy + RIDE - tan * (fx - a) : -1e9;   // a face at that angle through the touchdown point, never up in your way
+      (M.landDeg = M.landDeg || []).push(Math.atan(tan) * 180 / Math.PI);
       push(x0 + 2, y0 + (floor || Math.max(40, clear + RIDE - oy)), 'cliff');   // the edge falls away under the lip
-      for (let k = 4; k <= hang; k += 3) { if (path[k][0] < 6) continue; const [a, b2] = path[k], [pa, pb] = path[k - 1], dip = 47 * Math.sin(Math.atan2(b2 - pb, a - pa)), c = clear * Math.pow(1 - k / hang, 2); push(x0 + a, Math.max(y0 + b2 + RIDE + Math.max(0, dip) * (1 - k / hang) + c, floor ? y0 + floor : -1e9), t); }
-      const [ex, ey] = path[hang], [qx, qy] = path[hang - 1], sl = (ey - qy) / (ex - qx);
+      for (let k = 4; k <= hang; k += 3) { if (path[k][0] < 6) continue; const [a, b2] = path[k], [pa, pb] = path[k - 1], dip = 47 * Math.sin(Math.atan2(b2 - pb, a - pa)), c = clear * Math.pow(1 - k / hang, 2); push(x0 + a, Math.max(y0 + b2 + RIDE + Math.max(0, dip) * (1 - k / hang) + c, floor ? y0 + floor : -1e9, face(a)), t); }
+      const [ex, ey] = path[hang], sl = tan;
       if (lift) M.lift.push({ x1: x0 - 30, x2: x0 + ex + 40, k: lift, top: y0 - 1400, bot: y0 + ey + 40 });
       const bx = x0 + ex, by = y0 + ey + RIDE, n = Math.max(4, Math.round(outLen / 24));
       for (let i = 1; i <= n; i++) { const u = outLen * i / n; push(bx + u, by + sl * u - sl * u * u / (2 * outLen), t); }

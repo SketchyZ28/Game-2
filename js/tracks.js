@@ -495,6 +495,7 @@ function buildWidowmaker() {
   const b = makeTrackBuilder();
   const steps = (n, run, rise, step) => { for (let i = 0; i < n; i++) b.straight(run, -rise, 'dirt').straight(20, -step, 'rock'); return b; };          // climb, rock step, climb, rock step...
   const kicks = (n, run, rise, h) => { for (let i = 0; i < n; i++) b.straight(run, -rise, 'dirt').ramp(72, -h, 'dirt').flat(270, i % 2 ? 'grass' : 'dirt'); return b; };   // a kicker at the top of each pitch, onto a shelf
+  const down = (len, dy, t = 'grass') => b.flat(200, 'grass').slope(len, dy, t).flat(240, 'dirt');
   b.flat(480, 'road').sign('WIDOWMAKER', 'KEEP IT DOWN ➜').slope(200, -30, 'dirt').flat(160, 'dirt');
   steps(4, 170, 62, 18); down(620, 270); b.cp();                                                            // hill one: small steps
   kicks(3, 270, 130, 52); down(700, 380); b.cp();                                                           // hill two: shelves
