@@ -378,7 +378,7 @@ function drawRigIn(v, rider, bike, t, opts) {
     const brk = clamp(v.brake || 0, 0, 1), pedalPiv = [-3 * sx, -11 * sy], pedalTip = [pedalPiv[0] + 9 * Math.cos(0.15 + brk * 0.45), pedalPiv[1] + 9 * Math.sin(0.15 + brk * 0.45)];
     const nearFoot = [pedalTip[0] - 2, pedalTip[1] - 2];
     const k2 = ik(hip[0], hip[1], peg[0] + 2, peg[1], 16, 17, -1); if (FR) koonLimb('leg', hip, k2, [peg[0] + 1, peg[1] - 3], true, 0); else if (BD) Bodies.limb(rider, true, hip, k2, [peg[0] + 1, peg[1] - 3], false); else { capsule(hip[0], hip[1], k2[0], k2[1], 6, C.far, C.edge); capsule(k2[0], k2[1], peg[0] + 2, peg[1], 5, C.far, C.edge); }
-    const shA = BD ? [sh[0] + (hip[0] - sh[0]) * 0.15, sh[1] + (hip[1] - sh[1]) * 0.15] : sh;   // these arms join a little lower than a robot's
+    const shA = BD ? [sh[0] + (hip[0] - sh[0]) * 0.24, sh[1] + (hip[1] - sh[1]) * 0.24] : sh;   // these arms join a little lower than a robot's
     const e2 = ik(shA[0], shA[1], grip[0] - 2, grip[1], 15, 15, 1); if (FR) koonLimb('arm', sh, e2, [grip[0] - 2, grip[1]], true); else if (BD) Bodies.limb(rider, false, shA, e2, [grip[0] - 2, grip[1]], false); else { capsule(sh[0], sh[1], e2[0], e2[1], 5, C.far, C.edge); capsule(e2[0], e2[1], grip[0] - 2, grip[1], 4.5, C.far, C.edge); }
     if (rider.cape && !opts.ghost) drawCape(sh, v, t, a);
     if (FR) { drawKoonTail(hip, v, t, a, FR); const lx = -47 * sx, ly = -37 * sy; if (!opts.ghost) drawKoonLantern(lx, ly, t, -a + Math.min(1.1, (v.speed || 0) * 0.1) + Math.sin(t * 0.17) * 0.16); }
@@ -411,7 +411,8 @@ function drawRigIn(v, rider, bike, t, opts) {
     const tdx = sh[0] - hip[0], tdy = sh[1] - hip[1], tdl = Math.hypot(tdx, tdy) || 1;
     const hu = clamp(((v.up || 0) - 0.15) / 0.35, 0, 1);   // in a wheelie the head sits on top of the (world-upright) torso
     const hd = [sh[0] + (4 + L * 4) * (1 - hu) + tdx / tdl * 13 * hu, sh[1] - 13 * (1 - hu) + tdy / tdl * 13 * hu];
-    capsule(sh[0], sh[1], hd[0] - 1, hd[1] + 6, 4, C.neck, C.edge);
+    if (BD) { const up = Bodies.collar(rider) ? 2 : 0; hd[0] += tdx / tdl * up; hd[1] += tdy / tdl * up; Bodies.neckwear(rider, sh, hd, t); }   // (a touch more neck, so the collar shows)
+    else capsule(sh[0], sh[1], hd[0] - 1, hd[1] + 6, 4, C.neck, C.edge);
     ctx.save(); ctx.translate(hd[0], hd[1]); ctx.rotate(L * 0.15 - (v.air ? 0.08 : 0));
     drawHead(rider, v, t);
     ctx.restore();
