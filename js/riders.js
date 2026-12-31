@@ -121,17 +121,22 @@ function drawManiacHead(v, t, scared, hype) {
   // aura
   const au = ctx.createRadialGradient(0, -6, 4, 0, -6, 26); au.addColorStop(0, 'rgba(90,170,255,0.35)'); au.addColorStop(1, 'rgba(90,170,255,0)');
   ctx.fillStyle = au; ctx.beginPath(); ctx.arc(0, -6, 26 + Math.sin(t * 0.2) * 2, 0, 7); ctx.fill();
-  // flame hair: tapered tendrils rising off the top, licking and streaming back with speed
-  for (let i = 0; i < 7; i++) {
-    const bx = -5.7 + i * 1.9, by = -7.4 + Math.abs(i - 3) * 0.7, len = 16 + (i % 3) * 5 + (i === 4 ? 6 : 0);
-    const g = ctx.createLinearGradient(bx, by, bx - back * len * 0.8, by - len); g.addColorStop(0, '#1c4fc0'); g.addColorStop(0.6, '#2f7fe0'); g.addColorStop(1, '#8fd0ff');
-    ctx.strokeStyle = g; let px = bx, py = by;
-    for (let k = 1; k <= 9; k++) {
-      const u = k / 9, wig = Math.sin(t * 0.18 + i * 1.3 + u * 4) * (1.4 + u * 4.4);
-      const nx = bx + (i - 3) * u * 1.2 - back * len * 0.8 * u + wig * (1 - back * 0.4), ny = by - len * u * (1 - back * 0.35) + back * u * 3;
-      ctx.lineWidth = 7.4 * Math.pow(1 - u, 1.35) + 0.8;   // fat at the root, a fine point at the tip
-      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(nx, ny); ctx.stroke(); px = nx; py = ny;
+  // hair of blue napalm: fat sticky gobs of fire roll up off his head, licking to a point as they burn out. Each colour is a size smaller
+  // than the one before it, so it goes from deep blue at the edge to white hot at the root. It streams back with speed
+  { const gobs = [], fx = -back * 1.05, fy = -(1 - back * 0.42), fl = Math.hypot(fx, fy), dx = fx / fl, dy = fy / fl;
+    for (let i = 0; i < 26; i++) {
+      const lane = (i * 5) % 7 - 3, u = (t * (0.016 + (i % 4) * 0.0022) + i * 0.381) % 1, L = (23 + (i % 3) * 5 - Math.abs(lane) * 2.6) * (1 + back * 0.25), sw = Math.sin(t * 0.13 + i * 2.1 + u * 5) * (0.5 + u * 3.6);
+      const r = (5.6 - Math.abs(lane) * 0.42) * Math.pow(1 - u, 0.72) * Math.min(1, 0.55 + u * 3);
+      gobs.push([lane * 1.75 * (1 + u * 0.25) + fx * L * u - dy * sw, -6.6 + Math.abs(lane) * 0.7 + fy * L * u + dx * sw, r, u, i]);
     }
+    const layer = (k, col, most, lift) => {   // one colour: every gob is a drop, round behind and pointed where it's going
+      ctx.fillStyle = col; ctx.beginPath();
+      for (const [x, y, r0, u, i] of gobs) { if (u > most) continue; const r = r0 * k * (1 - u / most * (most < 1 ? 0.7 : 0)), px = x - dx * r0 * lift, py = y - dy * r0 * lift, tip = r * (1.9 + u * 1.7), b = Math.sin(t * 0.21 + i) * r * 0.5; if (r < 0.25) continue;
+        ctx.moveTo(px - dy * r, py + dx * r); ctx.quadraticCurveTo(px - dy * r + dx * r * 1.1, py + dx * r + dy * r * 1.1, px + dx * tip - dy * b, py + dy * tip + dx * b); ctx.quadraticCurveTo(px + dy * r + dx * r * 1.1, py - dx * r + dy * r * 1.1, px + dy * r, py - dx * r); ctx.arc(px, py, r, Math.atan2(-dx, dy), Math.atan2(dx, -dy), true); }
+      ctx.fill();
+    };
+    layer(1.16, '#12349c', 1, 0); layer(0.92, '#2468e4', 1, 0.1); layer(0.66, '#4fb0ff', 0.9, 0.2); layer(0.46, '#c4efff', 0.7, 0.32); layer(0.3, '#ffffff', 0.46, 0.4);
+    for (let i = 0; i < 6; i++) { const u = (t * 0.02 + i * 0.29) % 1, L = 26 + (i % 3) * 7, q = Math.sin(t * 0.1 + i * 3) * (3 + u * 5) + (i - 2.5) * 1.8; ctx.fillStyle = u < 0.6 ? '#9adcff' : '#3f8cf0'; ctx.beginPath(); ctx.arc(fx * L * (0.45 + u) - dy * q, -8 + fy * L * (0.45 + u) + dx * q, 0.7 * (1 - u) + 0.15, 0, 7); ctx.fill(); }   // spat-off embers
   }
   // helmet
   const hg = ctx.createRadialGradient(-2, -4, 2, 0, 0, 12); hg.addColorStop(0, '#454a5c'); hg.addColorStop(1, '#22242e');
@@ -140,6 +145,8 @@ function drawManiacHead(v, t, scared, hype) {
   ctx.fillStyle = '#111'; for (const [dx, dy, rd] of [[-2.2, -7.6, 0.8], [0, -8, 0.8], [2.2, -7.6, 0.8], [-1.2, -6, 0.55], [1.2, -6, 0.55], [0, -4.8, 0.45]]) { ctx.beginPath(); ctx.arc(dx, dy, rd, 0, 7); ctx.fill(); }
   // gold wavy crown band over the top
   ctx.strokeStyle = '#f2c12e'; ctx.lineWidth = 1.3; ctx.beginPath(); for (let k = 0; k <= 12; k++) { const a = Math.PI * (1 + k / 12), x = Math.cos(a) * 9.6, y = -3 + Math.sin(a) * 8.6 + (k % 2 ? -0.7 : 0.4); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+  // a little of it sticks and burns along the rim
+  for (let i = 0; i < 3; i++) { const a = Math.PI * [1.2, 1.44, 1.83][i], fx = Math.cos(a) * 9.4, fy = -3.4 + Math.sin(a) * 8.6, h = [3.4, 2.2, 2.8][i] + Math.sin(t * 0.23 + i * 1.9) * 1.5; for (const [k, c] of [[1, '#2468e4'], [0.55, '#9adcff']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(fx - 1.5 * k, fy); ctx.quadraticCurveTo(fx - 1.2 * k - back, fy - h * 0.6 * k, fx - back * 2.4 * k + Math.sin(t * 0.17 + i) * 0.7, fy - h * k * 1.5); ctx.quadraticCurveTo(fx + 1.6 * k, fy - h * 0.5 * k, fx + 1.5 * k, fy); ctx.quadraticCurveTo(fx, fy + 1.1 * k, fx - 1.5 * k, fy); ctx.fill(); } }
   // the teal visor slits (wider and brighter when it's hype or scary)
   const glow = 0.75 + 0.25 * Math.sin(t * 0.15) + (hype || scared ? 0.3 : 0);
   ctx.fillStyle = '#2ee0d0'; ctx.shadowColor = '#2ee0d0'; ctx.shadowBlur = 6 * glow;
