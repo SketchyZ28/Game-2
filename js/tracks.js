@@ -372,6 +372,43 @@ function buildMoonBase() {
   const tr = b.finish(900, 'moon'); tr.M.grav = 0.4; return tr;
 }
 
+// Dark Side's jumps: take-off speeds (px per frame) measured with a full-gas test rider, hang in frames (60 = 1 s)
+const DARK = [{ vx: 10.05, vy: -5.85, hang: 130 }, { vx: 10.5, vy: -5.2, hang: 190 }, { vx: 10, vy: -5.5, hang: 270 }, { vx: 16.5, vy: -5.86, hang: 260 }];
+function buildDarkSide() {
+  // the other side of the moon, with even less gravity: long floats into craters, whoops, ice that never sees the sun, and a portal from the deepest
+  // crater up to the highest rim for one giant leap. Ledges and flat landings near the end, so long travel and a long swingarm pay off
+  const b = makeTrackBuilder(), J = (n, len, h, clear, out, deg = 0, t = 'moon') => { b.ramp(len, -h, t); const k = DARK[n]; b.lander(k.vx, k.vy, k.hang, clear, out, 'moon', 0, 0, 0, 0, deg); };
+  b.grav(0.3).vterm(26);
+  b.flat(480, 'road').sign('DARK SIDE', 'LIGHTS ON ➜').flat(360, 'moon').hills(600, 24, 2, 'moon').flat(200, 'moon');
+  J(0, 230, 95, 90, 900); b.flat(220, 'moon'); b.cp();                                                                 // over the rim
+  b.hills(1500, 24, 9, 'moon').flat(260, 'moon');                                                                       // whoops: in this gravity you skip across the tops
+  b.slope(700, -250, 'moon').flat(120, 'rock'); J(1, 240, 100, 110, 1000); b.flat(200, 'moon'); b.cp();
+  b.sign('SHADOW CRATER', 'THE ICE IS OLD ➜').flat(120, 'moon').flat(420, 'ice').slope(900, 330, 'ice').flat(360, 'ice').flat(200, 'moon');
+  b.slope(1500, 760, 'moon').flat(300, 'moon');                                                                         // down to the very bottom
+  b.portal(3000); b.flat(460, 'moon').cp(9).flat(60, 'moon').sign('ONE GIANT LEAP', 'DO NOT LOOK DOWN ➜').flat(120, 'moon');
+  b.slope(1300, 620, 'moon').flat(80, 'moon'); J(2, 460, 135, 190, 2600, 54); b.flat(300, 'moon'); b.cp();                       // the leap: about four seconds up there
+  b.flat(200, 'moon'); for (const h of [150, 190, 230]) b.drop(h, 'rock').flat(560, 'rock');                             // giant steps down
+  b.flat(120, 'moon'); b.cp(); b.bumps(420, 'rock').flat(180, 'moon').slope(620, -230, 'moon').flat(100, 'rock'); J(3, 250, 105, 120, 1100);
+  b.flat(200, 'moon').hills(800, 26, 5, 'moon').flat(240, 'moon');
+  const T = b.finish(900, 'moon'); T.M.skies = [[-1e9, 'moon'], [T.M.portals[0].x + 1600, 'synth']]; return T;
+}
+// Moonshot's jumps, measured the same way: two on Earth, two on the moon, one back home
+const SHOT = [{ vx: 10.43, vy: -5.55, hang: 80 }, { vx: 17.08, vy: -10.15, hang: 95 }, { vx: 17.03, vy: -11.23, hang: 170 }, { vx: 7.27, vy: -7.21, hang: 230 }, { vx: 13.32, vy: -7.51, hang: 100 }];
+function buildMoonshot() {
+  // night on Earth with the moon in the sky. Climb the mountain, take the portal, and you're ON the moon with the Earth in the sky and hardly any gravity.
+  // Then a second portal drops you back home in time for sunrise
+  const b = makeTrackBuilder(), J = (n, len, h, clear, out, t, deg = 0) => { b.ramp(len, -h, t); const k = SHOT[n]; b.lander(k.vx, k.vy, k.hang, clear, out, t, 0, 0, 0, 0, deg); };
+  b.world('tropic', 1);
+  b.flat(480, 'road').sign('MOONSHOT', 'NEXT STOP: UP THERE ➜').flat(300, 'dirt').hills(700, 20, 3, 'grass').flat(160, 'dirt').slope(900, 240, 'dirt').flat(260, 'dirt');
+  J(0, 240, 80, 60, 800, 'dirt'); b.flat(200, 'dirt').cp().flat(160, 'dirt').bridge(420).slope(900, -260, 'grass').flat(160, 'rock').log(16).flat(160, 'rock').slope(1200, 380, 'dirt').flat(300, 'dirt');
+  J(1, 260, 90, 70, 1000, 'dirt'); b.flat(200, 'dirt').cp().flat(100, 'dirt').slope(1100, -300, 'dirt').flat(200, 'rock').sign('LAUNCH SITE', 'KEEP GOING ➜').flat(320, 'road');
+  b.portal(1500); b.world('moon', 0.35); b.flat(460, 'moon').cp(9).flat(120, 'moon').sign('THE MOON', 'MIND YOUR HEAD ➜').flat(200, 'moon');
+  b.slope(1100, 200, 'moon').flat(320, 'moon'); J(2, 260, 90, 90, 1100, 'moon', 50); b.flat(220, 'moon').cp().hills(1300, 30, 5, 'moon').flat(200, 'moon').slope(600, -200, 'moon').flat(120, 'rock').slope(1500, 330, 'moon').flat(420, 'moon');
+  J(3, 340, 120, 130, 1600, 'moon', 50); b.flat(240, 'moon').cp().flat(160, 'moon').bumps(360, 'rock').flat(160, 'moon').hills(900, 36, 3, 'moon').sign('EARTH', 'HOME TIME ➜').flat(420, 'moon');
+  b.portal(1800); b.world('tropic', 1); b.flat(460, 'dirt').cp(9).flat(200, 'dirt').slope(1000, 300, 'grass').flat(300, 'dirt');
+  J(4, 260, 90, 80, 1100, 'dirt'); b.flat(200, 'dirt').cp().flat(200, 'dirt').hills(800, 24, 4, 'grass').flat(160, 'dirt').bridge(420).slope(1000, 380, 'grass').flat(300, 'dirt');
+  const T = b.finish(900, 'dirt'), W = T.M.worlds; T.M.skies = [[-1e9, 'snownight'], [W[1].x, 'moon'], [W[2].x, 'morning']]; T.M.bigMoon = true; return T;
+}
 function buildDropZone() {
   // out the back of the cargo plane: a whole mountain of drops that build speed into huge gaps,
   // each one caught by a long ski-jump lander shaped to the flight (see lander() in physics.js)
@@ -529,6 +566,26 @@ function buildFurnace() {
   b.cp(); b.slope(2600, 900, 'dirt').flat(400, 'dirt').hills(900, 14, 2, 'dirt').flat(200, 'dirt');
   return b.finish(900, 'dirt');
 }
+function buildPlunge() {
+  // four giant drops, then a portal in the cliff at the bottom throws you back out at the top to dive again. Made in the level editor (MY LEVEL 2),
+  // so the numbers are the editor's. Each drop takes you down through a layer of cloud into different weather (skies, below)
+  const b = makeTrackBuilder(), skies = [[-1e9, 'golden']], sky = (n, back) => skies.push([b.pos().x - back, n]);
+  const dive = (vx, vy, out, deg) => b.lander(vx, vy, 90, 130, out, 'dirt', 0, 0, 0, 0, deg), two = () => {   // drops two and three: also the second time round
+    b.gap(900, 660, 360, false); dive(34.53, 0.1, 3500, 47); b.cp().flat(660, 'dirt').slope(2800, 1120, 'dirt'); b.gap(900, 780, 480, false); dive(33.07, 0.31, 3500, 47);
+  };
+  b.flat(480, 'road').sign('THE PLUNGE', 'HOLD ON ➜').flat(280, 'dirt').slope(500, 120, 'dirt').ramp(200, -80, 'dirt').hills(1040, 26, 3, 'dirt', -400).flat(400, 'dirt');
+  b.gap(340, 560, 260, false); dive(10.72, 0.33, 1450, 73); sky('sunset', 500); b.flat(60, 'dirt').cp(30).flat(340, 'dirt');
+  const top = b.pos().y; two(); sky('storm', 2600); b.flat(120, 'dirt');
+  b.gap(900, 900, 600, false); dive(33.99, 11.66, 3500, 47); b.flat(420, 'dirt');
+  b.portal(b.pos().y - top); sky('snownight', 1400); b.flat(420, 'dirt').cp(34).flat(60, 'dirt');   // (a rolling restart, so you always have the speed for the jump)
+  two(); sky('morning', 1500); b.cp().flat(120, 'dirt').bridge(400).flat(80, 'dirt').sign('ROCK BOTTOM', 'MIND THE JUNK ➜').flat(60, 'dirt');
+  b.hills(2060, 26, 3, 'dirt', -380).hills(940, 26, 3, 'dirt', -340).bridge(400); b.gap(300, 480, 180, false); b.hills(900, 26, 3, 'dirt', -210).bridge(400);
+  for (let i = 0; i < 3; i++) b.flat(60, 'dirt').log(16).flat(60, 'dirt');
+  b.flat(60, 'dirt').cp().flat(60, 'dirt').stairs(4, 24, 60).stairs(4, 24, 60).bridge(400);
+  b.boulder(24).beam(260, 40, 100).stump(18).boulder(24).car(false).tires(1, 1).logpile(2, 90).stump(18).crate(50, 30).beam(260, 40, 100);
+  b.lander(13 * Math.cos(0.5), -13 * Math.sin(0.5), 90, 130, 900, 'dirt').drop(120, 'dirt').gap(330, 610, 310, false);
+  const T = b.finish(800, 'dirt'); T.M.skies = skies; return T;
+}
 function buildFrostbitePass() {
   // snow grips almost like dirt; the blue ice doesn't: no traction to climb, no brakes to stop
   const b = makeTrackBuilder();
@@ -598,6 +655,8 @@ const TRACKS = [
   { id: 'charm', name: 'CHARM CITY', sub: 'MEDIUM · HIGHWAY · FEDERAL HILL · THE HARBOR', theme: 'city', build: buildCharmCity, gold: 1830, silver: 2440, rev: 2 },
   { id: 'frost', name: 'FROSTBITE PASS', sub: 'MEDIUM · SNOW + SLIPPERY ICE', theme: 'snow', build: buildFrostbitePass, gold: 900, silver: 1200 },
   { id: 'moon', name: 'MOON BASE', sub: 'MEDIUM · LOW GRAVITY · BIG FLOATS', theme: 'moon', build: buildMoonBase, gold: 1380, silver: 1860 },
+  { id: 'dark', name: 'DARK SIDE', sub: 'HARD · THE MOON AGAIN, WITH LESS GRAVITY · ICE CRATER · PORTAL · ONE GIANT LEAP', theme: 'moon', build: buildDarkSide, gold: 2520, silver: 3240 },
+  { id: 'shot', name: 'MOONSHOT', sub: 'MEDIUM · RIDE TO THE MOON AND BACK · TWO PORTALS · TWO GRAVITIES', theme: 'tropic', build: buildMoonshot, gold: 2460, silver: 3180 },
   { id: 'drop', name: 'DROP ZONE', sub: 'HARD · OUT THE BACK OF A CARGO PLANE · HUGE AIR', theme: 'snow', build: buildDropZone, gold: 840, silver: 1020 },
   { id: 'skip', name: 'SKIPPING STONE', sub: 'HARD · HUGE JUMPS ONTO LAKES · SKIM, SKIP · 5 SECONDS OF AIR', theme: 'tropic', build: buildSkippingStone, gold: 1400, silver: 1700 },
   { id: 'gauntlet', name: 'THE GAUNTLET', sub: 'HARD · TRIALS · JUNKYARD · QUARRY · LOGS · CONSTRUCTION', theme: 'city', build: buildGauntlet, gold: 3000, silver: 3900 },
@@ -606,6 +665,7 @@ const TRACKS = [
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · FIVE GIANT JUMPS · 6 SECONDS IN THE CANYON', theme: 'sunset', build: buildBigAir, gold: 1800, silver: 2200 },
   { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · MOTOCROSS JUMPS', theme: 'sunset', build: buildCanyonDoubles, gold: 840, silver: 1140 },
   { id: 'mega', name: 'MEGA RAMP', sub: 'HARD · THE TOWER · QUARTER PIPES · MEGA GAPS', theme: 'sunset', build: buildMegaRamp, gold: 1440, silver: 1800, rev: 3 },
+  { id: 'plunge', name: 'THE PLUNGE', sub: 'HARD · GIANT DROPS THROUGH THE CLOUDS · A PORTAL BACK TO THE TOP · JUNK PILE', theme: 'tropic', build: buildPlunge, gold: 3300, silver: 4200 },
   { id: 'rattler', name: 'THE RATTLER', sub: 'HARD · DESERT WHOOPS · LEDGES · FLAT LANDINGS · BRING LONG TRAVEL', theme: 'sunset', build: buildRattler, gold: 1800, silver: 2400 },
   { id: 'widow', name: 'WIDOWMAKER', sub: 'HARD · HILL CLIMBS · ROCK STEPS · BRING A LONG SWINGARM', theme: 'tropic', build: buildWidowmaker, gold: 1920, silver: 2520 },
   { id: 'redline', name: 'REDLINE', sub: 'MEDIUM · NIGHT DRAG STRIP · SPEED TRAPS · ALL ABOUT TOP SPEED', theme: 'city', build: buildRedline, gold: 1800, silver: 2400 },

@@ -11,7 +11,7 @@ const PIECES = {
   flat:    { name: 'FLAT',        key: '1', p: { len: [400, 40, 3000, 20] }, t: 'dirt' },
   slope:   { name: 'SLOPE',       key: '2', p: { len: [500, 80, 4000, 20], dy: [150, -1500, 2500, 10] }, t: 'dirt', hint: 'dy: + goes down, − climbs' },
   kicker:  { name: 'KICKER',      key: '3', p: { len: [200, 60, 700, 10], h: [80, 10, 260, 5] }, t: 'dirt' },
-  landing: { name: 'LANDING',     key: '4', p: { hang: [90, 30, 400, 5], clear: [130, 40, 400, 10], out: [900, 300, 3500, 50], lift: [0, 0, 0.85, 0.05], floor: [0, 0, 1500, 50], slope: [0, 10, 75, 5] }, t: 'dirt', hint: 'SLOPE: − gentler, + steeper, tap it: AUTO' },
+  landing: { name: 'LANDING',     key: '4', p: { hang: [90, 30, 400, 5], clear: [130, 40, 400, 10], out: [900, 300, 9000, 50], depth: [0, 0, 1e5, 50], lift: [0, 0, 0.85, 0.05], floor: [0, 0, 1500, 50], slope: [0, 5, 75, 5] }, t: 'dirt', hint: 'SLOPE and LENGTH keep the DEPTH the same' },
   rollers: { name: 'ROLLERS',     key: '5', p: { len: [600, 120, 3000, 20], dy: [0, -1500, 1500, 10], h: [26, 6, 120, 2], n: [3, 1, 12, 1] }, t: 'grass', hint: 'drag the handle up/down to run them up or down a hill' },
   gap:     { name: 'GAP',         key: '6', p: { w: [240, 60, 900, 10], fall: [60, -150, 600, 10] }, hint: 'fall: how much lower the far side is' },
   drop:    { name: 'CLIFF DROP',  key: '7', p: { h: [120, 20, 600, 10] }, t: 'rock' },
@@ -40,7 +40,7 @@ const ED_SKY_WX = {
   rain: { sky: 'rain', tint: 'rgba(55,65,80,0.24)', rain: 0.55 }, storm: { sky: 'storm', tint: 'rgba(22,26,44,0.36)', rain: 0.9, bolts: 0.006 },
   snownight: { sky: 'snownight', tint: 'rgba(25,40,90,0.42)' }
 };
-const pieceDefaults = type => { const d = PIECES[type], o = { type }; for (const k in d.p) o[k] = d.p[k][0]; if (d.t) o.t = d.t; if (d.text) o.text = 'YOUR TEXT'; return o; };
+const pieceDefaults = type => { const d = PIECES[type], o = { type }; for (const k in d.p) if (k !== 'depth') o[k] = d.p[k][0]; if (d.t) o.t = d.t; if (d.text) o.text = 'YOUR TEXT'; return o; };
 
 // ---- levels: saved in MY LEVELS ----
 const myLevels = () => Store.get('mylevels', []);
@@ -68,7 +68,7 @@ function buildLevel(L, spans) {
         // until AUTO LANDINGS measures it, guess the take-off from the piece before (a kicker's angle at a medium speed)
         const prev = L.pieces[i - 1], ang = prev && prev.type === 'kicker' ? Math.atan(2 * prev.h / prev.len) : 0.5;
         const vx = p.vx || 13 * Math.cos(ang), vy = p.vy ?? -13 * Math.sin(ang);
-        b.lander(vx, vy, p.hang, p.clear, p.out, t, 0, 0, p.lift || 0, p.floor || 0, p.slope ? clamp(+p.slope || 0, 10, 75) : 0); break;
+        b.lander(vx, vy, p.hang, p.clear, p.out, t, 0, 0, p.lift || 0, p.floor || 0, p.slope ? clamp(+p.slope || 0, 5, 75) : 0); break;
       }
       case 'rollers': b.hills(p.len, p.h, p.n, t, p.dy || 0); break;
       case 'gap': b.gap(p.w, 300 + Math.max(0, p.fall), p.fall, false); break;
@@ -164,12 +164,24 @@ function edMove(d) { const i = ED.sel, j = i + d, P = ED.L.pieces; if (j < 0 || 
 function edUndo(redo) { const from = redo ? ED.redo : ED.undo, to = redo ? ED.undo : ED.redo; if (!from.length) return; to.push(JSON.stringify(ED.L.pieces)); ED.L.pieces = JSON.parse(from.pop()); ED.sel = Math.min(ED.sel, ED.L.pieces.length - 1); edChanged(redo ? 'REDO' : 'UNDO'); }
 function edParam(k, dir, big) {
   const p = ED.L.pieces[ED.sel]; if (!p) return; const d = PIECES[p.type].p[k]; if (!d) return;
-  edSnap(); if (k === 'slope' && !p.slope) p.slope = Math.round(edDeg() / 5) * 5;   // from AUTO: start at the angle it has now
+  if (p.type === 'landing' && ['slope', 'out', 'depth'].includes(k)) {
+    edSnap(); const n = dir * d[3] * (big ? 5 : 1), g = edDeg(), run = edRun(p);
+    if (k === 'slope') { const s = clamp(Math.round(g / 5) * 5 + n, 5, 75); edShape(p, 2 * run / tand(s), run); }   // same depth: gentler = longer
+    else if (k === 'out') edShape(p, p.out + n, run);                                                               // same depth: longer = gentler
+    else edShape(p, p.out + 2 * n / tand(g), run + n);                                                             // same slope: deeper = longer
+    edChanged(); return;
+  }
+  edSnap();
   p[k] = +Math.max(d[1], Math.min(d[2], (p[k] ?? d[0]) + dir * d[3] * (big ? 5 : 1))).toFixed(2); edChanged();
 }
+// a landing's far half drops `run` from where you touch down to the end of it: run = length x slope / 2. So there are three numbers and changing one moves
+// another. edShape sets the length and the drop, and the slope follows
+const tand = g => Math.tan(g * Math.PI / 180), edRun = p => p.out * tand(edDeg()) / 2;
+function edShape(p, out, run) { const d = PIECES.landing.p.out; p.out = Math.round(clamp(out, d[1], d[2])); p.slope = +clamp(Math.atan(2 * run / p.out) * 180 / Math.PI, 5, 75).toFixed(2); }
+const edDepth = () => { const s = ED.spans[ED.sel]; return s ? Math.round(s.y1 - s.y0) : 0; };   // from the lip down to the end of it
 // the angle the selected landing has right now, and back to the one that fits the jump
 function edDeg() { const n = ED.L.pieces.slice(0, ED.sel + 1).filter(q => q.type === 'landing').length - 1; return (M.landDeg || [])[n] || 0; }
-function edAuto() { const p = ED.L.pieces[ED.sel]; if (!p || !p.slope) return; edSnap(); delete p.slope; edChanged('SLOPE: AUTO'); }
+function edAuto() { const p = ED.L.pieces[ED.sel]; if (!p || !p.slope) return; edSnap(); const run = edRun(p), i = ED.sel; delete p.slope; edRebuild(false); ED.sel = i; p.out = Math.round(clamp(2 * run / tand(edDeg()), 300, 9000)); edChanged('SLOPE: AUTO'); }
 function edSurf(dir) { const p = ED.L.pieces[ED.sel]; if (!p || !PIECES[p.type].t) return; edSnap(); p.t = SURFS[(SURFS.indexOf(p.t) + dir + SURFS.length) % SURFS.length]; edChanged(); }
 function edTheme(dir) { const k = Object.keys(THEMES); ED.L.theme = k[(k.indexOf(ED.L.theme) + dir + k.length) % k.length]; edChanged('THEME: ' + ED.L.theme.toUpperCase()); }
 function edSky(dir) { const i = ED_SKIES.findIndex(s => s[0] === ED.L.sky); ED.L.sky = ED_SKIES[(Math.max(0, i) + dir + ED_SKIES.length) % ED_SKIES.length][0]; edChanged('SKY: ' + ED_SKIES.find(s => s[0] === ED.L.sky)[1]); }
@@ -198,7 +210,7 @@ function edMouseDown(e) {
   const mx = e.clientX, my = e.clientY; ED.mouse = { x: mx, y: my };
   for (const h of ED.hits) if (mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h) { h.fn(e); Sound.blip(640, 0.04); e.preventDefault(); return; }
   const hd = edHandle(), z = edZ();
-  if (hd && Math.hypot((hd.x - ED.cx) * z - mx, (hd.y - ED.cy) * z - my) < (ED.touch ? 34 : 16)) { edSnap(); ED.drag = { kind: 'handle', sx: mx, sy: my, p0: JSON.parse(JSON.stringify(ED.L.pieces[ED.sel])), deg: ED.L.pieces[ED.sel].type === 'landing' ? edDeg() : 0 }; return; }
+  if (hd && Math.hypot((hd.x - ED.cx) * z - mx, (hd.y - ED.cy) * z - my) < (ED.touch ? 34 : 16)) { edSnap(); ED.drag = { kind: 'handle', sx: mx, sy: my, p0: JSON.parse(JSON.stringify(ED.L.pieces[ED.sel])), run: ED.L.pieces[ED.sel].type === 'landing' ? edRun(ED.L.pieces[ED.sel]) : 0 }; return; }
   const w = edToWorld(mx, my), i = edPieceAt(w.x);
   ED.drag = { kind: 'pan', sx: mx, sy: my, cx: ED.cx, cy: ED.cy, moved: false, pick: i };
 }
@@ -214,12 +226,12 @@ function edMouseMove(e) {
   if (d.dy) p.dy = lim('dy', q.dy + dy);
   if (d.h && p.type !== 'rollers') p.h = lim('h', q.h + (p.type === 'kicker' ? -dy : dy));
   if (d.fall) p.fall = lim('fall', q.fall + dy);
-  if (p.type === 'landing') { p.out = lim('out', q.out + dx); const turn = (e.clientY - D.sy) / 5; if (q.slope || Math.abs(turn) > 5) p.slope = Math.max(10, Math.min(75, Math.round(D.deg + turn))); }   // drag the handle up for a gentler landing, down for a steeper one
+  if (p.type === 'landing') { const flat = Math.abs(e.clientY - D.sy) < 12; edShape(p, q.out + dx, Math.max(20, D.run + (flat ? 0 : dy))); }   // the end goes where you drag it, and the slope follows. Pull (nearly) straight sideways and the depth doesn't change at all
   if (d.r) p.r = lim('r', q.r - dy / 2);
   if (d.rows) { p.rows = lim('rows', q.rows - dy / 21); p.cols = lim('cols', q.cols + dx / 46); }
   if (p.type === 'logpile') p.n = lim('n', q.n - dy / 26);
   if (p.type === 'stairs') { p.run = lim('run', q.run + dx / q.n); p.rise = lim('rise', q.rise + dy / q.n); }
-  ED.dragMoved = true; edRebuild(false);
+  ED.dragMoved = true; edRebuild(false); if (p.type === 'landing') edMsg('SLOPE ' + Math.round(edDeg()) + '° · LENGTH ' + p.out + ' · DEPTH ' + edDepth());
 }
 function edMouseUp(e) {
   if (state !== 'editor' || !ED.drag) return;
@@ -347,9 +359,9 @@ function editorRender() {
     let y = py + 38;
     if (d.hint) { text(d.hint, px + 12, y + 8, 9, 'rgba(255,255,255,0.65)', 'left', false); y += 18; }
     for (const k of keys) {
-      const v = p[k] ?? d.p[k][0];
-      text(k.toUpperCase(), px + 12, y + 20, 11, '#cfd8dc', 'left');
-      edBtn(px + 96, y + 4, 28, 26, '−', e => edParam(k, -1, e.shiftKey)); if (k === 'slope') edBtn(px + 128, y + 4, 64, 26, p.slope ? p.slope + '°' : 'AUTO ' + Math.round(edDeg()) + '°', edAuto, { size: p.slope ? 13 : 10, col: p.slope ? '#76ff03' : '#e8f7ff' }); else text(String(v), px + 160, y + 22, 13, '#ffffff'); edBtn(px + 196, y + 4, 28, 26, '+', e => edParam(k, 1, e.shiftKey));
+      const v = k === 'depth' ? edDepth() : p[k] ?? d.p[k][0];
+      text(k === 'out' ? 'LENGTH' : k.toUpperCase(), px + 12, y + 20, 11, '#cfd8dc', 'left');
+      edBtn(px + 96, y + 4, 28, 26, '−', e => edParam(k, -1, e.shiftKey)); if (k === 'slope') edBtn(px + 128, y + 4, 64, 26, p.slope ? Math.round(p.slope) + '°' : 'AUTO ' + Math.round(edDeg()) + '°', edAuto, { size: p.slope ? 13 : 10, col: p.slope ? '#76ff03' : '#e8f7ff' }); else text(String(v), px + 160, y + 22, 13, '#ffffff'); edBtn(px + 196, y + 4, 28, 26, '+', e => edParam(k, 1, e.shiftKey));
       y += 32;
     }
     if (d.t) { text('SURFACE', px + 12, y + 20, 11, '#cfd8dc', 'left'); edBtn(px + 96, y + 4, 128, 26, '◀ ' + (p.t || '').toUpperCase() + ' ▶', e => edSurf(e.shiftKey ? -1 : 1), { size: 11 }); y += 34; }
@@ -363,7 +375,8 @@ function editorRender() {
       'KEYS: 1-9, 0, C add pieces · Del delete · , . move · [ ] surface · Tab next piece · Home / End',
       'T test ride from the start · R ride from the selected piece · L auto-shape landings · Ctrl+Z undo · Ctrl+S save · Esc exit',
       'Each piece is added after the selected one. Landings fit the jump before them: press L after changing a jump.',
-      'LANDING SLOPE: − is gentler, + is steeper, or drag its yellow handle up and down. Tap the number to go back to AUTO.'];
+      'LANDINGS: drag the yellow handle anywhere and the slope follows. Pull it straight out for a longer, gentler landing with the same depth.',
+      'Or use the buttons: SLOPE and LENGTH keep the depth, DEPTH keeps the slope. Tap the slope number to go back to AUTO.'];
     ctx.fillStyle = 'rgba(12,8,24,0.9)'; rr(10, 58, Math.min(W - 280, 760), 24 + lines.length * 20, 10); ctx.fill();
     lines.forEach((l, i) => text(l, 22, 80 + i * 20, 11, '#e8f7ff', 'left', false));
   } else text('H: HELP & KEYS', 14, 70, 10, 'rgba(255,255,255,0.55)', 'left');

@@ -18,14 +18,14 @@ const Shop = (() => {
   const INCH = 1.618;   // px in an inch (a full-size bike's 94 px wheelbase = 58 in)
   const G1 = 0.21;   // how much gravity changes a speed in one frame: a hit is measured in multiples of it
   const DEF = { id: 'bench', name: 'TEST TRACK', sub: 'WORKSHOP', theme: 'tropic', build: buildTestTrack, gold: 0, silver: 0 };
-  const LT = k => cur()[k] ? (k === 'fork' && (B().wb || 70) < 80 ? 'FULL-SIZE' : 'LONG TRAVEL') : 'STOCK', ARMS = [0, 2, 4, 6];
+  const LT = k => cur()[k] > 1 ? 'BAJA TRAVEL' : cur()[k] ? (k === 'fork' && (B().wb || 70) < 80 ? 'FULL-SIZE' : 'LONG TRAVEL') : 'STOCK', ARMS = [0, 2, 4, 6, 8, 10, 12];
   let all = Store.get('shop', {}), on = false, back = 0, cfg = 'mine', mixed = false, runs = {}, st = null, strip = false, from = 'shop', armed = '', padWas = false, hit = null, shown = {}, zoneAt = -1;
   const none = () => ({ fork: 0, shock: 0, arm: 0, rake: 0, filter: 0, exh: 0, cam: 0, turbo: 0, volt: 0, watt: 0, nos: 0 }), ENG = ['filter', 'exh', 'cam', 'turbo', 'volt', 'watt', 'nos'];
   const parts = id => Object.assign(none(), all[id]), B = () => BIKES[bikeIdx];
   const noChassis = p => !p.fork && !p.shock && !p.arm && !p.rake, noEngine = p => !ENG.some(k => p[k]), isStock = p => noChassis(p) && noEngine(p);
   // out on the tracks you only get what's yours
   const allow = () => on ? null : Garage.own();
-  const cur = (id = B().id) => { const p = parts(id), a = allow(); if (a) { for (const k of ['fork', 'shock', 'filter', 'exh', 'cam', 'turbo', 'nos']) if (!a[k]) p[k] = 0; p.arm = Math.min(p.arm, a.arm); if (!a.rake) p.rake = 0; p.volt = Math.min(p.volt, a.volt); p.watt = Math.min(p.watt, a.watt); } return p; };
+  const cur = (id = B().id) => { const p = parts(id), a = allow(); if (a) { for (const k of ['fork', 'shock', 'filter', 'exh', 'cam', 'turbo', 'nos']) p[k] = Math.min(p[k] || 0, a[k]); p.arm = Math.min(p.arm, a.arm); if (!a.rake) p.rake = 0; p.volt = Math.min(p.volt, a.volt); p.watt = Math.min(p.watt, a.watt); } return p; };
   let use = Store.get('useParts', false);
   const fitted = () => { if (on || !use || Race.riding) return null; const p = cur(); return isStock(p) ? null : p; };   // the parts on the bike for a normal solo ride, or null = stock
   const key = c => B().id + c + JSON.stringify(tuneOf(B().id)) + (c === 'mine' ? JSON.stringify(cur()) : '');
@@ -33,9 +33,9 @@ const Shop = (() => {
   // a bike with parts bolted on
   function rig(bike, p) {
     const b = tunedBike(bike); if (!noEngine(p)) { b.eng = { elec: bike.style === 'electric' }; for (const k of ENG) b.eng[k] = p[k] || 0; if (p.exh && !b.eng.elec) b.pipe = 'race'; } if (noChassis(p)) return b;
-    const small = (bike.wb || 70) < 80, F0 = small ? 10 : 21, R0 = small ? 9 : 22, F1 = small ? 20 : 27, R1 = small ? 18 : 28, K = small ? 1.05 : 1.25, C = small ? 1.1 : 1.35;   // (the mini gets a full-size bike's fork)
+    const small = (bike.wb || 70) < 80, F0 = small ? 10 : 21, R0 = small ? 9 : 22, F1 = p.fork > 1 ? small ? 27 : 35 : small ? 20 : 27, R1 = p.shock > 1 ? small ? 25 : 36 : small ? 18 : 28, k = v => (small ? 1.05 : 1.25) + (v > 1 ? 0.15 : 0), c = v => (small ? 1.1 : 1.35) + (v > 1 ? 0.15 : 0);   // (the mini gets a full-size bike's fork)
     if (p.fork) b.sus.travelF = F1; if (p.shock) b.sus.travelR = R1;
-    b.geo = { arm: p.arm * INCH, rake: p.rake, fork: p.fork ? 0.4 * (F1 - F0) : 0, shock: p.shock ? 0.4 * (R1 - R0) : 0, springF: p.fork ? K : 1, springR: p.shock ? K : 1, dampF: p.fork ? C : 1, dampR: p.shock ? C : 1 };
+    b.geo = { arm: p.arm * INCH, rake: p.rake, fork: p.fork ? 0.4 * (F1 - F0) : 0, shock: p.shock ? 0.4 * (R1 - R0) : 0, springF: p.fork ? k(p.fork) : 1, springR: p.shock ? k(p.shock) : 1, dampF: p.fork ? c(p.fork) : 1, dampR: p.shock ? c(p.shock) : 1 };
     return b;
   }
   const bike = (c = cfg) => c === 'stock' ? tunedBike(B()) : rig(B(), cur());
@@ -96,7 +96,7 @@ const Shop = (() => {
   const lock = (name, k, v = 1) => ({ label: () => buyLabel(k, v, `BUY ${name}: ${Garage.cost(k, v)} BOLTS`), ok: () => buyIt(k, v) });
   // the shop counter on each parts screen. In the workshop: whatever is fitted and isn't yours yet, cheapest first. Out on the tracks: the next step up
   function counter(keys) {
-    const next = () => on ? keys.filter(k => cur()[k] && Garage.cost(k, cur()[k])).map(k => [k, cur()[k]]).sort((a, b) => Garage.cost(...a) - Garage.cost(...b))[0] : keys.filter(k => ({ arm: 6, volt: 3, watt: 3 })[k] > Garage.has(k) && Garage.has(k)).map(k => [k, Garage.has(k) + (k === 'arm' ? 2 : 1)]).sort((a, b) => Garage.cost(...a) - Garage.cost(...b))[0];
+    const next = () => on ? keys.filter(k => cur()[k] && Garage.cost(k, cur()[k])).map(k => [k, cur()[k]]).sort((a, b) => Garage.cost(...a) - Garage.cost(...b))[0] : keys.filter(k => Garage.has(k) && Garage.next(k)).map(k => [k, Garage.next(k)]).sort((a, b) => Garage.cost(...a) - Garage.cost(...b))[0];
     if (!on && !next()) return [];
     return [{ label: () => { const n = next(); return n ? buyLabel(n[0], n[1], `BUY ${Garage.name(...n)}: ${Garage.cost(...n)} BOLTS`) : keys.some(k => cur()[k]) ? 'THESE ARE ALL YOURS ✓' : 'FIT A PART TO SEE ITS PRICE'; }, ok: () => { const n = next(); if (n) buyIt(...n); } }];
   }
@@ -104,31 +104,32 @@ const Shop = (() => {
   const pick = (k, list, d) => { const v = cur()[k], i = list.indexOf(v); set(k, list[(i + d + list.length) % list.length]); };
   const row = (label, fn) => ({ label, left: () => fn(-1), right: () => fn(1), ok: () => fn(1), halves: true });
   // the four part rows, shared by the workshop and the fitting screen. locked = still to be won in arcade
+  const upTo = (k, a) => Garage.P[k].map((_, i) => i).filter(v => !a || v <= a[k]);
   function partRows() {
     const a = allow();
     return [
-      a && !a.fork ? lock('FORK', 'fork') : row(() => 'FORK: ◀ ' + LT('fork') + ' ▶' + tag('fork'), d => pick('fork', [0, 1], d)),
-      a && !a.shock ? lock('REAR SHOCK', 'shock') : row(() => 'REAR SHOCK: ◀ ' + LT('shock') + ' ▶' + tag('shock'), d => pick('shock', [0, 1], d)),
+      a && !a.fork ? lock('FORK', 'fork') : row(() => 'FORK: ◀ ' + LT('fork') + ' ▶' + tag('fork'), d => pick('fork', upTo('fork', a), d)),
+      a && !a.shock ? lock('REAR SHOCK', 'shock') : row(() => 'REAR SHOCK: ◀ ' + LT('shock') + ' ▶' + tag('shock'), d => pick('shock', upTo('shock', a), d)),
       a && !a.arm ? lock('SWINGARM', 'arm', 2) : row(() => { const v = cur().arm; return 'SWINGARM: ◀ ' + (v ? '+' + (Dash.unit === 'MPH' ? v + ' in' : Math.round(v * 25.4) + ' mm') : 'STOCK') + ' ▶' + tag('arm'); }, d => pick('arm', ARMS.filter(v => !a || v <= a.arm), d)),
       a && !a.rake ? lock('RAKE', 'rake') : row(() => { const r = cur().rake; return 'RAKE: ◀ ' + (r ? Math.abs(r).toFixed(1) + '° ' + (r > 0 ? 'SLACKER' : 'STEEPER') : 'STOCK') + ' ▶' + tag('rake'); }, d => set('rake', clamp(cur().rake + d * 0.5, -3, 3)))
     ];
   }
   const elec = () => B().style === 'electric', yes = k => cur()[k] ? 'FITTED' : 'STOCK', flick = k => () => set(k, cur()[k] ? 0 : 1);
-  const VOLTS = ['36 V (STOCK)', '48 V', '72 V', '96 V'], WATTS = ['650 W (STOCK)', '1500 W', '3000 W', '5000 W'];
+  const VOLTS = ['36 V (STOCK)', '48 V', '72 V', '96 V', '120 V'], WATTS = ['650 W (STOCK)', '1500 W', '3000 W', '5000 W', '8000 W'];
   function engineRows() {
     const a = allow();
-    const one = (name, k) => a && !a[k] ? lock(name, k) : row(() => name + ': ◀ ' + yes(k) + ' ▶' + tag(k), flick(k)), upTo = n => [0, 1, 2, 3].filter(v => !a || v <= n);
+    const one = (name, k) => a && !a[k] ? lock(name, k) : row(() => name + ': ◀ ' + yes(k) + ' ▶' + tag(k), flick(k));
     return elec() ? [
-      a && !a.volt ? lock('48 V BATTERY', 'volt') : row(() => 'BATTERY: ◀ ' + VOLTS[cur().volt] + ' ▶' + tag('volt'), d => pick('volt', upTo(a && a.volt), d)),
-      a && !a.watt ? lock('1500 W MOTOR', 'watt') : row(() => 'MOTOR: ◀ ' + WATTS[cur().watt] + ' ▶' + tag('watt'), d => pick('watt', upTo(a && a.watt), d)),
+      a && !a.volt ? lock('48 V BATTERY', 'volt') : row(() => 'BATTERY: ◀ ' + VOLTS[cur().volt] + ' ▶' + tag('volt'), d => pick('volt', upTo('volt', a), d)),
+      a && !a.watt ? lock('1500 W MOTOR', 'watt') : row(() => 'MOTOR: ◀ ' + WATTS[cur().watt] + ' ▶' + tag('watt'), d => pick('watt', upTo('watt', a), d)),
       one('BOOST BUTTON', 'nos')
-    ] : [one('AIR FILTER', 'filter'), one('RACE EXHAUST', 'exh'), one('CAM', 'cam'), one('TURBO', 'turbo'), one('NITROUS', 'nos')];
+    ] : [one('AIR FILTER', 'filter'), one('RACE EXHAUST', 'exh'), one('CAM', 'cam'), a && !a.turbo ? lock('TURBO', 'turbo') : row(() => 'TURBO: ◀ ' + ['NONE', 'FITTED', 'BIG ONE'][cur().turbo] + ' ▶' + tag('turbo'), d => pick('turbo', upTo('turbo', a), d)), one('NITROUS', 'nos')];
   }
   // the dyno: the same numbers the physics uses, drawn as power against speed
   function dyno(c) {
     const k = key(c) + 'dyno'; if (shown[k]) return shown[k]; if (!demoTrack) stance('stock'); const s = createSim(demoTrack, bike(c)), e = s.bike.eng, top = s.topR(1, false), W = s.watts || (elec() ? 650 : 0);
     let peak = 0; for (let r = 0; r <= top; r += 0.01) peak = Math.max(peak, s.hp(r)); const K = W ? W / 1000 / peak : 1, line = nos => { const t = s.topR(1, nos), L = []; for (let i = 0; i <= 40; i++) { const r = t * i / 40; L.push([r * s.topV(0, false) / s.topR(0, false), s.hp(r, 1, nos) * K]); } return L; };
-    return shown[k] = { line: line(false), nos: e && e.nos ? line(true) : null, peak: peak * K, top: s.topV(1, false), topN: e && e.nos ? s.topV(1, true) : 0, hill: s.steepest(), starved: W && s.volts && [650, 1500, 3000, 5000][e.watt || 0] > W ? W : 0 };
+    return shown[k] = { line: line(false), nos: e && e.nos ? line(true) : null, peak: peak * K, top: s.topV(1, false), topN: e && e.nos ? s.topV(1, true) : 0, hill: s.steepest(), starved: W && s.volts && [650, 1500, 3000, 5000, 8000][e.watt || 0] > W ? W : 0 };
   }
   function drawDyno(x, y, w, h) {
     const a = dyno('stock'), m = dyno('mine'), un = elec() ? 'KW' : 'HP', gx = x + 40, gw = w * 0.52 - 40, gy = y + h - 24, gh = h - 44, vx = Math.max(a.top, m.topN || m.top) * 1.05, vy = Math.max(a.peak, m.peak, ...(m.nos || [[0, 0]]).map(p => p[1])) * 1.1;
@@ -139,7 +140,7 @@ const Shop = (() => {
     if (m.nos) plot(m.nos, '#40c4ff', 1.5, true); plot(a.line, '#8a8fa8', 2); plot(m.line, '#76ff03', 2.5);
     const tx = x + w * 0.58, c1 = x + w - 82, c2 = x + w - 14, lh = Math.min(20, (h - 26) / 5), hill = v => v > 60 ? '60°+' : Math.round(v) + '°', pw = v => (un === 'KW' ? v.toFixed(1) : Math.round(v)) + ' ' + un, sp = v => v ? Dash.kmh(v) + ' ' + Dash.unit : '—'; text('STOCK', c1, y + 18, 10, '#8a8fa8', 'right'); text('YOURS', c2, y + 18, 10, '#76ff03', 'right');
     [['POWER', a.peak, m.peak, pw], ['TOP SPEED', a.top, m.top, sp], [elec() ? 'ON BOOST' : 'ON NITROUS', 0, m.topN, sp], ['STEEPEST HILL', a.hill, m.hill, hill]].forEach(([n, p, q, f], i) => { const ly = y + 20 + lh * (i + 1) - 2; text(n, tx, ly, 11, '#80deea', 'left'); text(f(p), c1, ly, 11, '#8a8fa8', 'right', false); text(f(q), c2, ly, 11, f(p) !== f(q) ? '#76ff03' : '#e0e0e0', 'right'); });
-    const note = m.starved ? 'THE BATTERY CAN ONLY FEED ' + (m.starved / 1000).toFixed(1) + ' KW: ADD VOLTS' : !noEngine(cur()) && cur().arm < 4 && m.hill > 75 ? cur().volt === 3 && cur().watt === 3 ? 'IT WILL LOOP OUT LIKE THIS: ADD A SWINGARM' : 'THE FRONT WILL GET LIGHT: A SWINGARM HELPS' : ''; if (note) text(note, tx - 6, y + 20 + lh * 5 - 4, Math.min(10, w * 0.4 / note.length / 0.61), '#ff8a65', 'left'); ctx.restore();
+    const note = m.starved ? 'THE BATTERY CAN ONLY FEED ' + (m.starved / 1000).toFixed(1) + ' KW: ADD VOLTS' : !noEngine(cur()) && cur().arm < 4 && m.hill > 75 ? cur().volt >= 3 && cur().watt >= 3 ? 'IT WILL LOOP OUT LIKE THIS: ADD A SWINGARM' : 'THE FRONT WILL GET LIGHT: A SWINGARM HELPS' : ''; if (note) text(note, tx - 6, y + 20 + lh * 5 - 4, Math.min(10, w * 0.4 / note.length / 0.61), '#ff8a65', 'left'); ctx.restore();
   }
   const home = () => openScreen(on ? from : 'fit'), using = r => { const w = f => () => { const was = JSON.stringify(cur()); f(); if (!on && JSON.stringify(cur()) !== was) setUse(true); }; return { ...r, left: w(r.left), right: w(r.right), ok: w(r.ok) }; };   // bolting something on means you want to ride it
   const sum = () => { const p = cur(), c = [p.fork, p.shock, p.arm, p.rake].filter(Boolean).length, e = ENG.filter(k => p[k]).length; return [c ? c + ' PART' + (c > 1 ? 'S' : '') : 'STOCK', e ? e + ' PART' + (e > 1 ? 'S' : '') : 'STOCK']; };

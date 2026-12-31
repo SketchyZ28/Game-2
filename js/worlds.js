@@ -172,7 +172,7 @@ THEMES.moon = {
     ctx.globalAlpha = 1;
     }
     // Earth hanging in the sky: oceans, continents, drifting cloud, and the night side
-    const ex = W * 0.74, ey = H * 0.2, er = Math.min(W, H) * 0.085;
+    const ex = W * (M.bigMoon ? 0.7 : 0.74), ey = H * (M.bigMoon ? 0.29 : 0.2), er = Math.min(W, H) * (M.bigMoon ? 0.19 : 0.085);
     const glow = ctx.createRadialGradient(ex, ey, er * 0.9, ex, ey, er * 1.6); glow.addColorStop(0, 'rgba(110,180,255,0.35)'); glow.addColorStop(1, 'rgba(110,180,255,0)');
     ctx.fillStyle = glow; ctx.fillRect(ex - er * 2, ey - er * 2, er * 4, er * 4);
     ctx.save(); ctx.beginPath(); ctx.arc(ex, ey, er, 0, 7); ctx.clip();
@@ -246,6 +246,12 @@ THEMES.moon = {
       const r = 6 + seeded(i + 1702) * 16;
       ctx.fillStyle = '#6e6e75'; ctx.beginPath(); ctx.ellipse(bx, y + 2, r * 1.3, r, 0, Math.PI, 0); ctx.fill();
       ctx.fillStyle = 'rgba(235,235,240,0.35)'; ctx.beginPath(); ctx.ellipse(bx - r * 0.4, y - r * 0.5, r * 0.6, r * 0.35, -0.4, 0, 7); ctx.fill();
+    }
+    if (trackDef.id === 'dark') for (let x = Math.floor(viewL / 230) * 230; x < viewR; x += 230) {   // glowing crystals: the only light there is out here
+      const i = Math.round(x / 230); if (seeded(i + 1800) < 0.4) continue; const bx = x + seeded(i + 1801) * 150, y = groundY(bx); if (!isFinite(y) || !['moon', 'rock'].includes(surfAt(bx))) continue;
+      const c = seeded(i + 1802) < 0.5 ? '#40e0ff' : '#ff5ad0', s = 0.8 + seeded(i + 1803) * 0.9, k = 0.75 + Math.sin(t * 0.03 + i) * 0.25, g = ctx.createRadialGradient(bx, y - 16 * s, 2, bx, y - 16 * s, 80 * s);
+      ctx.globalAlpha = 0.5 * k; g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(bx - 80 * s, y - 96 * s, 160 * s, 160 * s); ctx.globalAlpha = 1;
+      for (const [dx, h, w, a] of [[-9, 22, 5, -0.4], [9, 26, 5, 0.35], [0, 40, 7, 0]]) { ctx.save(); ctx.translate(bx + dx * s, y + 3); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(-w * s, 0); ctx.lineTo(-w * s, -h * s * 0.7); ctx.lineTo(0, -h * s); ctx.lineTo(w * s, -h * s * 0.7); ctx.lineTo(w * s, 0); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 1.6; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(-w * s * 0.5, -h * s * 0.7, w * s * 0.45, h * s * 0.6); ctx.restore(); }
     }
     const fx = 260, fy = groundY(fx);
     if (fx > viewL && fx < viewR && isFinite(fy)) {

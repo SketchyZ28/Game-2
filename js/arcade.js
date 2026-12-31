@@ -1,17 +1,17 @@
 // =========================================================
-// ARCADE.JS - arcade mode: 23 stages, easy to brutal. Beat a stage and the next one unlocks, and some of them win you a part (PRIZES).
+// ARCADE.JS - arcade mode: 26 stages, easy to brutal. Beat a stage and the next one unlocks, and some of them win you a part (PRIZES).
 // Kept apart from everything else: RIDE, couch and online still have every track open, and old medals don't count here.
 // To change the order, or add a new track to it, edit ORDER.
 // =========================================================
 const Arcade = (() => {
-  const ORDER = ['first', 'palm', 'water', 'terrace', 'rock', 'kelingking', 'charm', 'balance', 'frost', 'moon', 'redline', 'coast', 'doubles', 'drop', 'rattler', 'furnace', 'skip', 'jet', 'bigair', 'mega', 'tiers', 'widow', 'gauntlet'];
+  const ORDER = ['first', 'palm', 'water', 'terrace', 'rock', 'kelingking', 'charm', 'balance', 'frost', 'moon', 'redline', 'coast', 'shot', 'doubles', 'dark', 'drop', 'rattler', 'furnace', 'skip', 'jet', 'bigair', 'plunge', 'mega', 'tiers', 'widow', 'gauntlet'];
   // [stages beaten, part, how much, name]. The electric bike gets volts and watts instead of the engine parts
   const PRIZES = [[2, 'fork', 1, 'LONG-TRAVEL FORK'], [3, 'filter', 1, 'AIR FILTER (ZIP: 48 V)'], [4, 'arm', 2, '+2 IN SWINGARM'], [5, 'exh', 1, 'RACE EXHAUST (ZIP: 1500 W)'], [6, 'shock', 1, 'LONG-TRAVEL SHOCK'], [8, 'rake', 1, 'ADJUSTABLE RAKE'], [9, 'cam', 1, 'CAM (ZIP: 72 V, 3000 W)'], [10, 'arm', 4, '+4 IN SWINGARM'], [12, 'arm', 6, '+6 IN SWINGARM'], [14, 'turbo', 1, 'TURBO (ZIP: 96 V, 5000 W)'], [18, 'nos', 1, 'NITROUS']];
   const RANK = { BRONZE: 1, SILVER: 2, GOLD: 3 }, COL = ['#5a4a7a', '#d4884a', '#cfd8dc', '#ffd740'], GOALS = ['', 'JUST FINISH', 'SILVER OR BETTER', 'GOLD ONLY'];
-  const fresh = () => ({ open: 1, goal: 2, medals: {}, v: 4 });
-  let S = Object.assign(fresh(), { v: 1 }, Store.get('arcade', { v: 4 })), on = false, at = 0;
-  for (const [v, id] of [[4, 'balance'], [3, 'redline'], [2, 'rattler'], [3, 'furnace'], [2, 'widow']]) if (S.v < v && S.open > ORDER.indexOf(id)) S.open++;   // stages added in the middle later on: nobody loses one they had opened
-  S.open = Math.min(S.open, ORDER.length); if (S.v < 4) { S.v = 4; Store.set('arcade', S); }
+  const fresh = () => ({ open: 1, goal: 2, medals: {}, v: 5 });
+  let S = Object.assign(fresh(), { v: 1 }, Store.get('arcade', { v: 5 })), on = false, at = 0;
+  for (const [v, id] of [[4, 'balance'], [3, 'redline'], [5, 'shot'], [5, 'dark'], [2, 'rattler'], [3, 'furnace'], [5, 'plunge'], [2, 'widow']]) if (S.v < v && S.open > ORDER.indexOf(id)) S.open++;   // stages added in the middle later on: nobody loses one they had opened
+  S.open = Math.min(S.open, ORDER.length); if (S.v < 5) { S.v = 5; Store.set('arcade', S); }
   const def = i => TRACKS.find(t => t.id === ORDER[i]), medal = i => S.medals[ORDER[i]] || 0, beaten = i => i < S.open - 1 || (i === S.open - 1 && medal(i) >= S.goal);
   const champ = () => S.open === ORDER.length && beaten(ORDER.length - 1), save = () => Store.set('arcade', S);
   const count = () => S.open - 1 + (champ() ? 1 : 0), prizeAt = i => PRIZES.find(p => p[0] === i + 1);

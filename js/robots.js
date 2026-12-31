@@ -38,7 +38,7 @@ const Robots = (() => {
   // instinct: line the bike up with where it will land. Used after the first move of every plan (and it's all the old robots had)
   function instinct(s, gas, out) {
     const R = s.p[0], m = s.mid(), vx = R.x - R.px, vy = R.y - R.py, air = s.airF > 3; let look = 8;
-    if (air) { look = 6; let y = m.y, v = vy * 2; for (let k = 0; k < 60; k += 4) { y += v * 4; v += 0.105 * 4 * 4 * (s.T.M.grav || 1) / 4 * 4 / 4; look = k + 4; if (y > s.groundY(m.x + vx * 2 * look) - 24) break; } }
+    if (air) { look = 6; let y = m.y, v = vy * 2; for (let k = 0; k < 60; k += 4) { y += v * 4; v += 0.105 * 4 * 4 * (s.g || s.T.M.grav || 1) / 4 * 4 / 4; look = k + 4; if (y > s.groundY(m.x + vx * 2 * look) - 24) break; } }
     const err = wrap(slope(s.groundY, m.x + 30 + vx * 2 * look * (air ? 1 : 0.5)) - s.angle());
     out.gas = err > 0.55 ? 0 : gas; out.brake = err > 1 ? 0.6 : 0; out.lean = clamp(err * 1.5, -1, 1); return out;
   }
@@ -66,7 +66,7 @@ const Robots = (() => {
     if (worst > 1.25) v -= (worst - 1.25) * 700 * st.care * (st.wheelie > 0.9 ? 0.35 : 1);
     const lie = Math.abs(wrap(g.angle() - slope(g.groundY, m.x + vx * 6))); if (g.airF > 2) { if (lie > 0.5) v -= (lie - 0.5) * 160 * st.care; } else if (lie > 0.9) v -= 220 * st.care;
     if (st.flip && from.airF > 0 && g.flips > from.flips) v += 420 * st.flip; else if (st.flip && from.airF > 2) v += Math.min(6, Math.abs(g.flipAcc) - Math.abs(from.flipAcc)) * 30 * st.flip;
-    if (gap && x0 < gap.x1) { v += vx * 45 + lip * 25; if (g.airF > 0 && m.x > gap.x1 && m.x < gap.x2) { const t = (gap.x2 - m.x) / Math.max(1, vx), y = m.y + (g.p[0].y - g.p[0].py) * 2 * t + 0.21 * t * t * (g.T.M.grav || 1); if (y > gap.land - 50) v -= 500 * st.care + Math.min(500, y - gap.land + 50); } }   // still over the hole: will this arc reach the far side?
+    if (gap && x0 < gap.x1) { v += vx * 45 + lip * 25; if (g.airF > 0 && m.x > gap.x1 && m.x < gap.x2) { const t = (gap.x2 - m.x) / Math.max(1, vx), y = m.y + (g.p[0].y - g.p[0].py) * 2 * t + 0.21 * t * t * (g.g || g.T.M.grav || 1); if (y > gap.land - 50) v -= 500 * st.care + Math.min(500, y - gap.land + 50); } }   // still over the hole: will this arc reach the far side?
     if (g.wet) v -= 60;
     return v + fun;
   }

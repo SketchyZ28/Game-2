@@ -62,8 +62,8 @@ function clearGhosts(id) {
   return n;
 }
 function ghostView(g, tFrame) {
-  const n = g.frames.length / GS, k = Math.min(n - 1, tFrame / 2), i = Math.floor(k), j = Math.min(n - 1, i + 1), u = k - i;
-  const at = (ix, o) => g.frames[ix * GS + o];
+  const n = g.frames.length / GS, k = Math.min(n - 1, tFrame / 2), i = Math.floor(k), j = Math.min(n - 1, i + 1);
+  const at = (ix, o) => g.frames[ix * GS + o], u = Math.abs(at(j, 0) - at(i, 0)) > 3000 ? 0 : k - i;   // (never halfway between the two ends of a portal)
   const L = (o, d = 2) => (at(i, o) + (at(j, o) - at(i, o)) * u) / d;
   const R = { x: L(0), y: L(1) }, F = { x: L(2), y: L(3) }, O = { x: L(4), y: L(5) }, fl = at(i, 8), bk = BIKES.find(b => b.id === g.bike) || BIKES[0];
   const dist = R.x / (bk.wr || 18);
@@ -271,6 +271,7 @@ function rideUpdate(inp) {
   for (const e of sim.events) {
     if (e.k === 'zap') { addPop(['ZAPPED!', 'ZZZAP! -FUEL', 'SHOCKING!'][Math.floor(Math.random() * 3)], '#ffd740', 50, 0.9); Haptics.hit('bottom'); Sound.noise(0.2, 0.12, 3200); }
     if (e.k === 'crash') { tricks.pending = 0; Haptics.hit('crash'); const L = (RIDERS[riderIdx].fur || Bodies.soft(RIDERS[riderIdx])) ? FUR_LINES : CRASH_LINES, l = L[e.why] || L.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
+    if (e.k === 'portal') { Haptics.hit('big'); const w = M.worlds && M.worlds[Math.min(M.worlds.length - 1, M.portals.filter(q => sim.mid().x > q.x + 400).length)]; addPop(w ? w.theme === 'moon' ? 'WELCOME TO THE MOON!' : 'HOME, SWEET HOME!' : trackDef.id === 'dark' ? 'WHOA! WAY UP HIGH!' : ['ROUND AGAIN!', 'WAIT, AGAIN?!', 'DEJA VU!'][Math.floor(Math.random() * 3)], '#b388ff', 100, 1.2); }
     if (e.k === 'respawn') { debris = []; addPop((RIDERS[riderIdx].fur || Bodies.soft(RIDERS[riderIdx])) ? 'BACK ON! GO GO GO' : 'REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
     if (e.k === 'splash' && e.big) { const pd = sim.pondAt(e.x, sim.mid().y), v = sim.speed; if (pd && v > 6) { for (let k = 0; k < 46; k++) { const a = -0.3 - Math.random() * 1.2; parts.push({ x: e.x, y: pd.y, vx: Math.cos(a) * (3 + Math.random() * 8) + v * 0.3, vy: Math.sin(a) * (5 + Math.random() * 9), life: 55, max: 55, col: 'rgba(235,250,255,0.9)', sz: 3 + Math.random() * 3, g: 0.2 }); } for (let k = 0; k < 14; k++) parts.push({ x: e.x + (Math.random() - 0.5) * 60, y: pd.y - 10, vx: v * 0.15 + (Math.random() - 0.5) * 2, vy: -0.5 - Math.random(), life: 80, max: 80, col: 'rgba(255,255,255,0.3)', sz: 12 + Math.random() * 10, g: -0.005 }); addPop('SPLASHDOWN!', '#80d8ff', 60, 1); } }
     if (e.k === 'splash') { Grit.wash('me', e.x, 0, e.big, true); Haptics.hit('land', e.big ? 0.5 : 0.2); const pd = sim.pondAt(e.x, sim.mid().y); if (pd) for (let k = 0; k < (e.big ? 30 : 16); k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * (e.big ? 7 : 4), life: 40, max: 40, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); Sound.noise(0.25, 0.1, 2500); }
@@ -659,7 +660,42 @@ const WEATHER = {
   drop:    { sky: 'snownight', tint: 'rgba(25,40,90,0.42)' },
   skip:    { sky: 'sunset', tint: 'rgba(255,130,90,0.13)', glitter: true }
 };
-const wx = () => WEATHER[trackDef.id] || trackDef.wx || null;
+// some tracks change weather on the way (M.skies = [[from x, sky name], ...]). It's worked out from where the camera is, so replays and split screens get it right
+const SKY_LAYERS = { moon: { tint: [8, 12, 48, 0.36] }, golden: { tint: [255, 160, 70, 0.12] }, sunset: { tint: [255, 110, 80, 0.17], glitter: true }, storm: { tint: [22, 26, 44, 0.34], rain: 0.8, bolts: 0.006 }, snownight: { tint: [25, 40, 90, 0.42] }, morning: { tint: [255, 225, 195, 0.10] }, synth: { tint: [40, 10, 80, 0.3] } };
+const skyEdge = () => { const x = cam.x + W / SC * 0.4, K = M.skies; let i = 0; while (i < K.length - 1 && x >= K[i + 1][0]) i++; const a = x - K[i][0], b = i < K.length - 1 ? K[i + 1][0] - x : 1e9; return { i, j: a < b ? i - 1 : i + 1, d: Math.min(a, b) }; };   // (d: how far to the nearest change)
+function layerWx() {
+  const e = skyEdge(), n = M.skies[e.i][1], A = SKY_LAYERS[n], o = M.skies[e.j], B = o ? SKY_LAYERS[o[1]] : A, k = 0.5 * (1 - clamp(e.d / 700, 0, 1)), mix = (a, b) => a + (b - a) * k;
+  return { sky: n, tint: `rgba(${A.tint.map((v, q) => q < 3 ? Math.round(mix(v, B.tint[q])) : mix(v, B.tint[q]).toFixed(3))})`, rain: mix(A.rain || 0, B.rain || 0), bolts: A.bolts || 0, glitter: A.glitter };
+}
+// the layer of cloud you fall through between two skies: behind the track and the riders, so it never hides where you are going
+function drawCloudLayer(t) {
+  if (!M.skies) return; const e = skyEdge(), P = M.portals; if (e.d > 1300 || P && P.some(p => cam.x > p.x - 1500 && cam.x < p.x + p.dx + 1500)) return;
+  const n = M.skies[e.i][1], c = n === 'storm' || (M.skies[e.j] || [])[1] === 'storm' ? '176,170,190' : n === 'snownight' || n === 'morning' ? '188,186,214' : '255,226,206', k = 1 - e.d / 1300; ctx.save();
+  ctx.globalAlpha = clamp(k * 1.9 - 0.25, 0, 1); ctx.fillStyle = `rgb(${c})`; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 26; i++) { const r = (70 + i * 37 % 90) * SC, sx = W + r * 4, sy = H + r * 4, x = ((i * 397 - cam.x * SC * (0.35 + i % 4 * 0.1) + t * 0.4) % sx + sx) % sx - r * 2, y = ((i * 211 - cam.y * SC * (0.35 + i % 4 * 0.1)) % sy + sy) % sy - r * 2; ctx.globalAlpha = Math.min(1, k * 1.4) * 0.5; ctx.fillStyle = i % 3 ? '#ffffff' : `rgb(${c})`; ctx.beginPath(); ctx.ellipse(x, y, r * 1.7, r * 0.8, 0, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+// Moonshot: the moon hangs over the night side of the ride and gets bigger the closer you are to the portal. At sunrise it's pale and small again
+function drawBigMoon(t) {
+  if (!M.bigMoon || theme === THEMES.moon) return; const P = M.portals[0], x = cam.x + W / SC * 0.4, away = x < P.x + 400, k = away ? clamp((x - M.start) / (P.x - M.start), 0, 1) : 0, r = Math.min(W, H) * (away ? 0.1 + 0.16 * k * k : 0.07), mx = W * (away ? 0.7 : 0.24), my = H * (away ? 0.27 + 0.05 * k : 0.17);
+  ctx.save(); ctx.globalAlpha = away ? 1 : 0.55; const g = ctx.createRadialGradient(mx, my, r * 0.9, mx, my, r * 2.4); g.addColorStop(0, 'rgba(225,232,255,0.42)'); g.addColorStop(1, 'rgba(180,200,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(mx, my, r * 2.4, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(mx, my, r, 0, 7); ctx.clip(); const b = ctx.createLinearGradient(mx - r, my - r, mx + r, my + r); b.addColorStop(0, '#fdfdf4'); b.addColorStop(1, '#b9bdcf'); ctx.fillStyle = b; ctx.fillRect(mx - r, my - r, r * 2, r * 2);
+  for (const [a, c, q, s] of [[-0.35, -0.3, 0.34, 0], [0.2, -0.42, 0.22, 0], [0.32, 0.02, 0.27, 0], [-0.2, 0.32, 0.2, 0], [-0.62, 0.12, 0.1, 1], [0.05, 0.6, 0.12, 1], [0.6, 0.45, 0.09, 1], [0.62, -0.38, 0.07, 1], [-0.08, 0.02, 0.07, 1], [-0.45, 0.62, 0.06, 1]]) {   // the grey seas, then craters
+    ctx.fillStyle = s ? 'rgba(255,255,255,0.4)' : 'rgba(120,126,150,0.42)'; ctx.beginPath(); ctx.ellipse(mx + a * r, my + c * r, q * r * 1.1, q * r, 0.4, 0, 7); ctx.fill(); if (s) { ctx.fillStyle = 'rgba(120,126,150,0.6)'; ctx.beginPath(); ctx.ellipse(mx + a * r + q * r * 0.15, my + c * r + q * r * 0.12, q * r * 0.85, q * r * 0.78, 0.4, 0, 7); ctx.fill(); } }
+  ctx.restore();
+}
+// portals: a ring of light in the cliff, and another where you come out
+let portalF = 0;
+function drawPortals(t) {
+  for (const p of M.portals || []) for (const [x, y, c, d] of [[p.x + 26, p.y, '#b388ff', 1], [p.x + p.dx - 60, p.y + p.dy, '#64ffda', -1]]) {
+    if (x < cam.x - 400 || x > cam.x + W / SC + 400) continue; ctx.save(); ctx.translate(x, y - 128); ctx.scale(0.62, 1);
+    const g = ctx.createRadialGradient(0, 0, 60, 0, 0, 290); g.addColorStop(0, c); g.addColorStop(1, 'rgba(120,80,255,0)'); ctx.globalAlpha = 0.5 + Math.sin(t * 0.09) * 0.1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 290, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#120a2c'; ctx.beginPath(); ctx.arc(0, 0, 138, 0, 7); ctx.fill(); ctx.lineCap = 'round';
+    for (let i = 0; i < 9; i++) { const a = t * 0.05 * d * (1 + i % 3 * 0.35) + i * 2.1, r = 128 - i * 13; ctx.strokeStyle = i % 2 ? c : '#ffffff'; ctx.globalAlpha = 0.85 - i * 0.07; ctx.lineWidth = 9 - i * 0.7; ctx.beginPath(); ctx.arc(0, 0, r, a, a + 2.3); ctx.stroke(); }
+    ctx.globalAlpha = 1; ctx.strokeStyle = '#15171c'; ctx.lineWidth = 22; ctx.beginPath(); ctx.arc(0, 0, 142, 0, 7); ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 13; ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+  }
+}
+const wx = () => M && M.skies ? layerWx() : WEATHER[trackDef.id] || trackDef.wx || null;
 window.SKYFX_THEME = () => (wx() && wx().sky) || trackDef.theme;
 let flash = 0, boltX = 0.5, drops = [];
 window.SKYFX_FLASH = [0, 0.5];
@@ -675,10 +711,10 @@ function weatherUpdate() {
   window.SKYFX_FLASH[0] = flash; window.SKYFX_FLASH[1] = boltX;
 }
 function drawWeather() {
-  const w = wx(); if (!w) return;
+  const w = wx(); if (!w && portalF < 0.02) return;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  if (w.tint) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = w.tint; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
-  if (w.rain) {
+  if (w && w.tint) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = w.tint; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
+  if (w && w.rain) {
     const want = Math.round(w.rain * 170);
     while (drops.length < want) drops.push({ x: Math.random() * W, y: Math.random() * H, l: 10 + Math.random() * 14, v: 13 + Math.random() * 7 });
     drops.length = want;
@@ -690,6 +726,7 @@ function drawWeather() {
     }
     ctx.stroke();
   }
+  if (portalF > 0.02 && !Couch.shot) { const g = ctx.createRadialGradient(W * 0.4, H * 0.55, H * 0.1, W * 0.4, H * 0.55, W * 0.75); g.addColorStop(0, `rgba(210,255,244,${portalF * 0.35})`); g.addColorStop(1, `rgba(120,70,230,${portalF * 0.85})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   if (flash > 0.05) { ctx.fillStyle = `rgba(215,225,255,${flash * 0.28})`; ctx.fillRect(0, 0, W, H); }
 }
 
@@ -698,8 +735,11 @@ function drawWeather() {
 // have lost, so at full speed you stay in the same spot on the screen and can see what's coming. q = how fast the bike moves per frame
 const camLead = (vx, vy) => { const k = clamp((Math.hypot(vx, vy) - 12) / 8, 0, 1); return [vx * 9 * k, vy * 11.5 * k]; };
 // one small step for every tick of the game since the last picture, so it feels the same on a 60 Hz screen, a 120 Hz screen or a slow one
-let camF = 0;
+let camF = 0, camWas = null;
 function camEase(tx, ty, vx, vy, vis = 1) {
+  // through a portal the camera jumps exactly as far as the rider did, so you stay where you are and the world changes around you (rewinding a replay too)
+  if (M.portals && camWas) for (const p of M.portals) { const d = Math.abs(tx - camWas - p.dx) < 400 ? 1 : Math.abs(tx - camWas + p.dx) < 400 ? -1 : 0; if (d) { cam.x += p.dx * d; cam.y += p.dy * d; portalF = 1; Sound.blip(190, 0.35, 'sine', 0.12); setTimeout(() => Sound.blip(760, 0.3, 'triangle', 0.08), 70); Sound.noise(0.4, 0.07, 900); } }
+  camWas = tx; if (portalF) portalF = portalF < 0.02 ? 0 : portalF * 0.9;
   const n = clamp(frame - camF, 0, 8), L = camLead(vx, vy); camF = frame;
   for (let i = n - 1; i >= 0; i--) { cam.x += (tx + L[0] * vis - vx * vis * i - cam.x) * 0.1; cam.y += (ty + L[1] * vis - vy * vis * i - cam.y) * 0.08; }
 }
@@ -724,8 +764,9 @@ function drawWorld(followSim) {
     const span = M.finish + 400, x = (frame * 0.7) % span - 300, gy = groundY(x + W / SC * 0.4);
     cam.x = x; cam.y += ((isFinite(gy) ? gy : 0) - H / SC * 0.6 - cam.y) * 0.03;
   }
-  theme.sky(frame); theme.far(frame); theme.mid(frame); if (theme.near) theme.near(frame);
-  Grit.smear();
+  if (M.worlds) { const x = cam.x + W / SC * 0.4; for (const w of M.worlds) if (x > w.x) theme = THEMES[w.theme]; }
+  theme.sky(frame); drawBigMoon(frame); theme.far(frame); theme.mid(frame); if (theme.near) theme.near(frame);
+  drawCloudLayer(frame); Grit.smear();
   // 2.5D: the picture moves up by half the track's width, so the middle lane is where the camera expects the rider (the editor stays exact)
   const deep = Depth.on, mid = deep ? Depth.lane(0.5) : { x: 0, y: 0 }, my = myLane(), sh = state === 'editor' ? { x: 0, y: 0 } : mid;
   const at = (o, f) => { ctx.save(); ctx.translate(o.x, o.y); f(); ctx.restore(); }, fxAt = Couch.shot ? { x: 0, y: 0 } : my;
@@ -733,7 +774,7 @@ function drawWorld(followSim) {
   for (const g of M.gaps) if (g.x2 > cam.x - 300 && g.x1 < cam.x + W / SC + 300) drawWaterfall(g, frame);
   drawPonds(frame);
   drawTerrain(frame); drawDecor(frame); drawLandmarks(frame, sim && followSim ? sim.cpIdx : 0);
-  drawProps(frame);
+  drawProps(frame); drawPortals(frame);
   if (deep) Depth.deck(frame, Couch.shot ? Couch.P.length : Race.riding ? Race.list.length : 3);
   Wheelies.draw(frame);
   if (state !== 'editor') { Grit.tracks(); Grit.drawStacks(Couch.shot ? mid : my); }

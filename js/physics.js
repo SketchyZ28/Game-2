@@ -40,6 +40,9 @@ function makeTrackBuilder() {
     bridge(len) { M.bridges.push({ x1: x, x2: x + len }); B.hills(len, -14, 0.5, 'bridge'); return B; },
     cp(v = 0) { M.checkpoints.push({ x: x - 40, y, v }); return B; },   // (v: a rolling restart at this speed, for checkpoints right before a chained jump)
     pos() { return { x, y }; },
+    // a portal set in the foot of a cliff `up` high: ride in at the bottom and you roll out at the top, just as fast. The far end is further along the
+    // track, so checkpoints, ghosts and places in a race still only ever go forwards. Leave flat ground before it
+    portal(up, far = 2800) { const p = { x, y, dx: far, dy: -up }; (M.portals = M.portals || []).push(p); B.flat(180, 'rock'); push(x + 2, y - up, 'cliff'); y -= up; B.flat(far - 180, 'rock'); return B; },
     // ---- obstacles: solid shapes you ride over (Trials style); each is also drawn as a prop (see drawProps) ----
     prop(k, pts, t, info = {}) {
       const x0 = x, y0 = y; for (const [px, py] of pts) push(x0 + px, y0 + py, t);
@@ -64,6 +67,9 @@ function makeTrackBuilder() {
       pts[pts.length - 1] = [w + plank, 0]; return B.prop('logs', pts, 'wood', { w: w + plank, n, plank });
     },   // where the track has got to (the level editor uses this to know where each piece sits)
     vterm(v) { M.vterm = v; return B; },
+    // from here on the track is in another world: its look (a name in THEMES) and its gravity. Call it first, and again right after a portal
+    world(theme, g = 1) { const P = M.portals && M.portals[M.portals.length - 1]; (M.worlds = M.worlds || []).push({ x: P ? P.x + 400 : -1e9, theme, g }); M.grav = g; return B; },
+    grav(v) { M.grav = v; return B; },   // (say it before any lander: they're shaped with it)
     // a ski-jump lander shaped to the flight: (vx, vy) = take-off speed in px per frame (up = negative), hang = frames in the air.
     // It traces the fall with the game's own gravity and wind drag, stays a little under you (clear at the top, closing to 0),
     // meets you at the landing point, then curves out to flat over outLen.
@@ -123,7 +129,7 @@ function makeTrackBuilder() {
     sign(text, sub) { M.signs.push({ x, text, sub }); return B; },
     drop(h, t, grave) { if (grave) M.drop = { x, top: y };   // (grave: the coastal trail's arcade-graveyard ending)
       push(x + 2, y + h, 'cliff'); x += 2; y += h; return B; },
-    finish(runout = 900, t = 'dirt') { M.finish = x; B.flat(runout, t); M.end = x; return { pts, surf, M }; }
+    finish(runout = 900, t = 'dirt') { if (M.worlds) M.grav = M.worlds[0].g; M.finish = x; B.flat(runout, t); M.end = x; return { pts, surf, M }; }
   };
   return B;
 }
@@ -159,7 +165,8 @@ function createSim(track, bike) {
   }
 
   // per-substep units (2 substeps per 60Hz frame)
-  const SUB = 2, VTERM = (track.M.vterm || 34) / 2, G = 0.105 * (track.M.grav || 1), MAXV = 5.4 * TOP, WB = bike.wb || 70, WR = bike.wr || 18;
+  let G = 0.105 * (track.M.grav || 1);   // (changes on the way on a track with more than one world)
+  const SUB = 2, VTERM = (track.M.vterm || 34) / 2, MAXV = 5.4 * TOP, WB = bike.wb || 70, WR = bike.wr || 18;
   const SY = 1 + (WB / 70 - 1) * 0.45, SX = WB / 70;   // a longer bike also sits the rider a little higher
   const FADE = 0.75, F0 = 0.05, FB = 0.5, FA = 0.42, FA2 = 0.3, KP = 0.01, KW = 0.09;
   const BS = 0.045, SHIFT = 18, GL = 0.006;
@@ -203,21 +210,22 @@ function createSim(track, bike) {
   const ELEC = bike.style === 'electric';
   // ENGINE PARTS (js/shop.js): bike.eng = { filter, exh, cam, turbo, nos }, each 0 or 1. r = how close to top speed the rear wheel is (0..1).
   // EP = how hard it pulls, ET = how fast it can go, both compared with stock. No bike.eng: both are exactly 1.
+  //   (turbo 2 = the big one: slower to spool, a much bigger shove)
   //   filter: a little more everywhere · exhaust: fills in the middle · cam: weak down low, strong up top · turbo: nothing until it spools, then a shove
   const EN = bike.eng || null; let EP = 1, ET = 1;
   const sm = (v, a, b) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
   // ELECTRIC: { elec, volt 0..3, watt 0..3, nos }. Volts decide how fast the motor can spin, watts how hard it pulls, and each needs the other:
   // the battery can only feed so many amps, and a small motor runs out of power before it reaches a big battery's top speed.
   // Set by a real bike: Sketchy's 72 V, 5 kW mini does 56 mph, and so does this one.
-  const VOLT = EN && EN.elec ? [36, 48, 72, 96][EN.volt || 0] : 0, WATT = VOLT ? Math.min([650, 1500, 3000, 5000][EN.watt || 0], VOLT * 70) : 0;
+  const VOLT = EN && EN.elec ? [36, 48, 72, 96, 120][EN.volt || 0] : 0, WATT = VOLT ? Math.min([650, 1500, 3000, 5000, 8000][EN.watt || 0], VOLT * 70) : 0;
   const along = (v, t) => { for (let i = 1; i < t.length; i++) if (v <= t[i][0]) { const [x0, y0] = t[i - 1], [x1, y1] = t[i]; return y0 + (y1 - y0) * (v - x0) / (x1 - x0); } return t[t.length - 1][1]; };
-  const ETOP = VOLT ? Math.min([1, 1.15, 1.447, 1.74][EN.volt || 0], along(WATT, [[650, 1.06], [1500, 1.2], [3000, 1.38], [5000, 1.76]])) : 1, EPULL = VOLT ? 1 + 0.6 * Math.log(WATT / 650) / Math.log(5000 / 650) : 1;
-  const pull = (r, boost, nos) => !EN ? 1 : VOLT ? EPULL * (EN.volt || EN.watt ? 1 - 0.3 * sm(r / ETOP, 0.7, 1) : 1) * (nos ? 1.3 : 1) : (1 + 0.06 * EN.filter) * (1 + 0.12 * EN.exh * sm(r, 0.1, 0.45) * (1 - 0.45 * sm(r, 0.6, 1))) * (EN.cam ? 0.94 + 0.24 * sm(r, 0.3, 0.75) : 1) * (EN.turbo ? 0.97 + 0.33 * boost : 1) * (nos ? 1.45 : 1);
-  const top = (boost, nos) => !EN ? 1 : VOLT ? ETOP * (nos ? 1.12 : 1) : (1 + 0.02 * EN.filter) * (1 + 0.05 * EN.exh) * (1 + 0.1 * EN.cam) * (1 + 0.18 * EN.turbo * boost) * (nos ? 1.2 : 1);
+  const ETOP = VOLT ? Math.min([1, 1.15, 1.447, 1.74, 2.05][EN.volt || 0], along(WATT, [[650, 1.06], [1500, 1.2], [3000, 1.38], [5000, 1.76], [8000, 2.1]])) : 1, EPULL = VOLT ? 1 + 0.6 * Math.log(WATT / 650) / Math.log(5000 / 650) : 1;
+  const pull = (r, boost, nos) => !EN ? 1 : VOLT ? EPULL * (EN.volt || EN.watt ? 1 - 0.3 * sm(r / ETOP, 0.7, 1) : 1) * (nos ? 1.3 : 1) : (1 + 0.06 * EN.filter) * (1 + 0.12 * EN.exh * sm(r, 0.1, 0.45) * (1 - 0.45 * sm(r, 0.6, 1))) * (EN.cam ? 0.94 + 0.24 * sm(r, 0.3, 0.75) : 1) * (EN.turbo ? EN.turbo > 1 ? 0.93 + 0.62 * boost : 0.97 + 0.33 * boost : 1) * (nos ? 1.45 : 1);
+  const top = (boost, nos) => !EN ? 1 : VOLT ? ETOP * (nos ? 1.12 : 1) : (1 + 0.02 * EN.filter) * (1 + 0.05 * EN.exh) * (1 + 0.1 * EN.cam) * (1 + (EN.turbo > 1 ? 0.3 : 0.18 * EN.turbo) * boost) * (nos ? 1.2 : 1);
   const NOS_MAX = 180;   // three seconds in the bottle
   function engineStep(inp) {
     if (!EN) return; const r = Math.min(1.2, Math.abs(S.spinV[0]) * WR / MAXV), on = !S.crashed && !S.finished;
-    if (EN.turbo) { const want = on && inp.gas > 0.5 ? 0.15 + 0.85 * sm(r, 0.12, 0.6) : 0; S.boost += (want - S.boost) * (want > S.boost ? 0.022 : 0.07); }   // about a second to spool, gone soon after you lift
+    if (EN.turbo) { const want = on && inp.gas > 0.5 ? 0.15 + 0.85 * sm(r, 0.12, 0.6) : 0; S.boost += (want - S.boost) * (want > S.boost ? EN.turbo > 1 ? 0.014 : 0.022 : 0.07); }   // about a second to spool, gone soon after you lift
     S.nosOn = !!(EN.nos && inp.nos && S.nos > 0 && on && inp.gas > 0.1); if (S.nosOn) S.nos--;
     EP = pull(r, S.boost, S.nosOn); ET = top(S.boost, S.nosOn);
   }
@@ -535,6 +543,8 @@ function createSim(track, bike) {
     if (S.started && !S.finished) S.t++;
     if (inp.reset && !S.crashed && !S.finished) { S.faults++; respawn(); return S; }
     engineStep(inp); for (let k = 0; k < SUB; k++) substep(inp);
+    if (T.M.portals && !S.crashed) for (const P of T.M.portals) { const x = mid().x; if (x > P.x && x < P.x + 170) { for (const q of S.p) { q.x += P.dx; q.px += P.dx; q.y += P.dy; q.py += P.dy; } S.events.push({ k: 'portal' }); break; } }
+    if (T.M.worlds) { const x = mid().x; let g = 1; for (const w of T.M.worlds) if (x > w.x) g = w.g; S.g = g; G = 0.105 * g; }
     const [R, F, H] = S.p, md = mid();
     // the rider's actual head (above the weight point, moving with the body lean) hitting the ground = crash
     if (!S.kid && !S.crashed && !S.finished) {

@@ -39,15 +39,21 @@ In the air: gas spins the rear wheel up and lifts the nose, letting off (engine 
 Any controller can be set up from **CONTROLLER SETUP**: press the button you want for each action. It's saved per controller.
 
 ## Tracks
-First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip · Kelingking Cliffs · Coastal Trail · Big Air · Canyon Doubles · Mega Ramp · The Rattler (whoops and flat landings: likes long travel) · Widowmaker (hill climbs with rock steps: likes a long swingarm) · Jetpack Jungle (secret route) · Flip School (practice, scored on tricks) · Wheelie Park (practice, scored on the longest wheelie)
+First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip · Kelingking Cliffs · Coastal Trail · Big Air · Canyon Doubles · Mega Ramp · The Plunge (four giant drops through changing skies, then a portal back to the top; made in the level editor) · Moonshot (from a night on Earth to the moon and back) · Dark Side (the moon with less gravity: ice crater, portal, one giant leap) · The Rattler (whoops and flat landings: likes long travel) · Widowmaker (hill climbs with rock steps: likes a long swingarm) · Jetpack Jungle (secret route) · Flip School (practice, scored on tricks) · Wheelie Park (practice, scored on the longest wheelie)
 
 - **Water:** hit ponds fast and the bike skims across with a wake behind it. Too slow and you sink and get thrown off.
 - **Jetpacks:** hidden kickers launch you to a jetpack. Lean back + gas to take off, gas in the air to fly, lean to steer. Fly through rings for fuel; avoid the saw drones.
 - **Flips:** hold a lean in the air and the spin builds up. Every landing is graded (PERFECT / NICE / SKETCHY, with how many degrees off). Flip points only count if you land it.
 - Every rider's best run rides along as a ghost (GHOSTS option on the bike screen).
 
+- **Portals:** `b.portal(up, far)` in `js/tracks.js`. You come out as fast as you went in. The far end is always further along the track, so checkpoints, ghosts and race places still work.
+- **Two worlds on one track:** `b.world(theme, gravity)` at the start and after each portal (Moonshot).
+- **Changing skies:** `T.M.skies = [[from x, name], ...]`, with a layer of cloud where they meet.
+- **Editor landings:** SLOPE and LENGTH keep the DEPTH; drag the yellow handle and the slope follows.
+- **Top parts:** Baja fork and shock, swingarms to +12 in, a big turbo, and 120 V / 8000 W for the Zip. Bought with bolts only.
+
 ## Arcade mode
-23 stages from First Ride to The Gauntlet. Beat one and the next unlocks, and some stages win you a part for your bike (`PRIZES` in `js/arcade.js`). GOAL sets what counts: just finish, silver or better (the default), or gold only. RIDE ANY TRACK still has everything open. The order is in `js/arcade.js`.
+26 stages from First Ride to The Gauntlet. Beat one and the next unlocks, and some stages win you a part for your bike (`PRIZES` in `js/arcade.js`). GOAL sets what counts: just finish, silver or better (the default), or gold only. RIDE ANY TRACK still has everything open. The order is in `js/arcade.js`.
 
 ## Balance Point (wheelie challenges)
 Seven tests on one road: hold it 3 seconds, keep the front off the hot strips, rollers, kerbs, a speed camera, past 75° for a second, and over the finish on one wheel. Four is silver, all seven in one ride is gold. Missed one? BACK TO CHECKPOINT puts you in front of it again. Under RIDE it stays locked until somebody holds a 5 second wheelie at Wheelie Park, or arcade mode gets that far (stage 8). The rules are in `js/wheelies.js`, the road is `buildBalance` in `js/tracks.js`.

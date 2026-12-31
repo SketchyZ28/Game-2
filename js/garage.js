@@ -6,14 +6,15 @@
 // =========================================================
 const Garage = (() => {
   // the total price of each level: going from +2 to +4 costs the difference
-  const P = { fork: [0, 300], shock: [0, 300], arm: [0, 0, 200, 0, 400, 0, 600], rake: [0, 200], filter: [0, 150], exh: [0, 250], cam: [0, 500], turbo: [0, 1000], nos: [0, 1200], volt: [0, 250, 700, 1500], watt: [0, 250, 700, 1500] };
+  const P = { fork: [0, 300, 1100], shock: [0, 300, 1100], arm: [0, 0, 200, 0, 400, 0, 600, 0, 900, 0, 1300, 0, 1800], rake: [0, 200], filter: [0, 150], exh: [0, 250], cam: [0, 500], turbo: [0, 1000, 2800], nos: [0, 1200], volt: [0, 250, 700, 1500, 3000], watt: [0, 250, 700, 1500, 3000] };
   const FIRST = [0, 50, 50, 100];   // the first time you finish a track, get silver, get gold
   const NAMES = { fork: 'FORK', shock: 'SHOCK', arm: 'SWINGARM', rake: 'RAKE KIT', filter: 'AIR FILTER', exh: 'EXHAUST', cam: 'CAM', turbo: 'TURBO', nos: 'NITROUS', volt: 'BATTERY', watt: 'MOTOR' };
   let G = Object.assign({ bolts: 0, own: {}, best: {}, prizes: [], v: 0 }, Store.get('garage', {})), last = null;
   const save = () => Store.set('garage', G), lvl = (k, v) => k === 'rake' ? (v ? 1 : 0) : v || 0, has = k => G.own[k] || 0;
   const own = () => { const o = {}; for (const k in P) o[k] = has(k); return o; };
   const cost = (k, v) => Math.max(0, P[k][lvl(k, v)] - P[k][has(k)]);
-  const name = (k, v) => k === 'arm' ? '+' + v + ' IN SWINGARM' : k === 'volt' ? ['', '48 V', '72 V', '96 V'][v] + ' BATTERY' : k === 'watt' ? ['', '1500 W', '3000 W', '5000 W'][v] + ' MOTOR' : k === 'nos' && BIKES[bikeIdx].style === 'electric' ? 'BOOST BUTTON' : NAMES[k];
+  const name = (k, v) => k === 'arm' ? '+' + v + ' IN SWINGARM' : k === 'volt' ? ['', '48 V', '72 V', '96 V', '120 V'][v] + ' BATTERY' : k === 'watt' ? ['', '1500 W', '3000 W', '5000 W', '8000 W'][v] + ' MOTOR' : k === 'nos' && BIKES[bikeIdx].style === 'electric' ? 'BOOST BUTTON' : v === 2 && ['fork', 'shock'].includes(k) ? 'BAJA ' + NAMES[k] : v === 2 && k === 'turbo' ? 'BIG TURBO' : NAMES[k];
+  const next = k => { for (let v = has(k) + 1; v < P[k].length; v++) if (P[k][v]) return v; return 0; };   // the next level you could buy, or 0
   function buy(k, v) {
     const c = cost(k, v); if (G.bolts < c) { addPop(`${c - G.bolts} MORE BOLTS TO GO`, '#ff8a65', 100, 0.9); Sound.blip(160, 0.2, 'sawtooth'); return false; }
     G.bolts -= c; G.own[k] = Math.max(has(k), lvl(k, v)); save(); addPop(name(k, v) + ' IS YOURS!', '#76ff03', 120, 1); [523, 659, 784].forEach((f, i) => setTimeout(() => Sound.blip(f, 0.14, 'triangle', 0.08), i * 100)); Haptics.hit('big'); return true;
@@ -54,5 +55,5 @@ const Garage = (() => {
     if (!SHOW.includes(state)) return; const s = G.bolts.toLocaleString('en-US'), tw = s.length * 10.5 + 42; ctx.fillStyle = 'rgba(10,6,20,0.88)'; rr(w - tw - 10, 12, tw, 28, 14); ctx.fill(); ctx.strokeStyle = '#ffd740'; ctx.lineWidth = 1.5; ctx.stroke(); icon(w - tw + 7, 26, 9); text(s, w - 22, 32, 17, '#ffd740', 'right');
   }
   const paid = () => last && PAID.includes(state) ? `+${last.n} BOLTS` + (last.why.length ? ' · ' + last.why.join(' · ') : '') : '';
-  return { P, own, has, cost, name, buy, earn, prizes, welcome, badge, paid, icon, clear() { last = null; }, get bolts() { return G.bolts; }, get last() { return last; } };
+  return { P, own, has, next, cost, name, buy, earn, prizes, welcome, badge, paid, icon, clear() { last = null; }, get bolts() { return G.bolts; }, get last() { return last; } };
 })();
