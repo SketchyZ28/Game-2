@@ -98,7 +98,7 @@ function rpStep(dt) {
   const sl = Math.atan2(groundY(v.R.x + 30) - groundY(v.R.x - 30), 60), up = frontUp ? Math.max(0, (isFinite(sl) ? sl : 0) - v.a) : 0;
   const hold = up > (HAND_EASY ? 0.5 : 1.24) && speed > 1 && !v.crashed, a = Math.abs(dt);
   rp.handT = hold ? Math.min(45, rp.handT + a) : Math.max(0, rp.handT - a * (up > 0.2 ? 0.7 : 3));
-  Object.assign(v, { speed, up, hand: clamp((rp.handT - 25) / 12, 0, 1), vx: (nx.R.x - v.R.x) / 2 });
+  Object.assign(v, { speed, up, hand: clamp((rp.handT - 25) / 12, 0, 1), vx: (nx.R.x - v.R.x) / 2, vy: (nx.R.y - v.R.y) / 2 });
   rp.view = v;
 }
 function replayUpdate(inp) {
@@ -694,6 +694,15 @@ function drawWeather() {
 }
 
 // ---------------- drawing ----------------
+// the camera eases after the bike, so the faster you go the further behind it falls. Past about 12 px a frame it leads by what it would
+// have lost, so at full speed you stay in the same spot on the screen and can see what's coming. q = how fast the bike moves per frame
+const camLead = (vx, vy) => { const k = clamp((Math.hypot(vx, vy) - 12) / 8, 0, 1); return [vx * 9 * k, vy * 11.5 * k]; };
+// one small step for every tick of the game since the last picture, so it feels the same on a 60 Hz screen, a 120 Hz screen or a slow one
+let camF = 0;
+function camEase(tx, ty, vx, vy, vis = 1) {
+  const n = clamp(frame - camF, 0, 8), L = camLead(vx, vy); camF = frame;
+  for (let i = n - 1; i >= 0; i--) { cam.x += (tx + L[0] * vis - vx * vis * i - cam.x) * 0.1; cam.y += (ty + L[1] * vis - vy * vis * i - cam.y) * 0.08; }
+}
 const myLane = () => !Depth.on ? { x: 0, y: 0 } : Race.riding ? Race.lane(Race.slot) : Depth.lane(Depth.ME);   // the strip of track I ride on
 function drawWorld(followSim) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -705,11 +714,11 @@ function drawWorld(followSim) {
   } else if (rv) {
     const mx = (rv.R.x + rv.F.x) / 2, my = (rv.R.y + rv.F.y) / 2;
     const tx = mx - W / SC * 0.36 + Math.max(-60, Math.min(160, (rv.vx || 0) * 22)), ty = my - H / SC * 0.56;
-    cam.x += (tx - cam.x) * 0.1; cam.y += (ty - cam.y) * 0.08;
+    camEase(tx, ty, rv.vx || 0, rv.vy || 0, RP_SPEEDS[replay.sp]);   // (slow motion and rewind lead less, or the other way)
   } else if (followSim) {
-    const m = sim.mid(), vx = sim.p[0].x - sim.p[0].px;
+    const m = sim.mid(), vx = sim.p[0].x - sim.p[0].px, go = state === 'ride' && !sim.crashed ? 2 : 0;
     const tx = m.x - W / SC * 0.36 + Math.max(-60, Math.min(160, vx * 22)), ty = m.y - H / SC * 0.56;
-    cam.x += (tx - cam.x) * 0.1; cam.y += (ty - cam.y) * 0.08;
+    camEase(tx, ty, vx * go, (sim.p[0].y - sim.p[0].py) * go);
   } else {
     // menus: slow scenic pan along the track
     const span = M.finish + 400, x = (frame * 0.7) % span - 300, gy = groundY(x + W / SC * 0.4);

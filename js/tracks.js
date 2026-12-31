@@ -228,27 +228,30 @@ function buildMegaRamp() {
   const b = makeTrackBuilder(), K = MEG.kick;
   const roll = k => Math.round(Math.hypot(k.vx, k.vy, Math.sqrt(2 * 0.42 * k.h)));
   const jump = k => { b.flat(50, 'road').ramp(k.len, -k.h, 'road'); b.lander(k.vx, k.vy, k.hang, k.clear, k.out, 'road'); };
+  b.vterm(MEG.vterm);   // the air is thicker here: falling never gets faster than you can follow
   b.flat(400, 'road').sign('MEGA RAMP', 'THE TOWER ➜').flat(140, 'road');
   b.ramp(80, 30, 'road').slope(MEG.rollLen, MEG.rollDrop, 'road').flat(200, 'road');    // the roll-in
   b.sign('THE MEGA GAP', 'SEND IT ➜'); jump(K[0]); b.flat(160, 'road');
   b.cp(roll(K[1])).sign('THE LAUNCHER', 'STEEP ➜'); jump(K[1]); b.flat(160, 'road');
   b.cp(roll(K[2])).sign('THE CAR GAP', '➜'); jump(K[2]); b.flat(160, 'road');
-  b.cp(roll(K[3])).sign('THE BIG LAUNCHER', 'EVEN HIGHER ➜'); jump(K[3]); b.flat(200, 'road');
-  b.cp(roll(K[5])).sign('THE STAIRWAY', 'FLOAT IT ➜'); jump(K[5]); b.flat(200, 'road');
-  b.cp(roll(K[6])).sign('THE CANNON', 'STEEP ➜'); jump(K[6]); b.flat(200, 'road');
+  b.cp(roll(K[3])).sign('THE BIG LAUNCHER', 'EVEN HIGHER ➜'); jump(K[3]); b.flat(160, 'road');
+  b.cp(roll(K[5])).sign('THE STAIRWAY', 'FLOAT IT ➜'); jump(K[5]); b.flat(160, 'road');
+  b.cp(roll(K[6])).sign('THE CANNON', 'STEEP ➜'); jump(K[6]); b.flat(160, 'road');
   b.cp(roll(K[4])).sign('MEGA GAP II', 'THE BIG ONE ➜'); jump(K[4]); b.flat(200, 'road');
   return b.finish(900, 'road');
 }
-// Mega Ramp's numbers (take-off speeds in px per frame measured by a test rider; hang in frames)
-const MEG = { rollLen: 1100, rollDrop: 950,
+// Mega Ramp's numbers (take-off speeds in px per frame measured by a test rider; hang in frames). vterm = where the wind starts to hold you
+// back: about 32 px per frame flat out, it used to be 42. Hang is chosen so no landing is steeper than about 53 degrees (56 on the last one).
+// Change one of these and the rest have to be measured again.
+const MEG = { rollLen: 1200, rollDrop: 950, vterm: 26,
   kick: [
-    { len: 300, h: 150, vx: 14.5, vy: -14.2, hang: 140, clear: 160, out: 1400 },
-    { len: 240, h: 150, vx: 17.4, vy: -21.6, hang: 120, clear: 170, out: 1300 },
-    { len: 260, h: 120, vx: 20.5, vy: -18, hang: 120, clear: 150, out: 1300 },
-    { len: 260, h: 170, vx: 13.4, vy: -17.1, hang: 125, clear: 170, out: 1400 },
-    { len: 340, h: 170, vx: 20, vy: -19.3, hang: 170, clear: 180, out: 1800 },
-    { len: 300, h: 130, vx: 22.8, vy: -18.6, hang: 130, clear: 160, out: 1400 },
-    { len: 230, h: 160, vx: 14.8, vy: -20.3, hang: 125, clear: 170, out: 1400 }
+    { len: 320, h: 125, vx: 18.2, vy: -13, hang: 85, clear: 160, out: 1260 },
+    { len: 260, h: 130, vx: 16.8, vy: -15.1, hang: 86, clear: 170, out: 1170 },
+    { len: 280, h: 108, vx: 19.5, vy: -13.4, hang: 90, clear: 150, out: 1170 },
+    { len: 270, h: 140, vx: 16.4, vy: -15.4, hang: 85, clear: 170, out: 1260 },
+    { len: 400, h: 190, vx: 16.3, vy: -14.6, hang: 89, clear: 180, out: 1620 },
+    { len: 320, h: 120, vx: 19.7, vy: -13, hang: 89, clear: 160, out: 1260 },
+    { len: 250, h: 132, vx: 16.3, vy: -15.5, hang: 85, clear: 170, out: 1260 }
   ] };
 
 function buildCanyonDoubles() {
@@ -492,7 +495,6 @@ function buildWidowmaker() {
   const b = makeTrackBuilder();
   const steps = (n, run, rise, step) => { for (let i = 0; i < n; i++) b.straight(run, -rise, 'dirt').straight(20, -step, 'rock'); return b; };          // climb, rock step, climb, rock step...
   const kicks = (n, run, rise, h) => { for (let i = 0; i < n; i++) b.straight(run, -rise, 'dirt').ramp(72, -h, 'dirt').flat(270, i % 2 ? 'grass' : 'dirt'); return b; };   // a kicker at the top of each pitch, onto a shelf
-  const down = (len, dy, t = 'grass') => b.flat(200, 'grass').slope(len, dy, t).flat(240, 'dirt');
   b.flat(480, 'road').sign('WIDOWMAKER', 'KEEP IT DOWN ➜').slope(200, -30, 'dirt').flat(160, 'dirt');
   steps(4, 170, 62, 18); down(620, 270); b.cp();                                                            // hill one: small steps
   kicks(3, 270, 130, 52); down(700, 380); b.cp();                                                           // hill two: shelves
@@ -602,7 +604,7 @@ const TRACKS = [
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · FIVE GIANT JUMPS · 6 SECONDS IN THE CANYON', theme: 'sunset', build: buildBigAir, gold: 1800, silver: 2200 },
   { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · MOTOCROSS JUMPS', theme: 'sunset', build: buildCanyonDoubles, gold: 840, silver: 1140 },
-  { id: 'mega', name: 'MEGA RAMP', sub: 'HARD · THE TOWER · QUARTER PIPES · MEGA GAPS', theme: 'sunset', build: buildMegaRamp, gold: 1740, silver: 2160, rev: 2 },
+  { id: 'mega', name: 'MEGA RAMP', sub: 'HARD · THE TOWER · QUARTER PIPES · MEGA GAPS', theme: 'sunset', build: buildMegaRamp, gold: 1440, silver: 1800, rev: 3 },
   { id: 'rattler', name: 'THE RATTLER', sub: 'HARD · DESERT WHOOPS · LEDGES · FLAT LANDINGS · BRING LONG TRAVEL', theme: 'sunset', build: buildRattler, gold: 1800, silver: 2400 },
   { id: 'widow', name: 'WIDOWMAKER', sub: 'HARD · HILL CLIMBS · ROCK STEPS · BRING A LONG SWINGARM', theme: 'tropic', build: buildWidowmaker, gold: 1920, silver: 2520 },
   { id: 'redline', name: 'REDLINE', sub: 'MEDIUM · NIGHT DRAG STRIP · SPEED TRAPS · ALL ABOUT TOP SPEED', theme: 'city', build: buildRedline, gold: 1800, silver: 2400 },
