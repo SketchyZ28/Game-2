@@ -373,21 +373,23 @@ function drawRigIn(v, rider, bike, t, opts) {
       hip = [hip[0] + (hipT[0] - hip[0]) * hb, hip[1] + (hipT[1] - hip[1]) * hb];
       sh = [sh[0] + (shT[0] - sh[0]) * hb, sh[1] + (shT[1] - sh[1]) * hb];
     }
-    const FR = rider.fur, C = FR ? { far: FR.far, near: FR.near, edge: FR.edge, neck: FR.near, boot: FR.paw, glove: FR.paw } : { far: '#37474f', near: '#90a4ae', edge: '#15171c', neck: '#546e7a', boot: '#263238', glove: '#263238' }, joint = (x, y, z) => { if (!FR) servo(x, y, z); };   // robot parts, or fur (Captain Koon)
+    const BD = Bodies.has(rider), FR = rider.fur, C = FR ? { far: FR.far, near: FR.near, edge: FR.edge, neck: FR.near, boot: FR.paw, glove: FR.paw } : BD ? { ...Bodies.neck(rider), neck: Bodies.neck(rider).near } : { far: '#37474f', near: '#90a4ae', edge: '#15171c', neck: '#546e7a', boot: '#263238', glove: '#263238' }, joint = (x, y, z) => { if (!FR && !BD) servo(x, y, z); };   // robot parts, or fur (Captain Koon)
     // rear brake pedal (left foot, the side we see): the boot always covers it and presses it when you brake
     const brk = clamp(v.brake || 0, 0, 1), pedalPiv = [-3 * sx, -11 * sy], pedalTip = [pedalPiv[0] + 9 * Math.cos(0.15 + brk * 0.45), pedalPiv[1] + 9 * Math.sin(0.15 + brk * 0.45)];
     const nearFoot = [pedalTip[0] - 2, pedalTip[1] - 2];
-    const k2 = ik(hip[0], hip[1], peg[0] + 2, peg[1], 16, 17, -1); if (FR) koonLimb('leg', hip, k2, [peg[0] + 1, peg[1] - 3], true, 0); else { capsule(hip[0], hip[1], k2[0], k2[1], 6, C.far, C.edge); capsule(k2[0], k2[1], peg[0] + 2, peg[1], 5, C.far, C.edge); }
-    const e2 = ik(sh[0], sh[1], grip[0] - 2, grip[1], 15, 15, 1); if (FR) koonLimb('arm', sh, e2, [grip[0] - 2, grip[1]], true); else { capsule(sh[0], sh[1], e2[0], e2[1], 5, C.far, C.edge); capsule(e2[0], e2[1], grip[0] - 2, grip[1], 4.5, C.far, C.edge); }
+    const k2 = ik(hip[0], hip[1], peg[0] + 2, peg[1], 16, 17, -1); if (FR) koonLimb('leg', hip, k2, [peg[0] + 1, peg[1] - 3], true, 0); else if (BD) Bodies.limb(rider, true, hip, k2, [peg[0] + 1, peg[1] - 3], false); else { capsule(hip[0], hip[1], k2[0], k2[1], 6, C.far, C.edge); capsule(k2[0], k2[1], peg[0] + 2, peg[1], 5, C.far, C.edge); }
+    const shA = BD ? [sh[0] + (hip[0] - sh[0]) * 0.15, sh[1] + (hip[1] - sh[1]) * 0.15] : sh;   // these arms join a little lower than a robot's
+    const e2 = ik(shA[0], shA[1], grip[0] - 2, grip[1], 15, 15, 1); if (FR) koonLimb('arm', sh, e2, [grip[0] - 2, grip[1]], true); else if (BD) Bodies.limb(rider, false, shA, e2, [grip[0] - 2, grip[1]], false); else { capsule(sh[0], sh[1], e2[0], e2[1], 5, C.far, C.edge); capsule(e2[0], e2[1], grip[0] - 2, grip[1], 4.5, C.far, C.edge); }
     if (rider.cape && !opts.ghost) drawCape(sh, v, t, a);
     if (FR) { drawKoonTail(hip, v, t, a, FR); const lx = -47 * sx, ly = -37 * sy; if (!opts.ghost) drawKoonLantern(lx, ly, t, -a + Math.min(1.1, (v.speed || 0) * 0.1) + Math.sin(t * 0.17) * 0.16); }
     if (v.jet && !FR) { const bx = (hip[0] + sh[0]) / 2 - 12, by = (hip[1] + sh[1]) / 2; ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.atan2(sh[1] - hip[1], sh[0] - hip[0]) + Math.PI / 2); drawJetpackShape(0, 0, 0.75, v.jetOn, t); ctx.restore(); }
+    if (BD) { Bodies.chest(rider, hip, sh, v.speed || 0, t); Bodies.tail(rider, hip, v, t); }
     const tx = sh[0] - hip[0], ty = sh[1] - hip[1], ta = Math.atan2(ty, tx), tl = Math.hypot(tx, ty);
     ctx.save(); ctx.translate(hip[0], hip[1]); ctx.rotate(ta);
     if (FR) {   // the jetpack and his own drawn body
       ctx.save(); ctx.translate(tl * 0.56, -5); ctx.rotate(Math.PI / 2); drawKoonPack(t, v.jet && v.jetOn); ctx.restore();
       koonBody(tl);
-    } else {
+    } else if (!BD) {
     rr(-2, -8, tl + 4, 16, 4); ctx.fillStyle = '#78909c'; ctx.fill(); ctx.strokeStyle = '#15171c'; ctx.lineWidth = 2 * THIN; ctx.stroke();
     ctx.fillStyle = '#546e7a'; rr(4, -6, tl - 8, 6, 2); ctx.fill();
     ctx.fillStyle = neon; ctx.fillRect(5, 3.5, tl - 10, 1.6);
@@ -401,7 +403,7 @@ function drawRigIn(v, rider, bike, t, opts) {
     joint(hip[0], hip[1], 4.5);
     capsule(pedalPiv[0], pedalPiv[1], pedalTip[0], pedalTip[1], 2.5, brk > 0.1 ? '#ff5252' : '#b0bec5');   // brake pedal
     const k1 = ik(hip[0], hip[1], nearFoot[0], nearFoot[1], 16 + hi * 2, 17 + hi * 2, -1);
-    if (FR) koonLimb('leg', hip, k1, [nearFoot[0] - 1, nearFoot[1] - 3], false, 0); else {
+    if (FR) koonLimb('leg', hip, k1, [nearFoot[0] - 1, nearFoot[1] - 3], false, 0); else if (BD) Bodies.limb(rider, true, hip, k1, [nearFoot[0] - 1, nearFoot[1] - 3], true); else {
     capsule(hip[0], hip[1], k1[0], k1[1], 7, C.near, C.edge); capsule(k1[0], k1[1], nearFoot[0], nearFoot[1], 6, C.near, C.edge);
     capsule(k1[0] - 1, k1[1] + 2, nearFoot[0] - 1, nearFoot[1] - 3, 2.5, '#ffb300', '#3e2723');
     joint(k1[0], k1[1], 3.6);
@@ -423,8 +425,8 @@ function drawRigIn(v, rider, bike, t, opts) {
       const e = off * off * (3 - 2 * off);   // ease it off the bar and back
       hand = [grip[0] + (wx - grip[0]) * e, grip[1] + (wy - grip[1]) * e];
     }
-    const e1 = ik(sh[0], sh[1], hand[0], hand[1], 15, 15, 1);
-    if (FR) koonLimb('arm', sh, e1, hand, false); else {
+    const e1 = ik(shA[0], shA[1], hand[0], hand[1], 15, 15, 1);
+    if (FR) koonLimb('arm', sh, e1, hand, false); else if (BD) Bodies.limb(rider, false, shA, e1, hand, true); else {
     joint(sh[0], sh[1], 4.5);
     capsule(sh[0], sh[1], e1[0], e1[1], 6, C.near, C.edge); capsule(e1[0], e1[1], hand[0], hand[1], 5.5, C.near, C.edge);
     capsule(e1[0] + 1, e1[1] + 1.5, hand[0] - 1, hand[1] + 1.5, 1.2, neon, 'rgba(0,0,0,0)');
@@ -454,6 +456,7 @@ function makeDebris(sim, rider, why) {
     { kind: 'leg', x: Hd.x - 2, y: Hd.y + 36, vx: vx * 0.5 - 1, vy: vy - 2, a: 0, va: -0.3 }
   ];
   if (rider.fur) d.splice(0, 4, { kind: 'ball', x: Hd.x - 2, y: Hd.y + 12, vx, vy: vy - 4, a: 0, va: 0.24 }, { kind: 'lantern', x: Hd.x - 30, y: Hd.y + 20, vx: vx * 0.7 - 1, vy: vy - 6, a: 0, va: -0.2 }, { kind: 'pack', x: Hd.x - 12, y: Hd.y + 14, vx: vx * 0.6, vy: vy - 7, a: 0, va: 0.35 });   // he isn't a robot: he curls up and rolls, and his things go flying
+  if (Bodies.soft(rider)) d.splice(0, 4, { kind: 'ball', x: Hd.x - 2, y: Hd.y + 12, vx, vy: vy - 4, a: 0, va: 0.24 });   // the cats and Buddy tuck and roll
   for (let k = 0; k < 6; k++) d.push({ kind: 'bolt', x: Hd.x, y: Hd.y + 20, vx: (Math.random() - 0.5) * 8, vy: -Math.random() * 7, a: 0, va: Math.random() });
   for (let k = 0; k < 20; k++) parts.push({ x: Hd.x, y: Hd.y, vx: (Math.random() - 0.5) * 7, vy: -Math.random() * 6, life: 30, max: 30, col: Math.random() < 0.5 ? '#ffd740' : '#ff6d00', sz: 2.5, g: 0.25 });
   if (why === 'water') for (let k = 0; k < 30; k++) parts.push({ x: Hd.x, y: Hd.y, vx: (Math.random() - 0.5) * 6, vy: -Math.random() * 8, life: 45, max: 45, col: 'rgba(200,235,255,0.9)', sz: 4, g: 0.25 });
@@ -473,6 +476,8 @@ function drawDebrisIn(debris, rider) {
     ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.a);
     if (d.kind === 'lantern') drawKoonLantern(0, -11, 0, 0);
     else if (d.kind === 'pack') { ctx.translate(6, 0); drawKoonPack(0, false); }
+    else if (d.kind === 'ball' && !rider.fur) { ctx.translate(0, -8); Bodies.ball(rider); drawHead(rider, { a: 0, air: false, airF: 0, gas: 0, speed: 0 }, 0); }
+    else if (d.kind !== 'head' && d.kind !== 'bolt' && Bodies.has(rider) && !rider.fur && d.kind !== 'ball') Bodies.piece(rider, d.kind, 0);
     else if (d.kind === 'ball') { const F = rider.fur; ctx.translate(0, -8); ctx.fillStyle = F.near; ctx.strokeStyle = F.edge; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(-3, 3, 14, 0, 7); ctx.fill(); ctx.stroke(); ctx.lineCap = 'butt'; for (const [w, c] of [[11, F.edge], [8, F.near]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(-3, 3, 13, 0.5, 3.4); ctx.stroke(); } ctx.strokeStyle = F.stripe; ctx.lineWidth = 8; for (const q of [0.9, 1.6, 2.3]) { ctx.beginPath(); ctx.arc(-3, 3, 13, q, q + 0.32); ctx.stroke(); } ctx.fillStyle = F.paw; for (const [x, y] of [[9, 10], [2, 16]]) { ctx.beginPath(); ctx.arc(x, y, 3.6, 0, 7); ctx.fill(); }
       drawHead(rider, { a: 0, air: false, airF: 0, gas: 0, speed: 0 }, 0); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; }
     else if (d.kind === 'head') {

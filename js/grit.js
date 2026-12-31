@@ -65,7 +65,7 @@ const Grit = (() => {
   let stacks = [], bits = [], stackFor = null, smashed = 0;
   const LOOKS = { snow: ['#ffffff', '#cfe2f4', '#a9c6e2'], moon: ['#b8b8c0', '#8f8f98', '#74747e'], road: ['#ff5a36', '#ffffff', '#ff5a36'], wood: ['#c98f4e', '#a8703a', '#8a5528'] };
   function build() {
-    stackFor = track; stacks = []; bits = []; smashed = 0; if (trackDef.mode || M.climb || !level) return; let x = M.start + 620, i = 1; const end = M.finish - 350, okS = { dirt: 'wood', path: 'wood', grass: 'wood', sand: 'wood', snow: 'snow', moon: 'moon', road: 'road', street: 'road', hwy: 'road' };
+    stackFor = track; stacks = []; bits = []; smashed = 0; if (trackDef.mode || trackDef.id === 'strip' || M.climb || !level) return; let x = M.start + 620, i = 1; const end = M.finish - 350, okS = { dirt: 'wood', path: 'wood', grass: 'wood', sand: 'wood', snow: 'snow', moon: 'moon', road: 'road', street: 'road', hwy: 'road' };
     while (x < end && stacks.length < 8) { const s = okS[surfAt(x)], y = groundY(x); let flat = s && isFinite(y) && surfAt(x - 70) === surfAt(x) && surfAt(x + 70) === surfAt(x); for (const d of [-110, -70, -35, 35, 70, 110]) if (flat && !(Math.abs(groundY(x + d) - y) < (Math.abs(d) < 40 ? 7 : 24))) flat = false; if (flat && M.checkpoints.some(c => Math.abs((c.x ?? c) - x) < 170)) flat = false; if (flat && (M.ponds || []).some(p => x > p.x1 - 90 && x < p.x2 + 90)) flat = false; if (flat && (M.gaps || []).some(g => x > g.x1 - 330 && x < g.x2 + 90)) flat = false; if (flat) { stacks.push({ x, y, s, broke: false }); x += 900 + seeded(i++ * 7) * 900; } else x += 45; }
   }
   function burst(b, v, L, me) {

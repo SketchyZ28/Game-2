@@ -8,6 +8,7 @@
 // ---------------- world state ----------------
 let trackIdx = Store.get('track', 0) % TRACKS.length, riderIdx = Store.get('rider', 0) % RIDERS.length, bikeIdx = Store.get('bike', 0) % BIKES.length;
 let assist = Store.get('assist', false);
+let last = 0;   // the main loop's clock (0 until every file has loaded)
 let trackDef, track, M, theme, world, groundY;
 let sim = null, debris = [], popups = [], ghost = null, ghosts = [], rec = null, lastResult = null, wh = null;
 const cam = { x: 0, y: -200 };
@@ -164,7 +165,7 @@ function demoStep() {
 
 // ---------------- ride ----------------
 function startRide() {
-  Arcade.fix(); Dash.reset();
+  Arcade.fix(); Dash.reset(); Garage.clear();
   Sound.music(trackDef.theme, trackDef.id); Sound.init();
   HAND_EASY = trackDef.mode === 'wheelie' || trackDef.mode === 'stars' || trackDef.id === 'charm';
   if (!Shop.on) Store.set('track', trackIdx); Store.set('rider', riderIdx); Store.set('bike', bikeIdx); Store.set('assist', assist);
@@ -182,6 +183,7 @@ function startRide() {
   sceneRef = null;
   if (M.airStart) { state = 'intro'; intro = { f: 0 }; zoom = 1; Sound.noise(3.2, 0.06, 110); return; }   // Drop Zone: the cargo plane first
   addPop(trackDef.name, '#ffd740', 90, 1.3);
+  if (Shop.onStrip) { Drag.begin(); return; }
   addPop('HOLD GAS TO GO!', '#ffffff', 90, 0.8); Wheelies.intro();
   if (Shop.on) addPop(Input.usedTouch ? 'TAP THE LABEL TO SWAP PARTS' : 'T / SELECT SWAPS STOCK AND YOURS', '#ffd740', 150, 0.75);
 }
@@ -220,6 +222,7 @@ function finishRide() {
   if (!kept) saveFull('GHOST');
   lastRun = ghostData; lastInputs = RunCode.log && !mod && !trackDef.custom && !M.climb && !M.chal && !Race.riding ? { track: trackDef.id, rev: trackRev(), rider: entry.rider, bike: entry.bike, tune: tuneOf(entry.bike), kid: assist ? 1 : 0, t: entry.t, f: entry.f, phys: PHYS, ev: RunCode.log.ev } : null;
   lastResult = { entry, mod, place, isRecord, isPB: isPB && !isRecord && kept, isBikeRec, medal: wm || fm ? null : sm ? Wheelies.medal(entry.stars) : medalFor(entry.t, entry.f), wm, fm, sm, got: sm ? Wheelies.done : null };
+  Garage.earn(trackDef, entry, Race.riding ? Math.max(0, Race.list.filter(p => p.on).length - Race.place()) : 0);
   if (!Race.riding) lastResult.arc = Arcade.result(entry, lastResult.medal);
   if (Race.riding) Race.done(); else openScreen('results');
 }
@@ -267,8 +270,8 @@ function rideUpdate(inp) {
   wheelieUpdate();
   for (const e of sim.events) {
     if (e.k === 'zap') { addPop(['ZAPPED!', 'ZZZAP! -FUEL', 'SHOCKING!'][Math.floor(Math.random() * 3)], '#ffd740', 50, 0.9); Haptics.hit('bottom'); Sound.noise(0.2, 0.12, 3200); }
-    if (e.k === 'crash') { tricks.pending = 0; Haptics.hit('crash'); const L = RIDERS[riderIdx].fur ? FUR_LINES : CRASH_LINES, l = L[e.why] || L.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
-    if (e.k === 'respawn') { debris = []; addPop(RIDERS[riderIdx].fur ? 'BACK ON! GO GO GO' : 'REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
+    if (e.k === 'crash') { tricks.pending = 0; Haptics.hit('crash'); const L = (RIDERS[riderIdx].fur || Bodies.soft(RIDERS[riderIdx])) ? FUR_LINES : CRASH_LINES, l = L[e.why] || L.head; addPop(l[Math.floor(Math.random() * l.length)], '#ff5252', 80, 1.1); debris = makeDebris(sim, RIDERS[riderIdx], e.why); Sound.noise(0.35, 0.18, e.why === 'water' ? 600 : 1800); Sound.blip(90, 0.4, 'sawtooth', 0.08); }
+    if (e.k === 'respawn') { debris = []; addPop((RIDERS[riderIdx].fur || Bodies.soft(RIDERS[riderIdx])) ? 'BACK ON! GO GO GO' : 'REBUILT! GO GO GO', '#76ff03', 50, 0.9); Sound.blip(660, 0.08); setTimeout(() => Sound.blip(880, 0.1), 80); const m = sim.mid(); for (let k = 0; k < 16; k++) parts.push({ x: m.x + (Math.random() - 0.5) * 60, y: m.y - 40 + (Math.random() - 0.5) * 60, vx: 0, vy: -1, life: 30, max: 30, col: RIDERS[riderIdx].color, sz: 3, g: 0 }); }
     if (e.k === 'splash' && e.big) { const pd = sim.pondAt(e.x, sim.mid().y), v = sim.speed; if (pd && v > 6) { for (let k = 0; k < 46; k++) { const a = -0.3 - Math.random() * 1.2; parts.push({ x: e.x, y: pd.y, vx: Math.cos(a) * (3 + Math.random() * 8) + v * 0.3, vy: Math.sin(a) * (5 + Math.random() * 9), life: 55, max: 55, col: 'rgba(235,250,255,0.9)', sz: 3 + Math.random() * 3, g: 0.2 }); } for (let k = 0; k < 14; k++) parts.push({ x: e.x + (Math.random() - 0.5) * 60, y: pd.y - 10, vx: v * 0.15 + (Math.random() - 0.5) * 2, vy: -0.5 - Math.random(), life: 80, max: 80, col: 'rgba(255,255,255,0.3)', sz: 12 + Math.random() * 10, g: -0.005 }); addPop('SPLASHDOWN!', '#80d8ff', 60, 1); } }
     if (e.k === 'splash') { Grit.wash('me', e.x, 0, e.big, true); Haptics.hit('land', e.big ? 0.5 : 0.2); const pd = sim.pondAt(e.x, sim.mid().y); if (pd) for (let k = 0; k < (e.big ? 30 : 16); k++) parts.push({ x: e.x, y: pd.y, vx: (Math.random() - 0.3) * 6, vy: -Math.random() * (e.big ? 7 : 4), life: 40, max: 40, col: 'rgba(225,245,255,0.9)', sz: 3.5, g: 0.22 }); Sound.noise(0.25, 0.1, 2500); }
     if (e.k === 'skip') {   // stone skipping: count them up, each one a burst of spray
@@ -347,7 +350,7 @@ function openScreen(name) {
   if (name === 'title') { Arcade.off(); Shop.off(); }
   state = name; focus = 0; screen = SCREENS[name](); setup = null; Haptics.hold(0); Haptics.stopAll();
   if (name !== 'ride') Sound.engine(0, 0, false, false, false);
-  if (name === 'title') Sound.music(null);
+  if (name === 'title') { Sound.music(null); if (last) Garage.welcome(); }
 }
 let recMod = false, recBike = null;   // the RECORDS screen: one bike's board, or all of them
 function stepRecBike(d) { const ids = [null, ...BIKES.map(b => b.id)]; recBike = ids[(ids.indexOf(recBike) + d + ids.length) % ids.length]; }
@@ -398,7 +401,7 @@ const SCREENS = {
   ] }),
   bike: () => ({ title: 'PICK A BIKE', back: () => openScreen('rider'), rows: [
     { carousel: 'bike', label: () => BIKES[bikeIdx].name, left: () => { bikeIdx = (bikeIdx + BIKES.length - 1) % BIKES.length; }, right: () => { bikeIdx = (bikeIdx + 1) % BIKES.length; }, ok: () => startRide() },
-    { label: () => 'PARTS: ' + (Shop.use ? modNow() ? 'MY PARTS' : 'NONE FITTED YET' : 'STOCK') + '  ➜', ok: () => openScreen('fit'), left: () => Shop.flipUse(), right: () => Shop.flipUse() },
+    { label: () => 'PARTS: ' + (Shop.use ? modNow() ? 'MY PARTS' : 'NONE YET' : 'STOCK') + '  ➜', ok: () => openScreen('fit'), left: () => Shop.flipUse(), right: () => Shop.flipUse() },
     { label: 'TUNE SUSPENSION', ok: () => openScreen('tune') },
     { label: () => 'GHOSTS & REPLAYS (' + ghostLabel() + ')', ok: () => openScreen('ghostmenu'), left: () => cycleGhosts(-1), right: () => cycleGhosts(1) },
     { label: () => 'KID ASSIST: ' + (assist ? 'ON (stays upright)' : 'OFF'), ok: () => { assist = !assist; }, left: () => { assist = !assist; }, right: () => { assist = !assist; } },
@@ -780,7 +783,9 @@ function drawMenu() {
   const addHit = (x, y, ww, hh, fn) => hits.push({ x: x * s + SAFE.l, y: y * s + SAFE.t, w: ww * s, h: hh * s, fn });
   // title strip
   text(screen.title, w / 2, 52, 30, '#ffd740');
-  if (screen.sub) text(typeof screen.sub === 'function' ? screen.sub() : screen.sub, w / 2, 74, 11, '#ff9100');
+  Garage.badge(w); const paid = Garage.paid();
+  if (paid) text(paid, w / 2, 76, Math.min(14, (w - 24) / paid.length / 0.61), '#ffd740');
+  else if (screen.sub) text(typeof screen.sub === 'function' ? screen.sub() : screen.sub, w / 2, 74, 11, '#ff9100');
   if (state === 'title') text('dirtbike trials starring the Spare Parts Smash robots', w / 2, 92, 12, '#e0e0e0', 'center', false);
   const pw = Math.min(640, w - 30), px = (w - pw) / 2;
   let y = state === 'title' ? 118 : (state === 'results' ? 282 : 96);
@@ -1043,7 +1048,7 @@ function drawPopupsOnly() {
 }
 
 // ---------------- main loop ----------------
-let last = performance.now(), acc = 0;
+let acc = 0;
 function update() {
   frame++;
   const inp = Input.poll();
@@ -1090,4 +1095,4 @@ Input.wakeHooks.push(() => Sound.init());
 resize();
 loadTrack(trackIdx);
 openScreen('title');
-addEventListener('load', () => { last = performance.now(); requestAnimationFrame(tick); });   // wait for every file: the loop uses the ones loaded after this
+addEventListener('load', () => { last = performance.now(); Garage.welcome(); requestAnimationFrame(tick); });   // wait for every file: the loop uses the ones loaded after this

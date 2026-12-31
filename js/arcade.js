@@ -24,9 +24,9 @@ const Arcade = (() => {
   const play = () => { if (at >= S.open) { addPop('LOCKED! BEAT STAGE ' + S.open + ' FIRST', '#ff8a65', 90, 0.9); Sound.blip(160, 0.2, 'sawtooth'); return; } openScreen('rider'); };
   function lock(x, y, k, col) { ctx.strokeStyle = col; ctx.lineWidth = 3 * k; ctx.beginPath(); ctx.arc(x, y - 5 * k, 6 * k, Math.PI, 0); ctx.stroke(); ctx.fillStyle = col; rr(x - 10 * k, y - 5 * k, 20 * k, 15 * k, 3 * k); ctx.fill(); ctx.fillStyle = '#120a00'; ctx.beginPath(); ctx.arc(x, y + 2 * k, 2.4 * k, 0, 7); ctx.fill(); }
   return {
+    // (what the prizes so far add up to)
     won() { const w = { fork: 0, shock: 0, arm: 0, rake: 0, filter: 0, exh: 0, cam: 0, turbo: 0, nos: 0 }; for (const [n, k, v] of PRIZES) if (count() >= n) w[k] = Math.max(w[k], v); w.volt = w.filter + w.cam + w.turbo; w.watt = w.exh + w.cam + w.turbo; return w; },
-    stageFor: k => PRIZES.find(p => p[1] === k)[0],
-    lock, get on() { return on; }, off() { on = false; }, get S() { return S; }, ORDER,
+    lock, PRIZES, count, get on() { return on; }, off() { on = false; }, get S() { return S; }, ORDER,
     open() { on = true; go(S.open - 1); openScreen('arcade'); },
     // a replay or run code can swap the track behind our back: put the stage's own track back before riding
     fix() { if (on) load(); },
@@ -63,10 +63,10 @@ const Arcade = (() => {
     // after a ride: keep the better medal, and see whether it opened the next stage
     result(entry, md) {
       if (!on || trackDef.id !== ORDER[at]) return null;
-      const r = md ? RANK[md[0]] : 1, was = champ(), had = count(), hit = r >= S.goal; S.medals[trackDef.id] = Math.max(medal(at), r);
+      const r = md ? RANK[md[0]] : 1, was = champ(), hit = r >= S.goal; S.medals[trackDef.id] = Math.max(medal(at), r);
       const opened = settle(), won = !was && champ(); if (opened || won) [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => Sound.blip(f, 0.16, 'triangle', 0.08), 200 + i * 130));
-      const got = PRIZES.filter(p => p[0] > had && p[0] <= count()); if (got.length) addPop('NEW PART: ' + got[got.length - 1][3], '#ffd740', 150, 1);
-      return { hit, won, part: got.length ? 'NEW PART: ' + got.map(p => p[3]).join(' + ') + '!' : '', stage: at + 1, line: won ? '★ YOU BEAT THE WHOLE GAME! ★' : opened ? 'UNLOCKED: ' + def(S.open - 1).name : hit ? 'STAGE BEATEN' : goalText(trackDef) };
+      const G = Garage.prizes(), mine = G.filter(g => !g.bolts), back = G.reduce((a, g) => a + g.bolts, 0); if (mine.length) addPop('NEW PART: ' + mine[mine.length - 1].p[3], '#ffd740', 150, 1);
+      return { hit, won, part: mine.length ? 'NEW PART: ' + mine.map(g => g.p[3]).join(' + ') + '!' : back ? `YOU HAD THAT PART ALREADY: +${back} BOLTS` : '', stage: at + 1, line: won ? '★ YOU BEAT THE WHOLE GAME! ★' : opened ? 'UNLOCKED: ' + def(S.open - 1).name : hit ? 'STAGE BEATEN' : goalText(trackDef) };
     },
     results(R) {
       const more = at + 1 < S.open;

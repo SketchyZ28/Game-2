@@ -197,7 +197,9 @@ const Couch = (() => {
     text('LEAN rider · BRAKE bike / parts · CHECKPOINT kid assist ★ · GAS ready', bx + u * 76.5, y2 + 18, 10, '#d0c8e8', 'center', false); text('keys: T track · C cup · V view · G depth · B robot · R skill · ENTER', bx + u * 76.5, y2 + 34, 9, '#a098b8', 'center', false);
     ctx.restore();
   }
-  function finish() { const o = order(); if (o[0] && o[0].fin) o[0].wins++; if (cup && !cup.scored) { cup.scored = true; o.forEach((p, i) => { p.got = p.fin ? PTS[i] || 1 : 0; p.pts += p.got; }); } Sound.engine(0, 0, false, false, false); openScreen(cup ? 'couchcup' : 'couchend'); menuLock = frame + 50; }
+  // everybody on the couch who finished earns for the garage (robots don't). A ride that was pulled forward still pays, but only for finishing
+  function pay(o) { Garage.clear(); o.forEach((p, i) => { if (p.kind !== 'robot' && p.fin) Garage.earn(trackDef, { t: p.pulls ? 1e9 : p.sim.t, f: p.sim.faults }, o.length - 1 - i); }); }
+  function finish() { const o = order(); pay(o); if (o[0] && o[0].fin) o[0].wins++; if (cup && !cup.scored) { cup.scored = true; o.forEach((p, i) => { p.got = p.fin ? PTS[i] || 1 : 0; p.pts += p.got; }); } Sound.engine(0, 0, false, false, false); openScreen(cup ? 'couchcup' : 'couchend'); menuLock = frame + 50; }
   function drawEnd(x, y, w, h) { const lh = Math.min(28, (h - 16) / 4); order().forEach((p, i) => { const ly = y + 6 + lh * (i + 0.8), z = lh * 0.6; text(nth(i + 1), x + 20, ly, z, '#ffd740', 'left'); text('P' + (p.i + 1) + ' ' + RIDERS[p.r].name, x + 76, ly, z, COL[p.i], 'left'); text(p.fin ? fmt(time(p)) + (extra(p) ? ' (+' + p.pulls * PULL + 's)' : '') : 'DID NOT FINISH', x + w * 0.76, ly, z * 0.9, '#e0e0e0', 'right'); text(p.wins + (p.wins === 1 ? ' WIN' : ' WINS'), x + w - 18, ly, z * 0.85, '#76ff03', 'right'); }); }
   function drawCup(x, y, w, h) {   // points table; after the last race, the podium
     const last = cup.n >= cup.c.ids.length - 1, a = standings(), lh = Math.min(27, (h - 34) / 4);

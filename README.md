@@ -52,6 +52,12 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 ## Balance Point (wheelie challenges)
 Seven tests on one road: hold it 3 seconds, keep the front off the hot strips, rollers, kerbs, a speed camera, past 75° for a second, and over the finish on one wheel. Four is silver, all seven in one ride is gold. Missed one? BACK TO CHECKPOINT puts you in front of it again. Under RIDE it stays locked until somebody holds a 5 second wheelie at Wheelie Park, or arcade mode gets that far (stage 8). The rules are in `js/wheelies.js`, the road is `buildBalance` in `js/tracks.js`.
 
+## Bolts and the garage
+Finishing pays bolts: longer tracks pay more, silver ×1.5, gold ×2, plus a bonus the first time you finish a track or reach a new medal, and 10 for every rider you beat on the couch or online. Spend them on parts. In the Workshop every part is free to try; to ride it on the tracks it has to be yours, bought or won in arcade mode. Prices and pay are in `js/garage.js`.
+
+## Drag strip
+In the Workshop: an eighth of a mile with lights, splits and a time slip. The screen shows how much time each part saves on top of what's fitted, worked out by a computer rider with the real physics. Your best run with each setup is kept under TIME SLIPS (`js/drag.js`).
+
 ## Dashboard
 A speedometer with a rev ring, plus gas, brake and lean. SETTINGS > DASHBOARD has MPH or KM/H, a scrolling input trace, and the old SIMPLE boxes.
 
