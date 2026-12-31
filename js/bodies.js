@@ -17,7 +17,7 @@ const Bodies = (() => {
 
   // ======== copied from Smashers ========
   const FURRY = {   // fur, dark, light, line, how thick, claws
-    amelia: { fur: '#7a6650', hi: '#957f64', dark: '#4a3a2b', light: '#cdb492', line: '#1c1712', dark2: '#66543f', w: 0.92 },
+    amelia: { fur: '#7a6650', hi: '#957f64', dark: '#4a3a2b', light: '#cdb492', paw: '#f8f5ee', line: '#1c1712', dark2: '#66543f', w: 0.92 },
     tommy: { fur: '#949ba3', hi: '#b2b9c0', dark: '#616970', light: '#e4e7ea', line: '#1d2024', dark2: '#747b84', w: 1.16 },
     buddy: { fur: '#90c3f2', hi: '#b4dafb', dark: '#4f8de0', light: '#e2f2ff', line: '#1b449e', dark2: '#6ba4e2', w: 1 }
   };
@@ -76,8 +76,8 @@ const Bodies = (() => {
     const B = c.hero === 'buddy', C = fl || F.fur, D = fl || F.dark, W = (isLeg ? 10.4 : 8.6) * F.w, K = F.line, shorts = B && isLeg, stripe = (q, n) => { if (fl || B) return; for (let i = 0; i < n; i++) stroke([[-W * 0.46, q + i * 4.6], [0, q + 1.4 + i * 4.6, W * 0.3, q + i * 4.6]], D, 1.9); };
     if (isLeg && !B) { shape([[-6, -2], [-4, -7.4, 1, -7.2], [6.6, -7, 6.8, -1], [7.2, u * 0.55, W * 0.45, u], [-W * 0.45, u], [-7, u * 0.5, -6, -2]], C, hip.now ? 0 : 1.7, K); if (hip.now) { stroke([[6.3, -4], [7.8, u * 0.5, W * 0.45, u]], K, 1.7); stroke([[-W * 0.45, u], [-6.4, u * 0.7, -6.2, u * 0.34]], K, 1.7); } if (!fl) stroke([[3.6, -5.6], [5.4, 0, 3.6, u * 0.6]], F.hi, 1.6); } else bar([[0, 0], [0, u]], C, W, K); stripe(u * 0.32, 2); if (shorts) { shape([[-W * 0.86, -4], [W * 0.86, -4], [W * 0.95, u * 0.78], [-W * 0.95, u * 0.78]], fl || '#ff8a3c', 1.7, K); if (!fl) { stroke([[-W * 0.8, u * 0.62], [W * 0.8, u * 0.62]], '#fff', 2); dot(-1, u * 0.22, 2.2, '#ffe14d'); } }
     ctx.translate(0, u); ctx.rotate(a2); bar([[0, 0], [0, l - 1]], C, W * 0.84, K); stroke([[0, -2], [0, 2]], C, W * 0.84); stripe(l * 0.2, 2); ctx.translate(0, l); ctx.rotate(wr);
-    if (isLeg) { const n = B ? 21 : 13; shape([[-6, -4], [4, -5], [n, -3, n, 2.4], [n, 4.8, n - 3, 4.8], [-6, 4.8], [-9, 1, -6, -4]], fl || (B ? F.fur : F.light), 1.7, K); if (!fl) { for (const q of [n - 8, n - 4]) stroke([[q, 0.6], [q + 0.8, 4]], K, 1.1); if (B) dot(1, 1.6, 2.6, F.light); } }
-    else { const r = (o.hit ? 7.6 : 6.4) * (B ? 0.95 : F.w); dot(0, 2.4, r, fl || (B ? F.fur : F.light), 1.7); if (!fl) { for (const q of [-2.4, 1.4]) stroke([[q, r - 1.4], [q, r + 1.2]], K, 1); if (!B && o.front && (o.hit || c.id === 'amelia')) for (const q of [-3.6, 0, 3.6]) shape([[q - 1.3, r + 1], [q + 1.3, r + 1], [q + 0.3, r + (o.hit ? 9 : 5)]], '#fff', 0.9, K); } }
+    if (isLeg) { const n = B ? 21 : 13; shape([[-6, -4], [4, -5], [n, -3, n, 2.4], [n, 4.8, n - 3, 4.8], [-6, 4.8], [-9, 1, -6, -4]], fl || (B ? F.fur : F.paw), 1.7, K); if (!fl) { for (const q of [n - 8, n - 4]) stroke([[q, 0.6], [q + 0.8, 4]], K, 1.1); if (B) dot(1, 1.6, 2.6, F.light); } }
+    else { const r = (o.hit ? 7.6 : 6.4) * (B ? 0.95 : F.w); dot(0, 2.4, r, fl || (B ? F.fur : F.paw), 1.7); if (!fl) { for (const q of [-2.4, 1.4]) stroke([[q, r - 1.4], [q, r + 1.2]], K, 1); if (!B && o.front && (o.hit || c.id === 'amelia')) for (const q of [-3.6, 0, 3.6]) shape([[q - 1.3, r + 1], [q + 1.3, r + 1], [q + 0.3, r + (o.hit ? 9 : 5)]], '#fff', 0.9, K); } }
   }
   function suitLimb(u, l, a2, wr, isLeg) {   // the Maniac's suit under his armor
     const C = ['#4b2478', '#23263a', '#15161f', '#2c3050', '#23263a', '#121320'], W2 = (isLeg ? 10.5 : 9.5) * 0.95 / 2;
@@ -147,7 +147,7 @@ const Bodies = (() => {
   const neck = r => (F => F ? { near: F.fur, edge: F.line } : { near: '#1b1f26', edge: '#0e0f18' })(FURRY[hero(r)]);
   // curled up, for a crash: a ball of fur with paws, tail tucked round
   function ball(r) { const F = FURRY[hero(r)], B = hero(r) === 'buddy'; ctx.save(); ctx.translate(-3, 3); dot(0, 0, 14.5, F.line); dot(0, 0, 13.6, F.dark2); dot(1.6, -1, 12, F.fur); if (B) { ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 13.6, 0, 7); ctx.clip(); shape([[-15, -2], [0, 3, 15, -4], [15, 15], [-15, 15]], '#17a398', 1.4, F.line); surf(-5, 6, 4.6, 0.3); surf(5, 9, 4, 0.8, '#fff1d8'); ctx.restore(); } else for (const q of [2.2, 2.8, 3.4, 4]) stroke([[Math.cos(q) * 13, Math.sin(q) * 13], [Math.cos(q) * 7.5, Math.sin(q) * 7.5]], F.dark, 2.4);
-    for (const [x, y] of [[11, 7], [4, 12.6]]) dot(x, y, 3.8, F.light, 1.4); ctx.restore(); }
+    for (const [x, y] of [[11, 7], [4, 12.6]]) dot(x, y, 3.8, F.paw || F.light, 1.4); ctx.restore(); }
   // the Maniac comes apart like the robots do, but in his own colours
   function piece(r, kind, t) { if (kind === 'torso') chestOf(r, [0, 12], [0, -12], 0, t); else limb(r, kind === 'leg', [0, -14], [0, 0], [kind === 'leg' ? 0 : 4, 13], true); }
   return { has, limb, chest: chestOf, tail, neck, ball, piece, neckwear, collar: r => ['tommy', 'amelia'].includes(hero(r)), soft: r => !!FURRY[hero(r)], S };
