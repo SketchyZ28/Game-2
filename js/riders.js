@@ -123,13 +123,14 @@ function drawManiacHead(v, t, scared, hype) {
   ctx.fillStyle = au; ctx.beginPath(); ctx.arc(0, -6, 26 + Math.sin(t * 0.2) * 2, 0, 7); ctx.fill();
   // flame hair: tapered tendrils rising off the top, licking and streaming back with speed
   for (let i = 0; i < 7; i++) {
-    const bx = -8 + i * 2.7, by = -8 + Math.abs(i - 3) * 0.6, len = 16 + (i % 3) * 5 + (i === 4 ? 6 : 0);
+    const bx = -5.7 + i * 1.9, by = -7.4 + Math.abs(i - 3) * 0.7, len = 16 + (i % 3) * 5 + (i === 4 ? 6 : 0);
     const g = ctx.createLinearGradient(bx, by, bx - back * len * 0.8, by - len); g.addColorStop(0, '#1c4fc0'); g.addColorStop(0.6, '#2f7fe0'); g.addColorStop(1, '#8fd0ff');
     ctx.strokeStyle = g; let px = bx, py = by;
-    for (let k = 1; k <= 6; k++) {
-      const u = k / 6, wig = Math.sin(t * 0.18 + i * 1.3 + u * 4) * (2 + u * 3);
-      const nx = bx - back * len * 0.8 * u + wig * (1 - back * 0.4), ny = by - len * u * (1 - back * 0.35) + back * u * 3;
-      ctx.lineWidth = 4.2 * (1 - u) + 0.8; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(nx, ny); ctx.stroke(); px = nx; py = ny;
+    for (let k = 1; k <= 9; k++) {
+      const u = k / 9, wig = Math.sin(t * 0.18 + i * 1.3 + u * 4) * (1.4 + u * 4.4);
+      const nx = bx + (i - 3) * u * 1.2 - back * len * 0.8 * u + wig * (1 - back * 0.4), ny = by - len * u * (1 - back * 0.35) + back * u * 3;
+      ctx.lineWidth = 7.4 * Math.pow(1 - u, 1.35) + 0.8;   // fat at the root, a fine point at the tip
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(nx, ny); ctx.stroke(); px = nx; py = ny;
     }
   }
   // helmet
