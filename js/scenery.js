@@ -220,7 +220,7 @@ const THEMES = {
   // ---------------- sunset coast (from Spare Parts Smash) ----------------
   sunset: {
     surf: {
-      road: { top: '#3a3d46', edge: '#55596a' }, dirt: { top: '#7a4a2a', edge: '#a0653a' }, grass: { top: '#4f6b2a', edge: '#6f8f3a' },
+      road: { top: '#3a3d46', edge: '#55596a' }, dirt: { top: '#7a4a2a', edge: '#a0653a' }, grass: { top: '#8a6a34', edge: '#d8a450' },
       terrace: { top: '#4f6b2a', edge: '#6f8f3a' }, rock: { top: '#6b6f78', edge: '#8a8f9a' }, bridge: { top: '#6d4c41', edge: '#8d6e63' },
       sand: { top: '#a88a5c', edge: '#c9a86f' }, grave: { top: '#3b2a52', edge: '#5e4a80' }, cliff: { top: '#4a2e1e' }, water: { top: '#1e88e5' }, log: { top: '#5d4037', edge: '#8d6e63' }
     },

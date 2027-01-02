@@ -37,27 +37,38 @@ function buildPalmValley() {
 }
 
 function buildCoastalTrail() {
-  // the full ride from Spare Parts Smash: off the highway, two waterfalls, a rope bridge, a cliff drop
+  // the full ride from Spare Parts Smash, and then some: off the highway, canyon waterfalls, rope bridges, whoops, tide pools, and a cliff drop into the dark
   const b = makeTrackBuilder();
   b.flat(520, 'road').sign('EXIT 88', 'COASTAL TRAIL ➜').slope(220, 40, 'road');
   b.cp();
   b.hills(760, 34, 2, 'dirt');
-  b.slope(420, -170, 'dirt').flat(140, 'dirt');
-  b.ramp(170, -50, 'dirt').gap(220, 300, 60, false).slope(340, 120, 'dirt').flat(140, 'dirt');
+  b.slope(420, -170, 'dirt').flat(160, 'dirt').slope(260, 60, 'dirt').flat(160, 'dirt');   // a little dip before the kicker: that's your run-up
+  b.ramp(180, -48, 'dirt').gap(165, 300, 54, false).slope(520, 130, 'dirt').flat(200, 'dirt');
   b.cp();
   b.bumps(420).flat(60, 'dirt');
-  b.slope(200, 60, 'dirt').pond(320, 90).flat(80, 'sand');   // a tide pool
-  b.bridge(380).flat(100, 'dirt');
+  b.slope(260, 60, 'dirt').flat(60, 'sand').pond(320, 90).flat(160, 'sand');   // a tide pool
+  b.bridge(380).flat(160, 'dirt');
   b.cp();
-  b.slope(460, -280, 'dirt').flat(90, 'dirt');
+  b.sign('SNAKE RIDGE', 'UP, DOWN, UP, DOWN ➜').slope(360, -130, 'dirt').slope(320, 90, 'dirt').slope(360, -150, 'dirt').slope(340, 110, 'dirt').slope(380, -150, 'dirt').flat(160, 'rock').slope(620, 290, 'dirt').flat(220, 'dirt');
+  b.cp(12);
+  b.sign('THE WHOOPS', 'STAND UP, HOLD ON ➜').hills(1100, 17, 7, 'dirt').flat(200, 'dirt').ramp(160, -48, 'dirt').flat(260, 'grass').slope(340, 90, 'dirt').flat(200, 'dirt');
   b.cp();
-  b.slope(280, 150, 'dirt').flat(110, 'dirt');
-  b.ramp(190, -64, 'dirt').gap(235, 360, 120, true).slope(360, 150, 'dirt').flat(160, 'dirt');
+  b.slope(460, -280, 'dirt').flat(140, 'dirt');
   b.cp();
-  b.hills(520, 42, 1.5, 'dirt').flat(80, 'dirt');
-  b.slope(320, -130, 'dirt').ramp(90, -30, 'dirt');
+  b.slope(340, 150, 'dirt').flat(160, 'dirt').sign('WINDY GAP', 'FULL GAS ➜');
+  b.ramp(200, -54, 'dirt').gap(200, 360, 80, true).slope(620, 170, 'dirt').flat(260, 'dirt');
+  b.cp();
+  b.sign('TIDE POOLS', 'KEEP IT FAST ➜').slope(300, 80, 'sand').flat(80, 'sand').pond(360, 90).flat(160, 'rock').pond(300, 90).flat(180, 'sand').slope(300, -70, 'dirt').flat(160, 'dirt').log(14).flat(160, 'dirt').log(16).flat(180, 'dirt');
+  b.cp();
+  b.sign('ROPE BRIDGES', 'ONE AT A TIME ➜').bridge(420).flat(200, 'rock').bridge(480).flat(220, 'dirt');
+  for (let i = 0; i < 3; i++) { b.slope(150, -62, 'rock'); b.flat(140, 'dirt'); }
+  b.cp();
+  b.slope(640, 300, 'dirt').flat(200, 'dirt').ramp(200, -62, 'dirt').flat(320, 'grass').slope(640, 180, 'dirt').flat(240, 'dirt');   // the big one
+  b.hills(900, 42, 2.5, 'dirt').flat(160, 'dirt');
+  b.cp();
+  b.slope(320, -130, 'dirt').flat(120, 'dirt').ramp(90, -24, 'dirt');
   b.drop(200, null, true);
-  b.slope(460, 150, 'grave').flat(260, 'grave');
+  b.slope(560, 150, 'grave').flat(260, 'grave').hills(700, 22, 2, 'grave').flat(260, 'grave');
   return b.finish(900, 'grave');
 }
 
@@ -639,19 +650,32 @@ function buildPlunge() {
   const T = b.finish(800, 'dirt'); T.M.skies = skies; return T;
 }
 function buildFrostbitePass() {
-  // snow grips almost like dirt; the blue ice doesn't: no traction to climb, no brakes to stop
-  const b = makeTrackBuilder();
+  // over the mountain: snow grips almost like dirt; the blue ice doesn't: no traction to climb, no brakes to stop
+  const b = makeTrackBuilder(), table = (h, top) => b.ramp(120 + h, -h, 'snow').flat(top, 'snow').slope(180 + h * 2, h, 'snow').flat(220, 'snow');
   b.flat(480, 'road').sign('FROSTBITE PASS', 'ICE AHEAD ➜').flat(240, 'snow');
   b.slope(300, -90, 'snow').flat(200, 'snow').log(14).flat(200, 'snow');
   b.flat(300, 'ice').flat(200, 'snow');                                       // a frozen puddle: go easy on the gas
   b.cp();
   b.slope(400, -140, 'snow').flat(160, 'ice').slope(300, -100, 'snow').flat(160, 'snow');   // an icy step halfway up the climb: carry your speed
-  b.slope(600, 240, 'ice').flat(300, 'ice').ramp(150, -60, 'snow').slope(420, 170, 'snow').flat(120, 'snow');   // sheet ice downhill: the brakes won't save you
+  b.slope(600, 240, 'ice').flat(300, 'ice').ramp(150, -60, 'snow').slope(420, 170, 'snow').flat(200, 'snow');   // sheet ice downhill: the brakes won't save you
+  b.cp();
+  b.sign('SNOW DRIFTS', 'HOP, HOP ➜').bridge(340).flat(180, 'snow'); table(40, 220); table(52, 250); b.log(12).flat(180, 'snow');   // over the stream and two big drifts
   b.cp();
   b.bumps(300, 'rock').flat(160, 'snow').drop(80).flat(200, 'snow');
-  b.ramp(160, -70, 'snow').flat(60, 'snow').slope(260, 90, 'snow').flat(700, 'ice').log(12).flat(200, 'snow');   // jump onto the frozen lake
+  b.sign('FROZEN LAKE', 'DO NOT TOUCH THE BRAKES ➜').ramp(160, -70, 'snow').flat(60, 'snow').slope(260, 90, 'snow').flat(700, 'ice').log(12).flat(200, 'snow');   // jump onto the frozen lake
   b.cp();
-  b.hills(800, 30, 2, 'snow').slope(300, -80, 'snow').flat(120, 'ice').slope(400, 160, 'snow');
+  b.sign('THE BIG CLIMB', 'KEEP IT MOVING ➜'); for (let i = 0; i < 4; i++) { b.slope(220, -72, 'snow').flat(120, i % 2 ? 'ice' : 'snow'); }
+  b.slope(260, -70, 'rock').flat(240, 'snow');
+  b.cp();
+  b.sign('THE SKI RUN', 'POINT IT DOWN ➜').slope(900, 420, 'snow').hills(900, 24, 3, 'snow').flat(160, 'snow').ramp(200, -58, 'snow').flat(320, 'snow').slope(560, 170, 'snow').flat(240, 'snow');   // the long way down, rollers and all
+  b.cp();
+  b.sign('ICE ALLEY', 'SNOW, ICE, SNOW, ICE ➜'); for (const L of [180, 240, 300]) b.flat(L, 'ice').slope(200, -34, 'snow').slope(260, 60, 'snow').flat(90, 'snow');
+  b.cp(13);
+  b.slope(340, 110, 'snow').flat(160, 'snow').sign('HALF-FROZEN FALLS', 'FULL GAS ➜').ramp(170, -46, 'snow').gap(150, 250, 50, false).slope(420, 110, 'snow').flat(260, 'snow');
+  b.cp();
+  b.hills(800, 30, 2, 'snow').slope(300, -80, 'snow').flat(120, 'ice').slope(400, 160, 'snow').flat(200, 'snow').bridge(400).flat(200, 'snow');
+  b.cp();
+  b.sign('LAST ONE DOWN', 'IS A SNOWMAN ➜').slope(700, 260, 'snow').flat(200, 'snow').ramp(190, -56, 'snow').flat(280, 'snow').slope(480, 130, 'snow').flat(300, 'snow');
   return b.finish(900, 'snow');
 }
 
@@ -705,7 +729,7 @@ const TRACKS = [
   { id: 'water', name: 'WATER SKIP', sub: 'MEDIUM · SKIM EIGHT LAKES · ISLAND HOP', theme: 'tropic', build: buildWaterSkip, gold: 2220, silver: 3000, rev: 2 },
   { id: 'kelingking', name: 'KELINGKING CLIFFS', sub: 'MEDIUM · DOWN THE RIDGE · TIDE POOLS · THE ARCH', theme: 'cliffs', build: buildKelingking, gold: 2040, silver: 2700, rev: 3 },
   { id: 'charm', name: 'CHARM CITY', sub: 'MEDIUM · HIGHWAY · FEDERAL HILL · THE HARBOR', theme: 'city', build: buildCharmCity, gold: 1830, silver: 2440, rev: 2 },
-  { id: 'frost', name: 'FROSTBITE PASS', sub: 'MEDIUM · SNOW + SLIPPERY ICE', theme: 'snow', build: buildFrostbitePass, gold: 900, silver: 1200 },
+  { id: 'frost', name: 'FROSTBITE PASS', sub: 'MEDIUM · ICE · THE SKI RUN · HALF-FROZEN FALLS', theme: 'snow', build: buildFrostbitePass, gold: 2460, silver: 3300, rev: 2 },
   { id: 'moon', name: 'MOON BASE', sub: 'MEDIUM · LOW GRAVITY · BIG FLOATS', theme: 'moon', build: buildMoonBase, gold: 1380, silver: 1860 },
   { id: 'dark', name: 'DARK SIDE', sub: 'HARD · THE MOON AGAIN, WITH LESS GRAVITY · ICE CRATER · PORTAL · ONE GIANT LEAP', theme: 'moon', build: buildDarkSide, gold: 2520, silver: 3240 },
   { id: 'shot', name: 'MOONSHOT', sub: 'MEDIUM · RIDE TO THE MOON AND BACK · TWO PORTALS · TWO GRAVITIES', theme: 'tropic', build: buildMoonshot, gold: 2460, silver: 3180 },
@@ -713,7 +737,7 @@ const TRACKS = [
   { id: 'skip', name: 'SKIPPING STONE', sub: 'HARD · HUGE JUMPS ONTO LAKES · SKIM, SKIP · 5 SECONDS OF AIR', theme: 'tropic', build: buildSkippingStone, gold: 1400, silver: 1700 },
   { id: 'gauntlet', name: 'THE GAUNTLET', sub: 'HARD · TRIALS · JUNKYARD · QUARRY · LOGS · CONSTRUCTION', theme: 'city', build: buildGauntlet, gold: 3000, silver: 3900 },
   { id: 'tiers', name: 'TEMPLE TIERS', sub: 'HARD · JUMP UP · SKIM THE WATER TIERS', theme: 'tropic', build: buildTempleTiers, gold: 660, silver: 960 },
-  { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SUNSET COAST', theme: 'sunset', build: buildCoastalTrail, gold: 1020, silver: 1440, rev: 2 },
+  { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SNAKE RIDGE · THE WHOOPS · WINDY GAP · CLIFF DROP', theme: 'sunset', build: buildCoastalTrail, gold: 2700, silver: 3600, rev: 3 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · FIVE GIANT JUMPS · 6 SECONDS IN THE CANYON', theme: 'sunset', build: buildBigAir, gold: 1800, silver: 2200 },
   { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · MOTOCROSS JUMPS', theme: 'sunset', build: buildCanyonDoubles, gold: 840, silver: 1140 },
   { id: 'mega', name: 'MEGA RAMP', sub: 'HARD · THE TOWER · QUARTER PIPES · MEGA GAPS', theme: 'sunset', build: buildMegaRamp, gold: 1440, silver: 1800, rev: 3 },

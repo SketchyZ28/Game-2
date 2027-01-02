@@ -58,7 +58,7 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - Lakes: you can look into them from the side (light, fish, a stony bed), and light moves over the top.
 - Dust hangs in the light behind you on dry ground (`js/grit.js`). Rain keeps it down.
 - The switch is PAINTED GROUND & VIEWS, next to MUD & SPRAY. Without it, or on a device that can't do it, the old look comes back.
-- First Ride, Palm Valley, Water Skip, Terrace Climb and Rock Garden are about four times as long now (rev 2), so their old times and ghosts are set aside.
+- First Ride, Palm Valley, Water Skip, Terrace Climb, Rock Garden, Frostbite Pass and Coastal Trail are about three to four times as long now, so their old times and ghosts are set aside.
 
 ## Arcade mode
 26 stages from First Ride to The Gauntlet. Beat one and the next unlocks, and some stages win you a part for your bike (`PRIZES` in `js/arcade.js`). GOAL sets what counts: just finish, silver or better (the default), or gold only. RIDE ANY TRACK still has everything open. The order is in `js/arcade.js`.
