@@ -52,6 +52,13 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - **Editor landings:** SLOPE and LENGTH keep the DEPTH; drag the yellow handle and the slope follows.
 - **Top parts:** Baja fork and shock, swingarms to +12 in, a big turbo, and 120 V / 8000 W for the Zip. Bought with bolts only.
 
+## Painted ground and views
+- `js/paint.js`: real texture on every surface (packed dirt, sand ripples, wood grain, cracked road, rust), layers and buried rocks on the cut side, grass over the edges, ravines under bridges, waterfalls, wooden signs. Made by the graphics card once per track, then it is only pictures.
+- `js/paint-bali.js`: the valley behind the tropical tracks. Add another place with `Paint.VIEWS.<theme>`. Done so far: tropic. Next: cliffs, city, snow, moon, sunset.
+- Dust hangs in the light behind you on dry ground (`js/grit.js`). Rain keeps it down.
+- The switch is PAINTED GROUND & VIEWS, next to MUD & SPRAY. Without it, or on a device that can't do it, the old look comes back.
+- First Ride, Palm Valley, Water Skip, Terrace Climb and Rock Garden are about four times as long now (rev 2), so their old times and ghosts are set aside.
+
 ## Arcade mode
 26 stages from First Ride to The Gauntlet. Beat one and the next unlocks, and some stages win you a part for your bike (`PRIZES` in `js/arcade.js`). GOAL sets what counts: just finish, silver or better (the default), or gold only. RIDE ANY TRACK still has everything open. The order is in `js/arcade.js`.
 

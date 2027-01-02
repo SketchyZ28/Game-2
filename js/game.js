@@ -372,6 +372,7 @@ const SCREENS = {
   ] }),
   settings: () => ({ title: 'SETTINGS', back: () => openScreen('title'), rows: [
     { label: () => 'TRACK DEPTH: ' + Depth.name + '  ◀ ▶', left: () => Depth.step(-1), right: () => Depth.step(1), ok: () => Depth.step(), halves: true },
+    { label: () => 'PAINTED GROUND & VIEWS: ' + (Paint.ok ? Paint.on ? 'ON' : 'OFF' : 'NOT ON THIS DEVICE') + '  ◀ ▶', left: () => Paint.toggle(), right: () => Paint.toggle(), ok: () => Paint.toggle(), halves: true },
     { label: () => 'MUD & SPRAY: ' + Grit.name + '  ◀ ▶', left: () => Grit.step(-1), right: () => Grit.step(1), ok: () => Grit.step(), halves: true },
     { label: 'DASHBOARD', ok: () => openScreen('dash') },
     { label: () => 'SKY: ' + (window.SKYFX && SKYFX.on ? 'SHADER' : 'CLASSIC'), ok: () => window.SKYFX && SKYFX.set(!SKYFX.on) },

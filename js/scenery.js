@@ -298,6 +298,7 @@ function drawRoadGap(g, t) {
 }
 function drawWaterfall(g, t) {
   if (g.road) return drawRoadGap(g, t);
+  if (Paint.falls(g, t)) return;
   const x1 = g.x1, x2 = g.x2, top = g.top - 130, bot = g.water;
   ctx.fillStyle = theme === THEMES.tropic ? '#4e3424' : '#2a1810';
   ctx.beginPath(); ctx.moveTo(x1 - 30, g.top + 40); ctx.lineTo(x1 - 10, top + 10); ctx.lineTo(x1 + 40, top - 10); ctx.lineTo(x2 - 40, top - 14); ctx.lineTo(x2 + 10, top + 6); ctx.lineTo(x2 + 30, g.top + 40); ctx.closePath(); ctx.fill();
@@ -327,12 +328,13 @@ function drawTerrain(t) {
   const bg = ctx.createLinearGradient(0, -600, 0, 900); bg.addColorStop(0, T.body[0]); bg.addColorStop(1, T.body[1]);
   ctx.fillStyle = bg; ctx.fill(terrainPath);
   ctx.save(); ctx.clip(terrainPath);
-  ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 3;
+  ctx.strokeStyle = Paint.face(viewL, viewR) ? 'rgba(0,0,0,0.07)' : 'rgba(0,0,0,0.18)'; ctx.lineWidth = 3;
   for (let k = 1; k < 7; k++) { ctx.beginPath(); let started = false; for (const [x, y] of P) { if (x < viewL || x > viewR) continue; started ? ctx.lineTo(x, y + k * 26 + Math.sin(x * 0.01 + k) * 6) : ctx.moveTo(x, y + k * 26); started = true; } ctx.stroke(); }
   if (M.drop) { const gx = M.drop.x, gg = ctx.createLinearGradient(0, M.drop.top + 150, 0, M.drop.top + 700); gg.addColorStop(0, '#2b1d40'); gg.addColorStop(1, '#0e0818'); ctx.fillStyle = gg; ctx.fillRect(gx + 2, -3000, 99999, 6000); }
   for (const b of M.bridges) {
     const y0 = groundY(b.x1), rg = ctx.createLinearGradient(0, y0, 0, y0 + 240); rg.addColorStop(0, '#0c0610'); rg.addColorStop(1, '#05030a');
     ctx.fillStyle = rg; ctx.beginPath(); ctx.moveTo(b.x1 + 10, y0 + 6); ctx.lineTo(b.x2 - 10, y0 + 6); ctx.lineTo(b.x2 - 60, y0 + 260); ctx.lineTo(b.x1 + 60, y0 + 260); ctx.fill();
+    Paint.ravine(b, y0, t);
     ctx.fillStyle = '#1e88e5'; ctx.fillRect(b.x1 + 70, y0 + 230, b.x2 - b.x1 - 140, 14);
     ctx.fillStyle = 'rgba(255,255,255,0.6)'; for (let k = 0; k < 8; k++) ctx.fillRect(b.x1 + 80 + ((t * 2 + k * 40) % (b.x2 - b.x1 - 170)), y0 + 234, 12, 2);
   }
@@ -374,6 +376,7 @@ function drawTerrain(t) {
     if (ty === 'sand' && i % 5 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(mx, my + 3, 2, 2); }
     if (ty === 'grave' && i % 4 === 0) { ctx.strokeStyle = '#d500f9'; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x1, y1 + 1); ctx.lineTo(x2, y2 + 1); ctx.stroke(); ctx.globalAlpha = 1; }
   }
+  Paint.fringe(viewL, viewR, t);
   for (const b of M.bridges) {
     const Y = x => groundY(x);
     ctx.fillStyle = '#3e2723'; [b.x1 + 8, b.x2 - 8].forEach(px => { ctx.fillRect(px - 5, Y(px) - 46, 10, 60); ctx.fillStyle = '#ffd740'; ctx.fillRect(px - 5, Y(px) - 48, 10, 4); ctx.fillStyle = '#3e2723'; });
@@ -406,6 +409,7 @@ function drawDecor(t) { if (theme.decor) theme.decor(t, cam.x - 100, cam.x + W /
 function drawLandmarks(t, cpDone) {
   for (const s of M.signs) {
     const x = s.x - 200, y = groundY(x + 70);
+    if (Paint.sign(x + 105, groundY(x + 105), s.text, s.sub || '')) continue;
     ctx.fillStyle = '#263238'; ctx.fillRect(x + 30, y - 160, 6, 160); ctx.fillRect(x + 170, y - 160, 6, 160);
     rr(x, y - 210, 210, 64, 6); ctx.fillStyle = theme === THEMES.tropic || theme === THEMES.city ? '#2e7d32' : '#00695c'; ctx.fill(); ctx.strokeStyle = '#e0f2f1'; ctx.lineWidth = 3; ctx.stroke();
     ctx.fillStyle = '#e0f2f1'; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.fillText(s.text, x + 105, y - 186); ctx.font = 'bold 13px monospace'; ctx.fillText(s.sub, x + 105, y - 164);

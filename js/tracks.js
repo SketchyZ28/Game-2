@@ -7,23 +7,32 @@
 // =========================================================
 
 function buildPalmValley() {
-  // easy starter course: gentle hills, rice-terrace steps, one small waterfall hop
-  const b = makeTrackBuilder();
+  // the whole valley, morning to beach: rollers, rice terraces, three waterfalls (each a bit wider), the hanging bridges, a shallow river and a jungle full of logs
+  const b = makeTrackBuilder(), falls = (kick, w, drop, out = 300) => b.ramp(140 + kick, -kick, 'dirt').gap(w, 230, drop, false).slope(out, 80, 'dirt').flat(220, 'dirt');
+  const table = (h, top) => b.ramp(110 + h, -h, 'dirt').flat(top, 'grass').slope(150 + h * 2, h, 'dirt').flat(190, 'dirt');
   b.flat(480, 'road').sign('PALM VALLEY', 'START ➜').slope(200, 30, 'dirt');
   b.cp();
-  b.hills(700, 26, 2, 'dirt');
-  // rice terraces: little steps up the hillside
-  for (let i = 0; i < 4; i++) { b.slope(90, -36, 'grass'); b.flat(110, 'terrace'); }
+  b.hills(900, 26, 2.5, 'dirt').flat(140, 'dirt'); table(34, 200);
+  b.sign('RICE TERRACES', 'UP THE STEPS ➜'); for (let i = 0; i < 5; i++) { b.slope(90, -36, 'grass'); b.flat(120, 'terrace'); }
   b.cp();   // top of the terraces: the run down the hill gives speed for the waterfall hop
-  b.slope(260, 120, 'dirt').flat(120, 'dirt');
-  b.ramp(140, -34, 'dirt').gap(140, 220, 40, false).slope(260, 70, 'dirt').flat(140, 'dirt');
-  b.hills(480, 30, 1.5, 'dirt');
+  b.slope(320, 130, 'dirt').flat(140, 'dirt').sign('FIRST FALLS', 'HOLD THE GAS ➜'); falls(34, 140, 40);
+  b.hills(560, 30, 1.5, 'dirt');
   b.cp();
-  b.bumps(300).flat(60, 'dirt');
-  b.bridge(300).flat(100, 'dirt');
-  b.slope(380, -170, 'dirt').flat(120, 'dirt');
+  b.sign('HANGING BRIDGES', "DON'T LOOK DOWN ➜").bumps(300).flat(100, 'dirt').bridge(340).flat(120, 'rock').bridge(420).flat(160, 'dirt').log(10).flat(150, 'dirt').log(12).flat(160, 'dirt');
   b.cp();
-  b.slope(300, 130, 'dirt').hills(400, 22, 2, 'dirt').flat(160, 'sand');
+  b.slope(460, -190, 'dirt').flat(200, 'grass').sign('MONKEY RUN', 'DOWN THE HILL ➜').slope(520, 190, 'dirt').hills(700, 20, 3.5, 'dirt').flat(140, 'dirt'); table(42, 240); table(48, 260);
+  b.cp(12);
+  b.slope(360, 130, 'dirt').flat(140, 'dirt').sign('TWIN FALLS', 'ONE... TWO! ➜'); falls(38, 165, 46, 360); b.slope(260, 70, 'dirt').flat(120, 'dirt'); falls(40, 180, 50, 380);
+  b.cp();
+  b.sign('SHALLOW RIVER', 'KEEP IT FAST ➜').slope(340, 90, 'dirt').flat(120, 'sand').pond(260, 40).flat(260, 'sand').slope(260, -60, 'dirt').flat(160, 'dirt');
+  b.cp();
+  b.sign('DEEP JUNGLE', 'ROOTS AND LOGS ➜').log(12).flat(130, 'dirt').bumps(260).flat(110, 'dirt').log(14).flat(130, 'dirt').log(14).flat(160, 'dirt');
+  for (let i = 0; i < 4; i++) { b.slope(100, -40, 'rock'); b.flat(120, 'grass'); }
+  b.cp();
+  b.slope(700, 330, 'dirt').flat(160, 'dirt').ramp(170, -52, 'dirt').flat(300, 'grass').slope(420, 120, 'dirt').flat(160, 'dirt');   // the long way down, and a big soft tabletop at the bottom
+  b.hills(800, 24, 3, 'dirt').bridge(360).flat(200, 'sand');
+  b.cp();
+  b.sign('THE BEACH', 'NEARLY THERE ➜').hills(700, 16, 2, 'sand'); table(44, 260); b.slope(300, 90, 'dirt').flat(260, 'sand');
   return b.finish(900, 'sand');
 }
 
@@ -70,38 +79,57 @@ function buildWheeliePark() {
 }
 
 function buildFirstRide() {
-  // for little kids: gentle rolling ground, tiny bumps, a flat bridge. No gaps, no water.
-  const b = makeTrackBuilder();
+  // for little kids: about half a minute of rolling ground, hills to fly down, soft tabletops, bridges and steps. No gaps, no water: you can't fall off anything
+  const b = makeTrackBuilder(), table = (h, top) => b.ramp(100 + h * 1.6, -h, 'dirt').flat(top, 'grass').slope(170 + h * 2, h, 'dirt').flat(260, 'dirt');
   b.flat(480, 'road').sign('FIRST RIDE', 'GO GO GO ➜').flat(300, 'dirt');
-  b.hills(600, 10, 1.5, 'grass').cp();
-  b.slope(260, -40, 'dirt').flat(160, 'dirt').slope(260, 40, 'dirt');
-  b.log(8).flat(120, 'dirt').log(8).flat(160, 'dirt').cp();
-  b.bridge(260).flat(140, 'dirt');
-  b.hills(500, 14, 2, 'grass').cp();
-  b.slope(240, -50, 'dirt').flat(200, 'grass').slope(300, 60, 'dirt');
+  b.hills(700, 10, 1.5, 'grass').flat(160, 'dirt').slope(260, -40, 'dirt').flat(160, 'dirt').slope(320, 50, 'dirt').flat(160, 'dirt');
+  b.cp();
+  b.sign('RICE STEPS', 'UP WE GO ➜'); for (let i = 0; i < 4; i++) { b.slope(110, -30, 'grass'); b.flat(150, 'terrace'); }
+  b.flat(120, 'grass').slope(760, 190, 'dirt').flat(260, 'dirt');                                  // and all the way back down
+  b.cp();
+  b.sign('BRIDGE PARK', 'CLONK CLONK ➜'); for (const L of [260, 320, 380]) b.bridge(L).flat(190, 'dirt');
+  b.log(8).flat(180, 'dirt').log(8).flat(260, 'dirt');
+  b.cp();
+  b.sign('LITTLE JUMPS', 'HOP! ➜'); table(18, 170); table(24, 190); table(30, 220);
+  b.cp();
+  b.sign('ROLLERCOASTER', 'HANDS ON THE BARS ➜').slope(620, -190, 'grass').flat(200, 'grass').slope(820, 270, 'dirt').slope(420, -90, 'dirt').slope(620, 170, 'dirt').flat(320, 'dirt');
+  b.cp();
+  b.sign('THE CATERPILLAR', 'BUMPA BUMPA ➜').hills(1500, 11, 9, 'dirt').flat(260, 'grass');         // nine little rollers in a row
+  b.hills(900, 26, 2, 'grass').flat(200, 'dirt');
+  b.cp();
+  b.sign('PALM BEACH', 'SPLASHY SAND ➜').slope(420, 90, 'sand').hills(900, 14, 2.5, 'sand').bridge(420).flat(260, 'sand');
+  b.cp();
+  b.slope(520, -130, 'dirt').flat(220, 'grass').slope(640, 200, 'dirt').flat(300, 'dirt');
+  b.sign('THE BIG FINISH', 'ONE MORE JUMP ➜'); b.ramp(160, -40, 'dirt').flat(240, 'grass').slope(300, 60, 'dirt').flat(300, 'dirt');
   return b.finish(900, 'sand');
 }
 
 function buildTerraceClimb() {
-  // climbing: steep rice-terrace steps up a hillside, with flooded paddies to skim, then a fast way down
-  const b = makeTrackBuilder();
+  // three hillsides, each steeper than the last, with flooded paddies to skim and a wild way down after every one
+  const b = makeTrackBuilder(), steps = (n, run, up, t = 'grass', grow = 0) => { for (let i = 0; i < n; i++) { b.slope(run + i * 3, -up - i * grow, t); b.flat(120, 'terrace'); } };
   b.flat(480, 'road').sign('TERRACE CLIMB', 'UP UP UP ➜').slope(240, 30, 'dirt');
   b.cp();
-  for (let i = 0; i < 4; i++) { b.slope(80, -42, 'grass'); b.flat(120, 'terrace'); }
-  b.slope(160, 40, 'dirt').pond(260, 70).flat(60, 'terrace');   // a flooded paddy: keep your speed up!
+  steps(5, 84, 42); b.slope(160, 40, 'dirt').pond(260, 70).flat(80, 'terrace');   // a flooded paddy: keep your speed up!
   b.cp();
-  for (let i = 0; i < 5; i++) { b.slope(80 + i * 4, -42 - i * 3, 'grass'); b.flat(120, 'terrace'); }
+  steps(5, 80, 42, 'grass', 3);
   b.cp();
-  b.slope(220, -120, 'dirt').flat(140, 'terrace');
+  b.sign('WAY DOWN ONE', 'LET IT RUN ➜').slope(620, 260, 'dirt').flat(160, 'dirt').ramp(160, -46, 'dirt').flat(240, 'grass').slope(340, 110, 'dirt').flat(160, 'dirt').hills(560, 24, 2, 'dirt').flat(140, 'dirt');
+  b.cp();
+  b.sign('THE SHRINE PATH', 'STONE STEPS ➜').stairs(7, -12, 46).flat(160, 'rock').bridge(320).flat(140, 'rock').stairs(7, -13, 44).flat(160, 'terrace');
   for (let i = 0; i < 3; i++) { b.slope(70, -48, 'rock'); b.flat(110, 'terrace'); }   // the steep rocky top
   b.cp();
-  b.flat(120, 'grass').slope(500, 300, 'dirt').pond(360, 90).flat(160, 'grass');
-  b.slope(400, 160, 'dirt');
+  b.flat(120, 'grass').slope(520, 300, 'dirt').flat(60, 'terrace').pond(360, 90).flat(160, 'grass').slope(360, 130, 'dirt').flat(140, 'dirt');
+  b.cp();
+  b.sign('THE BIG HILLSIDE', 'DEEP BREATH ➜'); steps(4, 92, 46); b.log(12).flat(120, 'terrace'); steps(4, 84, 48); b.log(14).flat(140, 'terrace'); steps(4, 82, 52);
+  b.cp();
+  b.flat(200, 'grass').sign('TOP OF THE WORLD', 'NOW ALL THE WAY DOWN ➜').slope(700, 360, 'dirt').flat(240, 'dirt').ramp(220, -48, 'dirt').flat(300, 'grass').slope(760, 190, 'dirt').flat(140, 'terrace').pond(420, 90).flat(160, 'grass');
+  b.cp(14);
+  b.slope(420, 150, 'dirt').hills(600, 26, 2, 'dirt').flat(160, 'dirt').ramp(150, -44, 'dirt').flat(240, 'grass').slope(300, 90, 'dirt').flat(200, 'sand');
   return b.finish(900, 'sand');
 }
 
 function buildRockGarden() {
-  // technical and bumpy: rocks, logs, a river crossing, narrow bridges, short steep pinches
+  // technical and bumpy: rocks, logs, a river crossing, narrow bridges, short steep pinches, a dry river bed and a boulder field
   const b = makeTrackBuilder();
   b.flat(480, 'road').sign('ROCK GARDEN', 'SLOW IS FAST ➜').flat(200, 'dirt');
   b.bumps(360).flat(80, 'dirt').log(14).flat(90, 'dirt').log(18).flat(110, 'dirt');
@@ -113,23 +141,47 @@ function buildRockGarden() {
   b.bumps(200).slope(90, -60, 'rock').flat(70, 'rock').slope(90, -60, 'rock').flat(120, 'dirt');
   b.cp();
   for (const h of [14, 18, 22, 18]) b.log(h).flat(80, 'dirt');
-  b.slope(140, -40, 'rock').bumps(300).slope(260, 120, 'dirt');
+  b.slope(140, -40, 'rock').bumps(300).slope(260, 120, 'dirt').flat(140, 'dirt');
+  b.cp();
+  b.sign('BOULDER FIELD', 'ROLL OVER THEM ➜'); for (const r of [18, 24, 20, 28]) b.boulder(r).flat(200, 'dirt');
+  b.cp();
+  b.sign('DRY RIVER', 'STONES ALL THE WAY ➜').slope(260, 90, 'rock').bumps(620).flat(120, 'sand').bumps(420).slope(200, -70, 'rock').flat(140, 'rock').slope(160, -60, 'rock').flat(160, 'dirt');
+  b.cp();
+  b.stairs(6, 15, 46, 'rock').flat(160, 'rock').bridge(300).flat(100, 'rock').stairs(5, -13, 48, 'rock').flat(180, 'dirt');
+  b.sign('FALLEN TREES', 'LUMBER ➜').logpile(2, 90).flat(240, 'dirt').stump(18).flat(200, 'dirt').logpile(2, 90).flat(260, 'dirt');
+  b.cp();
+  for (let i = 0; i < 4; i++) { b.slope(104, -58, 'rock'); b.flat(120, 'rock'); }   // the rock stairs
+  b.flat(120, 'grass').slope(620, 290, 'dirt').flat(200, 'dirt').ramp(150, -42, 'rock').flat(200, 'rock').slope(280, 80, 'dirt').flat(140, 'dirt');
+  b.cp(13);
+  b.slope(260, 90, 'dirt').flat(120, 'sand').pond(480, 110).flat(160, 'sand').bumps(260).flat(140, 'dirt').log(16).flat(160, 'dirt').slope(300, 70, 'dirt').flat(160, 'dirt');
   return b.finish(900, 'dirt');
 }
 
 function buildWaterSkip() {
-  // lakes and lagoons: build speed downhill, then skim! Slow down and you sink.
+  // lakes and lagoons: build speed downhill, then skim! Slow down and you sink. Every lake has a run-up, and every checkpoint sends you off rolling
   const b = makeTrackBuilder();
   b.flat(480, 'road').sign('WATER SKIP', 'DON\'T SLOW DOWN ➜').slope(300, 90, 'dirt').flat(160, 'sand');
   b.pond(420).flat(200, 'sand');
   b.cp(12);
   b.slope(260, -80, 'dirt').flat(80, 'dirt').slope(360, 150, 'dirt').flat(100, 'sand');
   b.pond(700).flat(160, 'sand');
-  b.cp();
-  b.ramp(120, -40, 'sand').gap(120, 240, 50, false).flat(80, 'sand').pond(520).flat(120, 'sand');   // hop the falls and land straight onto the lake
+  b.cp(13);
+  b.ramp(140, -34, 'sand').gap(120, 240, 44, false).slope(200, 30, 'sand').flat(80, 'sand').pond(520).flat(200, 'sand');   // hop the falls and land straight onto the lake
   b.cp();
   b.slope(240, -70, 'dirt').hills(400, 20, 1, 'grass').slope(400, 170, 'dirt').flat(80, 'sand');
-  b.pond(300).flat(140, 'sand').pond(300).flat(140, 'sand').pond(400);   // three lagoons in a row
+  b.pond(300).flat(140, 'sand').pond(300).flat(140, 'sand').pond(400).flat(260, 'sand');   // three lagoons in a row
+  b.cp();
+  b.sign('ISLAND HOP', 'BRIDGES AND BEACHES ➜').slope(300, -60, 'sand').bridge(320).flat(160, 'sand').bridge(380).flat(160, 'grass').slope(520, 200, 'dirt').flat(100, 'sand').pond(360).flat(100, 'sand').ramp(110, -34, 'sand').flat(120, 'sand').slope(200, 50, 'sand').flat(140, 'sand');
+  b.cp(13);
+  b.slope(360, 110, 'sand').flat(80, 'sand').pond(900).flat(220, 'sand');                              // the long lagoon
+  b.cp();
+  b.sign('PADDY FIELDS', 'STEP, SPLASH ➜'); for (let i = 0; i < 3; i++) { b.slope(100, -40, 'grass'); b.flat(140, 'terrace'); } b.slope(560, 260, 'dirt').flat(100, 'terrace');
+  for (let i = 0; i < 3; i++) b.pond(260, 70).flat(70, 'terrace').slope(160, 44, 'terrace').flat(60, 'terrace');   // down the flooded steps: splash, drop, splash
+  b.flat(200, 'sand');
+  b.cp(14);
+  b.slope(320, 90, 'dirt').flat(120, 'sand').ramp(160, -40, 'sand').gap(140, 260, 50, false).slope(260, 40, 'sand').flat(120, 'sand').pond(640).flat(240, 'sand');   // the big falls, straight into the last lake
+  b.cp();
+  b.slope(300, -70, 'sand').flat(120, 'grass').slope(460, 180, 'dirt').flat(100, 'sand').pond(500).flat(200, 'sand');
   return b.finish(900, 'sand');
 }
 
@@ -646,11 +698,11 @@ function buildBalance() {
 }
 
 const TRACKS = [
-  { id: 'first', name: 'FIRST RIDE', sub: 'SUPER EASY · KIDS', theme: 'tropic', build: buildFirstRide, gold: 420, silver: 600 },
-  { id: 'palm', name: 'PALM VALLEY', sub: 'EASY · TROPICAL MORNING', theme: 'tropic', build: buildPalmValley, gold: 900, silver: 1260 },
-  { id: 'terrace', name: 'TERRACE CLIMB', sub: 'MEDIUM · CLIMBING + PADDIES', theme: 'tropic', build: buildTerraceClimb, gold: 900, silver: 1260 },
-  { id: 'rock', name: 'ROCK GARDEN', sub: 'MEDIUM · TECHNICAL + RIVER', theme: 'tropic', build: buildRockGarden, gold: 780, silver: 1080 },
-  { id: 'water', name: 'WATER SKIP', sub: 'MEDIUM · SKIM THE LAKES', theme: 'tropic', build: buildWaterSkip, gold: 660, silver: 900 },
+  { id: 'first', name: 'FIRST RIDE', sub: 'SUPER EASY · KIDS · LITTLE JUMPS · THE ROLLERCOASTER', theme: 'tropic', build: buildFirstRide, gold: 1920, silver: 2520, rev: 2 },
+  { id: 'palm', name: 'PALM VALLEY', sub: 'EASY · THREE WATERFALLS · HANGING BRIDGES · DEEP JUNGLE', theme: 'tropic', build: buildPalmValley, gold: 2520, silver: 3360, rev: 2 },
+  { id: 'terrace', name: 'TERRACE CLIMB', sub: 'MEDIUM · THREE HILLSIDES · FLOODED PADDIES', theme: 'tropic', build: buildTerraceClimb, gold: 2400, silver: 3240, rev: 2 },
+  { id: 'rock', name: 'ROCK GARDEN', sub: 'MEDIUM · BOULDERS · DRY RIVER · FALLEN TREES', theme: 'tropic', build: buildRockGarden, gold: 2400, silver: 3360, rev: 2 },
+  { id: 'water', name: 'WATER SKIP', sub: 'MEDIUM · SKIM EIGHT LAKES · ISLAND HOP', theme: 'tropic', build: buildWaterSkip, gold: 2220, silver: 3000, rev: 2 },
   { id: 'kelingking', name: 'KELINGKING CLIFFS', sub: 'MEDIUM · DOWN THE RIDGE · TIDE POOLS · THE ARCH', theme: 'cliffs', build: buildKelingking, gold: 2040, silver: 2700, rev: 3 },
   { id: 'charm', name: 'CHARM CITY', sub: 'MEDIUM · HIGHWAY · FEDERAL HILL · THE HARBOR', theme: 'city', build: buildCharmCity, gold: 1830, silver: 2440, rev: 2 },
   { id: 'frost', name: 'FROSTBITE PASS', sub: 'MEDIUM · SNOW + SLIPPERY ICE', theme: 'snow', build: buildFrostbitePass, gold: 900, silver: 1200 },

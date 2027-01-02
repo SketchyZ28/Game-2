@@ -30,6 +30,10 @@ const Grit = (() => {
   let R = new Map(), clods = [], splats = [], heard = null, lastTrack = null;
   const fresh = (id) => ({ id, d: 0, col: '#5d331b', tr: [], plank: 0, was: true, px: null });
 
+  // ---- dust: soft clouds that hang in the air behind you and catch the sun. Dry ground only ----
+  let dust = []; const DUST = { dirt: ['214,160,112', 1], path: ['220,176,128', 1], sand: ['246,222,174', 1.2], grass: ['196,178,120', 0.45], rock: ['196,190,184', 0.4], snow: ['246,250,255', 1.2], moon: ['190,190,204', 1.1], grave: ['150,120,170', 0.6], mud: ['120,84,60', 0.3] }, ball = {};
+  const ballOf = c => ball[c] || (ball[c] = (() => { const q = document.createElement('canvas'), g = q.getContext('2d'); q.width = q.height = 96; for (let i = 0; i < 9; i++) { const a = i * 0.7, r = i ? 17 : 0, x = 48 + Math.cos(a) * r, y = 48 + Math.sin(a) * r * 0.8, R = 24 + seeded(i) * 6, z = g.createRadialGradient(x - 6, y - 9, 2, x, y, R); z.addColorStop(0, `rgba(${c},0.34)`); z.addColorStop(1, `rgba(${c},0)`); g.fillStyle = z; g.fillRect(0, 0, 96, 96); } const z = g.createLinearGradient(0, 10, 0, 90); z.addColorStop(0, 'rgba(255,240,205,.5)'); z.addColorStop(0.6, 'rgba(255,240,205,0)'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = z; g.fillRect(0, 0, 96, 96); return q; })());
+  function kick(x, y, s, v, L, big = 1) { const q = DUST[s]; if (!level || !q || rainy() && s !== 'snow') return; if (Math.random() < q[1]) dust.push({ x: x + (Math.random() - 0.5) * 12, y: y - 4, vx: v * 0.16 + (Math.random() - 0.7) * 0.8, vy: -0.25 - Math.random() * 0.55, r: (9 + Math.random() * 9) * big, g: 0.42 + Math.random() * 0.34, l: 74, m: 74, c: theme === THEMES.city && s !== 'grass' ? '196,190,180' : q[0], a: Math.random() * 6, lx: L.x, ly: L.y }); if (dust.length > 130) dust.splice(0, dust.length - 130); }
   function throwClods(x, y, n, k, dir, pow, L) {
     if (!level) return; for (let i = 0; i < n; i++) clods.push({ x: x + (Math.random() - 0.5) * 8, y, vx: dir * (1 + Math.random() * 3.4) * pow, vy: -(1.4 + Math.random() * 4.2) * pow, r: 1.6 + Math.random() * 3.1, a: Math.random() * 6, c: k.c[Math.floor(Math.random() * k.c.length)], l: 70, lx: L.x, ly: L.y });
     if (clods.length > 220) clods.splice(0, clods.length - 220);
@@ -40,13 +44,14 @@ const Grit = (() => {
     let q = R.get(key); if (!q || q.id !== o.id) R.set(key, q = fresh(o.id));
     const k = kind(o.surf), gy = o.R.y + o.wr, wet = rainy() && k.loose ? 1 + rainy() : 1, on = o.con[0] && !o.crashed, v = o.speed, L = o.lane;
     if (o.crashed) { if (o.me && k.skid && v > 2 && frame % 3 === 0) sparks(o.R.x, gy - 4, 3, -0.6, L); q.was = true; q.tr.push(null); if (o.me) heard = null; return q; }
+    if (on && v > 3.5 && frame % (v > 9 ? 1 : 2) === 0) kick(o.R.x - 12, gy, o.surf, v, L, 0.7 + Math.min(0.7, v / 20));
     if (on && level && k.loose) {
       const spin = o.gas ? v < 2.5 ? 1 : 0.55 : 0.12, much = spin * k.loose * wet * Math.min(1.3, 0.35 + v / 9); if (Math.random() < much) throwClods(o.R.x - 9, gy - 3, much > 0.6 ? 3 : 2, k, -1, 0.6 + Math.min(0.9, v / 12), L);
       if (o.brake > 0.5 && v > 2 && Math.random() < 0.5) throwClods(o.F.x + 8, gy - 3, 1, k, 1, 0.5, L);
       if (k.grime) { q.d = Math.min(1, q.d + 0.0013 * k.grime * wet * Math.min(2, v / 5 + (o.gas ? 0.4 : 0))); q.col = k === S.snow ? '#e8f3fc' : k === S.sand ? '#cda968' : k === S.moon ? '#9c9ca6' : '#55301a'; }
     }
     // landing: a burst from both wheels, a thump that matches the ground, and maybe something on the lens
-    const down = o.con[0] || o.con[1]; if (down && !q.was) { const f = Math.min(1, (q.air || 0) / 70); if (f > 0.12) { if (k.loose) for (const [p, d] of [[o.R, -1], [o.F, 1]]) throwClods(p.x, p.y + o.wr - 3, Math.round(3 + f * 9), k, d, 0.5 + f * 0.7, L); if (o.me) { Sound.noise(0.1 + f * 0.12, 0.05 + f * 0.11, k.thump); if (k.skid && f > 0.3) sparks(o.R.x + 20, gy, 10, 0.6, L); if (k.loose > 0.6 && f > 0.4) splat(k.c[1], 1 + Math.round(f * 3 * Math.min(1.4, wet))); } q.d = Math.min(1, q.d + f * 0.1 * k.grime); } }
+    const down = o.con[0] || o.con[1]; if (down && !q.was) { const f = Math.min(1, (q.air || 0) / 70); if (f > 0.12) { for (let i = 0; i < 3 + f * 9; i++) kick((i % 2 ? o.R.x : o.F.x) + (Math.random() - 0.5) * 44, gy, o.surf, (Math.random() - 0.5) * 14, L, 1 + f); if (k.loose) for (const [p, d] of [[o.R, -1], [o.F, 1]]) throwClods(p.x, p.y + o.wr - 3, Math.round(3 + f * 9), k, d, 0.5 + f * 0.7, L); if (o.me) { Sound.noise(0.1 + f * 0.12, 0.05 + f * 0.11, k.thump); if (k.skid && f > 0.3) sparks(o.R.x + 20, gy, 10, 0.6, L); if (k.loose > 0.6 && f > 0.4) splat(k.c[1], 1 + Math.round(f * 3 * Math.min(1.4, wet))); } q.d = Math.min(1, q.d + f * 0.1 * k.grime); } }
     for (const b of stacks) if (!b.broke && Math.abs(o.F.x + o.wr - b.x) < 26 + v && o.F.y > b.y - 86 && o.F.y < b.y + 40) burst(b, v, L, o.me);
     q.air = down ? 0 : (q.air || 0) + 1; q.was = down;
     // tracks. Hard ground only marks when the tyre is sliding
@@ -59,7 +64,7 @@ const Grit = (() => {
   function watch(key, id, v, bike, L, me) { const q = R.get(key), x = v.R.x, sp = q && q.px != null ? Math.abs(x - q.px) : 0; if (q && q.px != null && sp > 60) q.tr.push(null); const r = tick(key, { id, R: v.R, F: v.F, wr: bike.wr || 18, con: [!v.air, !v.air], surf: surfAt(x), speed: sp / 2, gas: v.gas, brake: 0, crashed: v.crashed, lane: L, me }); r.px = x; return r; }
   const sim = (key, s, bike, L, me) => { const q = tick(key, { id: s, R: s.p[0], F: s.p[1], wr: bike.wr || 18, con: s.contact, surf: s.onSurf[0], speed: s.speed, gas: s.gas, brake: s.brakeIn || 0, crashed: s.crashed, lane: L, me }); return q; };
   function wash(key, x, y, big, me) { const q = R.get(key); if (q) q.d *= big ? 0.12 : 0.45; if (me) splat('water', big ? 7 : 3); }   // a good splash cleans the bike and wets the camera
-  function reset() { R = new Map(); clods = []; splats = []; heard = null; build(); }
+  function reset() { R = new Map(); clods = []; splats = []; dust = []; heard = null; build(); }
 
   // ---- things to smash: stacks across the track that burst when you ride through. They weigh nothing, so nobody's time changes ----
   let stacks = [], bits = [], stackFor = null, smashed = 0;
@@ -109,6 +114,7 @@ const Grit = (() => {
   }
   function update() {   // once a frame
     for (const c of clods) { c.x += c.vx; c.y += c.vy; c.vy += 0.24; c.a += 0.2; c.l--; if (c.vy > 0 && c.y > groundY(c.x) + 2) c.l = Math.min(c.l, 5), c.vx = 0, c.vy = 0; } clods = clods.filter(c => c.l > 0);
+    for (const q of dust) { q.x += q.vx; q.y += q.vy; q.vx *= 0.95; q.vy *= 0.97; q.r += q.g; q.l--; } dust = dust.filter(q => q.l > 0);
     moveBits(); for (const q of splats) { q.l--; q.y += q.v; } splats = splats.filter(q => q.l > 0);
     const h = heard && frame - heard[3] < 3 && (state === 'ride' || state === 'couchrun') ? heard : null, k = h && h[0]; Sound.ground(k ? NAME.get(k) : null, k ? h[1] : 0, k && h[2], rainy() ? 1.2 : 1);
   }
@@ -120,7 +126,7 @@ const Grit = (() => {
       for (const p of q.tr) { if (!p || p.x < vl || p.x > vr) { end(); l = null; continue; } if (p.m !== col) { end(); col = p.m; } if (!open) { ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo((l || p).x + p.lx, (l || p).y + p.ly + 1); open = true; } ctx.lineTo(p.x + p.lx, p.y + p.ly + 1); l = p; } end(); }
     ctx.restore();
   }
-  function spray() { for (const c of clods) { ctx.globalAlpha = Math.min(1, c.l / 8); ctx.fillStyle = c.c; ctx.save(); ctx.translate(c.x + c.lx, c.y + c.ly); ctx.rotate(c.a); ctx.fillRect(-c.r, -c.r * 0.7, c.r * 2, c.r * 1.4); ctx.restore(); } ctx.globalAlpha = 1; }
+  function spray() { for (const q of dust) { ctx.globalAlpha = Math.min(1, (q.m - q.l) / 6) * (q.l / q.m) * 0.62; const R = q.r * 1.9; ctx.drawImage(ballOf(q.c), q.x + q.lx - R, q.y + q.ly - R, R * 2, R * 2); } ctx.globalAlpha = 1; for (const c of clods) { ctx.globalAlpha = Math.min(1, c.l / 8); ctx.fillStyle = c.c; ctx.save(); ctx.translate(c.x + c.lx, c.y + c.ly); ctx.rotate(c.a); ctx.fillRect(-c.r, -c.r * 0.7, c.r * 2, c.r * 1.4); ctx.restore(); } ctx.globalAlpha = 1; }
   // how far the light throws a shadow for each foot of height, and how dark it is
   const SUN = { golden: [-1.6, 0.46], sunset: [-1.5, 0.44], morning: [-1.25, 0.36], afterrain: [-1.4, 0.38], rain: [-0.4, 0.16], storm: [-0.4, 0.16], snownight: [-1.2, 0.34], moon: [-1.6, 0.6], snow: [-1.45, 0.42], city: [-1.1, 0.34], cliffs: [-1.0, 0.36], tropic: [-0.95, 0.36] };
   function shadow(v, bike, room) {
