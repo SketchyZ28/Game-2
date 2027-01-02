@@ -338,11 +338,13 @@ function drawTerrain(t) {
     ctx.fillStyle = '#1e88e5'; ctx.fillRect(b.x1 + 70, y0 + 230, b.x2 - b.x1 - 140, 14);
     ctx.fillStyle = 'rgba(255,255,255,0.6)'; for (let k = 0; k < 8; k++) ctx.fillRect(b.x1 + 80 + ((t * 2 + k * 40) % (b.x2 - b.x1 - 170)), y0 + 234, 12, 2);
   }
-  for (const p of M.ponds) if (!p.sky && p.x2 > viewL && p.x1 < viewR) Paint.pond(p, t);   // the water is cut into the ground, so you can look into it from the side
+  for (const p of M.ponds) if (!p.sky && p.x2 > viewL && p.x1 < viewR) Paint.pond(p, t);
+  if (Paint.on) for (const q of Paint.rivers()) if (q.x2 > viewL && q.x1 < viewR) Paint.pond(q, t);   // the water is cut into the ground, so you can look into it from the side
   ctx.restore();
   for (let i = 0; i < P.length - 1; i++) {
     const [x1, y1] = P[i], [x2, y2] = P[i + 1]; if (x2 < viewL || x1 > viewR) continue;
     const ty = track.surf[i], s = T.surf[ty] || T.surf.dirt;
+    if (ty === 'pit' && Paint.on) continue;
     if (ty === 'pit') {   // the river at the bottom of the climb
       ctx.fillStyle = '#1e88e5'; ctx.fillRect(x1, Math.min(y1, y2) - 6, x2 - x1 + 1, 40);
       ctx.fillStyle = 'rgba(255,255,255,0.55)'; if (i % 2 === 0) ctx.fillRect(x1 + ((t * 2 + i * 17) % 40), y1 - 4, 14, 2);
@@ -603,8 +605,8 @@ function drawSkyRoute(t, simT, ringsGot) {
     if (!isFinite(bot) || bot <= top) return;
     const wg = ctx.createLinearGradient(0, top, 0, bot); wg.addColorStop(0, 'rgba(150,220,255,0.9)'); wg.addColorStop(1, 'rgba(90,170,240,0.75)');
     ctx.fillStyle = wg; ctx.beginPath(); ctx.moveTo(fx, top); ctx.quadraticCurveTo(fx - 26, top + 6, fx - 30, top + 30); ctx.lineTo(fx - 30 - w * 0.2, bot); ctx.lineTo(fx - 30 + w, bot); ctx.lineTo(fx - 30 + w * 0.8, top + 30); ctx.quadraticCurveTo(fx - 10, top + 8, fx + 10, top); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2;
-    for (let k = 0; k < 7; k++) { const lx = fx - 28 + (k * 13) % w, yy = top + 30 + ((t * (4 + k % 3) + k * 47) % Math.max(1, bot - top - 30)); ctx.beginPath(); ctx.moveTo(lx, yy); ctx.lineTo(lx, Math.min(bot, yy + 26)); ctx.stroke(); }
+    if (!Paint.pour(fx - 30, w, top + 26, bot, t)) { ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; }
+    if (!Paint.on) for (let k = 0; k < 7; k++) { const lx = fx - 28 + (k * 13) % w, yy = top + 30 + ((t * (4 + k % 3) + k * 47) % Math.max(1, bot - top - 30)); ctx.beginPath(); ctx.moveTo(lx, yy); ctx.lineTo(lx, Math.min(bot, yy + 26)); ctx.stroke(); }
     ctx.fillStyle = 'rgba(255,255,255,0.8)'; for (let k = 0; k < 6; k++) { ctx.beginPath(); ctx.arc(fx - 32 + k * (w + 8) / 5, bot - 2 + Math.sin(t * 0.12 + k + i) * 3, 7 + (k % 3) * 3, 0, 7); ctx.fill(); }   // foam
     if (Math.random() < 0.25) puff(fx - 30 + Math.random() * w, bot - 4, 'rgba(255,255,255,0.45)', 1, 0.8, 1.2, 60, 8);   // mist
     if (i % 2 === 0 || q.water) { ctx.save(); ctx.globalAlpha = 0.18 + 0.06 * Math.sin(t * 0.02 + i); ['#ff1744', '#ff9100', '#ffd740', '#76ff03', '#00b0ff', '#d500f9'].forEach((c, k) => { ctx.strokeStyle = c; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(fx - 30 + w / 2, bot + 10, 70 + k * 4, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }); ctx.restore(); }   // rainbow in the spray
@@ -612,17 +614,17 @@ function drawSkyRoute(t, simT, ringsGot) {
   (M.tiers || []).forEach((q, i) => {
     if (!inView(q.x1, q.x2)) return;
     const base = q.y + 22, d = 60 + (i % 3) * 14;
-    ctx.fillStyle = '#6b5a4a'; ctx.beginPath(); ctx.moveTo(q.x1, base); ctx.lineTo(q.x1 + 12, q.y); ctx.lineTo(q.f, q.y); ctx.quadraticCurveTo(q.f + (q.x2 - q.f) * 0.6, q.y, q.x2, q.lip); ctx.lineTo(q.x2, base); ctx.lineTo(q.x2 - 30, base + d); ctx.lineTo(q.x1 + 40, base + d * 0.8); ctx.closePath(); ctx.fill(); Paint.fill(1, 300, 1);
-    ctx.strokeStyle = 'rgba(40,30,22,0.45)'; ctx.lineWidth = 2; for (let bx = q.x1 + 40; bx < q.x2 - 20; bx += 46) { ctx.beginPath(); ctx.moveTo(bx, q.y + 4); ctx.lineTo(bx, base + d * 0.6); ctx.stroke(); }
-    ctx.beginPath(); ctx.moveTo(q.x1 + 20, base + 8); ctx.lineTo(q.x2 - 10, base + 8); ctx.stroke();
+    ctx.fillStyle = '#6b5a4a'; ctx.beginPath(); ctx.moveTo(q.x1, base); ctx.lineTo(q.x1 + 12, q.y); ctx.lineTo(q.f, q.y); ctx.quadraticCurveTo(q.f + (q.x2 - q.f) * 0.6, q.y, q.x2, q.lip); ctx.lineTo(q.x2, base); ctx.lineTo(q.x2 - 30, base + d); ctx.lineTo(q.x1 + 40, base + d * 0.8); ctx.closePath(); ctx.fill(); Paint.soil(q.y, base + d, q.sd || i, q.x1, q.x2, [[q.x1 + 10, q.y], [q.f, q.y], [q.f + (q.x2 - q.f) * 0.6, q.y, q.x2, q.lip]]);
+    if (!Paint.on) { ctx.strokeStyle = 'rgba(40,30,22,0.45)'; ctx.lineWidth = 2; for (let bx = q.x1 + 40; bx < q.x2 - 20; bx += 46) { ctx.beginPath(); ctx.moveTo(bx, q.y + 4); ctx.lineTo(bx, base + d * 0.6); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(q.x1 + 20, base + 8); ctx.lineTo(q.x2 - 10, base + 8); ctx.stroke(); }
     ctx.strokeStyle = '#7cb342'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(q.x1 + 10, q.y + 1); ctx.lineTo(q.f, q.y + 1); ctx.quadraticCurveTo(q.f + (q.x2 - q.f) * 0.6, q.y + 1, q.x2, q.lip + 1); ctx.stroke();
     if (!q.water) Paint.blades(q.x1 + 10, q.y + 2, q.f, q.y + 2, t); Paint.blades(q.f, q.y + 2, q.x2, q.lip + 2, t, 18);
     ctx.strokeStyle = '#3f7d22'; ctx.lineWidth = 2; for (let k = 0; k < 4; k++) { const vx = q.x1 + 40 + k * (q.x2 - q.x1 - 80) / 3; ctx.beginPath(); ctx.moveTo(vx, base); ctx.quadraticCurveTo(vx + 6, base + 20, vx + Math.sin(t * 0.03 + k + i) * 4, base + 30 + (k % 2) * 16); ctx.stroke(); }
     if (q.water) {   // a pool to skim: keep your speed up!
       const wx1 = q.x1 + 12, wx2 = q.f, g = ctx.createLinearGradient(0, q.y - 3, 0, q.y + 18); g.addColorStop(0, '#4fc3f7'); g.addColorStop(1, '#0277bd');
-      ctx.fillStyle = g; ctx.fillRect(wx1, q.y - 3, wx2 - wx1, 21);
+      ctx.fillStyle = g; ctx.beginPath(); if (Paint.on) { ctx.moveTo(wx1, q.y - 2); ctx.lineTo(wx2, q.y - 2); ctx.quadraticCurveTo(wx2 - 8, q.y + 24, wx2 - 44, q.y + 25); ctx.lineTo(wx1 + 30, q.y + 25); ctx.quadraticCurveTo(wx1 + 4, q.y + 22, wx1, q.y - 2); } else ctx.rect(wx1, q.y - 3, wx2 - wx1, 21); ctx.fill(); Paint.fill(10, 220, 0.8);
       ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5; for (let k = 0; k < 6; k++) { const rx = wx1 + ((t * 0.8 + k * 53) % (wx2 - wx1 - 30)); ctx.beginPath(); ctx.moveTo(rx, q.y + 2); ctx.quadraticCurveTo(rx + 8, q.y - 1, rx + 18, q.y + 2); ctx.stroke(); }
-      ctx.fillStyle = '#80deea'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'; ctx.fillText('SKIM IT!', (wx1 + wx2) / 2, q.y - 14);
+      ctx.fillStyle = '#80deea'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center'; if (Paint.on) { ctx.font = 'bold 15px monospace'; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#0a3a6a'; ctx.strokeText('SKIM IT!', (wx1 + wx2) / 2, q.y + 10); ctx.fillStyle = '#ffffff'; ctx.fillText('SKIM IT!', (wx1 + wx2) / 2, q.y + 10); } else ctx.fillText('SKIM IT!', (wx1 + wx2) / 2, q.y - 14);
     }
     ctx.fillStyle = '#ffd740'; ctx.font = 'bold 18px monospace'; ctx.textAlign = 'center'; ctx.fillText(String(i + 1), q.x1 + 40, base + 30);
   });
@@ -632,7 +634,7 @@ function drawSkyRoute(t, simT, ringsGot) {
     // rocky underside tapering to a point, with roots and vines
     ctx.fillStyle = '#5d4037'; ctx.beginPath(); ctx.moveTo(p.x1, p.y + 10);
     for (let k = 0; k <= 8; k++) { const u = k / 8, x = p.x1 + L * u, d = 30 + Math.sin(u * Math.PI) * (L * 0.35) + seeded(p.x1 + k) * 18; ctx.lineTo(x, p.y + d); }
-    ctx.lineTo(p.x2, p.y + 10); ctx.closePath(); ctx.fill(); Paint.fill(1, 320, 1);
+    ctx.lineTo(p.x2, p.y + 10); ctx.closePath(); ctx.fill(); Paint.soil(p.y, p.y + 30 + L * 0.35, 3, p.x1, p.x2, [[p.x1, p.y + 10], [p.x2, p.y + 10]]);
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.moveTo(mid - L * 0.2, p.y + 30); ctx.lineTo(mid, p.y + L * 0.32); ctx.lineTo(mid + L * 0.2, p.y + 30); ctx.fill();
     ctx.strokeStyle = '#33691e'; ctx.lineWidth = 2;
     for (let k = 0; k < L / 60; k++) { const x = p.x1 + 20 + k * 60 + seeded(k + p.x1) * 20, len = 30 + seeded(k + 7) * 50; ctx.beginPath(); ctx.moveTo(x, p.y + 20); ctx.quadraticCurveTo(x + Math.sin(t * 0.03 + k) * 8, p.y + 20 + len / 2, x + Math.sin(t * 0.03 + k + 1) * 5, p.y + 20 + len); ctx.stroke(); }
