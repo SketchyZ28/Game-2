@@ -311,7 +311,7 @@ function rideUpdate(inp) {
   if (M.climb && !sim.finished) {
     const m = sim.mid();
     if (!sim.crashed && ((sim.contact[0] && sim.onSurf[0] === 'pit') || (sim.contact[1] && sim.onSurf[1] === 'pit'))) {
-      sim.place(M.climb.x); sim.lastCp = M.checkpoints[0] || null; climbTop = 0;
+      const c = (M.climbs || []).filter(q => m.x > q.from).pop() || M.climb; sim.place(c.x); sim.lastCp = M.checkpoints[c.cp || 0] || null; climbTop = (M.tiers || []).filter(q => q.x1 < c.x).length;
       addPop('SPLASH! BACK TO THE BOTTOM', '#ff5252', 80, 1); Haptics.hit('crash'); Sound.blip(160, 0.25, 'sawtooth');
     }
     (M.tiers || []).forEach((q, i) => { if (i + 1 > climbTop && sim.contact[0] && m.x > q.x1 + 20 && m.x < q.x2 && Math.abs(m.y - q.y) < 60) { climbTop = i + 1; addPop(`TIER ${i + 1} / ${M.tiers.length}`, '#ffd740', 50, 0.8); Sound.blip(500 + i * 60, 0.08); } });

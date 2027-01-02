@@ -24,7 +24,7 @@ const Depth = (() => {
       ctx.strokeStyle = gl; ctx.lineWidth = 1.5; for (let q = 0; q < (p.x2 - p.x1) / 34; q++) { const u = (q * 0.37) % 1, x = p.x1 + ((q * 61 + t * 0.5) % (p.x2 - p.x1 - 22)); ctx.beginPath(); ctx.moveTo(x + k * u, p.y + d * u); ctx.lineTo(x + k * u + 20, p.y + d * u); ctx.stroke(); } }
     if (M.finishY == null) chequer(M.finish); if (!M.airStart) chequer(M.start + 70);
     ctx.save(); ctx.translate(k, d); drawPonds(t); drawTerrain(t); drawProps(t); ctx.restore();   // the front side
-    if (M.tiers) for (const e of M.extraSegs || []) if (e.x2 > vl && e.x1 < vr && (e.x2 - e.x1) * d - (e.y2 - e.y1) * k > 0) { quad(e.x1, e.y1, e.x2, e.y2); ctx.fillStyle = '#6f9a4a'; ctx.fill(); }   // Temple Tiers: the tops of the stone ledges
+    if (M.tiers) for (const e of M.extraSegs || []) if (e.x2 > vl && e.x1 < vr && (e.x2 - e.x1) * d - (e.y2 - e.y1) * k > 0) { quad(e.x1, e.y1, e.x2, e.y2); ctx.fillStyle = Paint.on ? '#6d8f45' : '#6f9a4a'; ctx.fill(); Paint.fill(3, 260, 1, d, k); }   // Temple Tiers: the tops of the stone ledges
   }
   function front(t) {   // over the riders
     const d = D(), k = d * SKEW; ctx.save(); ctx.translate(k, d); drawPondFront(t); ctx.restore(); if (!d) return;

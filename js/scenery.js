@@ -612,10 +612,11 @@ function drawSkyRoute(t, simT, ringsGot) {
   (M.tiers || []).forEach((q, i) => {
     if (!inView(q.x1, q.x2)) return;
     const base = q.y + 22, d = 60 + (i % 3) * 14;
-    ctx.fillStyle = '#6b5a4a'; ctx.beginPath(); ctx.moveTo(q.x1, base); ctx.lineTo(q.x1 + 12, q.y); ctx.lineTo(q.f, q.y); ctx.quadraticCurveTo(q.f + (q.x2 - q.f) * 0.6, q.y, q.x2, q.lip); ctx.lineTo(q.x2, base); ctx.lineTo(q.x2 - 30, base + d); ctx.lineTo(q.x1 + 40, base + d * 0.8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#6b5a4a'; ctx.beginPath(); ctx.moveTo(q.x1, base); ctx.lineTo(q.x1 + 12, q.y); ctx.lineTo(q.f, q.y); ctx.quadraticCurveTo(q.f + (q.x2 - q.f) * 0.6, q.y, q.x2, q.lip); ctx.lineTo(q.x2, base); ctx.lineTo(q.x2 - 30, base + d); ctx.lineTo(q.x1 + 40, base + d * 0.8); ctx.closePath(); ctx.fill(); Paint.fill(1, 300, 1);
     ctx.strokeStyle = 'rgba(40,30,22,0.45)'; ctx.lineWidth = 2; for (let bx = q.x1 + 40; bx < q.x2 - 20; bx += 46) { ctx.beginPath(); ctx.moveTo(bx, q.y + 4); ctx.lineTo(bx, base + d * 0.6); ctx.stroke(); }
     ctx.beginPath(); ctx.moveTo(q.x1 + 20, base + 8); ctx.lineTo(q.x2 - 10, base + 8); ctx.stroke();
     ctx.strokeStyle = '#7cb342'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(q.x1 + 10, q.y + 1); ctx.lineTo(q.f, q.y + 1); ctx.quadraticCurveTo(q.f + (q.x2 - q.f) * 0.6, q.y + 1, q.x2, q.lip + 1); ctx.stroke();
+    if (!q.water) Paint.blades(q.x1 + 10, q.y + 2, q.f, q.y + 2, t); Paint.blades(q.f, q.y + 2, q.x2, q.lip + 2, t, 18);
     ctx.strokeStyle = '#3f7d22'; ctx.lineWidth = 2; for (let k = 0; k < 4; k++) { const vx = q.x1 + 40 + k * (q.x2 - q.x1 - 80) / 3; ctx.beginPath(); ctx.moveTo(vx, base); ctx.quadraticCurveTo(vx + 6, base + 20, vx + Math.sin(t * 0.03 + k + i) * 4, base + 30 + (k % 2) * 16); ctx.stroke(); }
     if (q.water) {   // a pool to skim: keep your speed up!
       const wx1 = q.x1 + 12, wx2 = q.f, g = ctx.createLinearGradient(0, q.y - 3, 0, q.y + 18); g.addColorStop(0, '#4fc3f7'); g.addColorStop(1, '#0277bd');
@@ -631,7 +632,7 @@ function drawSkyRoute(t, simT, ringsGot) {
     // rocky underside tapering to a point, with roots and vines
     ctx.fillStyle = '#5d4037'; ctx.beginPath(); ctx.moveTo(p.x1, p.y + 10);
     for (let k = 0; k <= 8; k++) { const u = k / 8, x = p.x1 + L * u, d = 30 + Math.sin(u * Math.PI) * (L * 0.35) + seeded(p.x1 + k) * 18; ctx.lineTo(x, p.y + d); }
-    ctx.lineTo(p.x2, p.y + 10); ctx.closePath(); ctx.fill();
+    ctx.lineTo(p.x2, p.y + 10); ctx.closePath(); ctx.fill(); Paint.fill(1, 320, 1);
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.moveTo(mid - L * 0.2, p.y + 30); ctx.lineTo(mid, p.y + L * 0.32); ctx.lineTo(mid + L * 0.2, p.y + 30); ctx.fill();
     ctx.strokeStyle = '#33691e'; ctx.lineWidth = 2;
     for (let k = 0; k < L / 60; k++) { const x = p.x1 + 20 + k * 60 + seeded(k + p.x1) * 20, len = 30 + seeded(k + 7) * 50; ctx.beginPath(); ctx.moveTo(x, p.y + 20); ctx.quadraticCurveTo(x + Math.sin(t * 0.03 + k) * 8, p.y + 20 + len / 2, x + Math.sin(t * 0.03 + k + 1) * 5, p.y + 20 + len); ctx.stroke(); }

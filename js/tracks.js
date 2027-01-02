@@ -318,22 +318,32 @@ const MEG = { rollLen: 1200, rollDrop: 950, vterm: 26,
   ] };
 
 function buildCanyonDoubles() {
-  // motocross doubles and triples: clear the trough and land on the back of the next mound
+  // motocross: doubles, tabletops, a triple, step-ups, whoops and two canyon gaps. Clear the trough and land on the back of the next mound.
+  // Come up short and the face of the second mound is soft enough to roll over: you lose speed, not your teeth
   const b = makeTrackBuilder();
+  const dbl = (h, trough) => { b.ramp(160, -h, 'dirt').slope(110, h * 0.8, 'dirt').flat(trough, 'dirt').slope(120, -h * 0.8, 'dirt').slope(290, h, 'dirt').flat(220, 'dirt'); }, table = (h, top) => b.ramp(130 + h, -h, 'dirt').flat(top, 'dirt').slope(200 + h * 2, h, 'dirt').flat(220, 'dirt');
   b.flat(480, 'road').sign('CANYON DOUBLES', 'CLEAR THE GAPS ➜').slope(300, 100, 'dirt').flat(160, 'dirt');
-  const dbl = (h, trough) => { b.ramp(150, -h, 'dirt').slope(70, h + 20, 'dirt').flat(trough, 'dirt').slope(70, -(h + 20), 'dirt').slope(240, h, 'dirt').flat(160, 'dirt'); };
-  dbl(55, 10); dbl(60, 30);
+  dbl(46, 10); dbl(52, 30);
   b.cp();
-  b.slope(260, 80, 'dirt').flat(100, 'dirt');
-  dbl(62, 30);
+  b.slope(260, 80, 'dirt').flat(100, 'dirt'); dbl(56, 30); table(48, 200);
+  b.cp();
   // a triple: three mounds, clear the middle one
-  b.slope(240, 80, 'dirt').flat(80, 'dirt');
-  b.ramp(170, -80, 'dirt').slope(50, 55, 'dirt').slope(50, -55, 'dirt').slope(50, 55, 'dirt').slope(50, -55, 'dirt').slope(280, 80, 'dirt').flat(160, 'dirt');
+  b.sign('THE TRIPLE', 'SKIP THE MIDDLE ONE ➜').slope(300, 90, 'dirt').flat(120, 'dirt');
+  b.ramp(190, -72, 'dirt').slope(80, 44, 'dirt').slope(80, -44, 'dirt').slope(80, 44, 'dirt').slope(90, -44, 'dirt').slope(330, 72, 'dirt').flat(260, 'dirt');
   b.cp();
-  b.slope(300, 120, 'dirt').flat(120, 'dirt');
-  dbl(60, 30); b.slope(260, 80, 'dirt').flat(60, 'dirt'); dbl(65, 30);
+  b.sign('STEP-UPS', 'EACH ONE HIGHER ➜'); for (const h of [44, 52, 60]) b.ramp(170, -h, 'dirt').flat(20, 'dirt').slope(90, 16, 'dirt').slope(110, -46, 'dirt').flat(260, 'grass');
   b.cp();
-  b.slope(360, 120, 'dirt').flat(100, 'dirt').ramp(180, -90, 'dirt').gap(220, 300, 110, false).slope(500, 200, 'dirt');   // canyon gap to finish
+  b.slope(620, 260, 'dirt').flat(200, 'dirt').hills(900, 20, 5, 'dirt').flat(200, 'dirt');   // back down, straight into the whoops
+  b.cp(12);
+  b.slope(300, 100, 'dirt').flat(140, 'dirt').sign('FIRST CANYON', 'FULL GAS ➜').ramp(190, -62, 'dirt').gap(190, 300, 80, false).slope(560, 170, 'dirt').flat(240, 'dirt');
+  b.cp();
+  dbl(54, 24); dbl(58, 30); b.slope(300, 90, 'dirt').flat(120, 'dirt'); table(60, 260); dbl(60, 30);
+  b.cp();
+  b.sign('RHYTHM SECTION', 'ONE, TWO, ONE, TWO ➜'); for (let i = 0; i < 5; i++) b.slope(130, -34 - (i % 2) * 10, 'dirt').slope(150, 34 + (i % 2) * 10, 'dirt'); b.flat(220, 'dirt'); table(54, 240);
+  b.cp();
+  b.slope(300, -90, 'rock').flat(160, 'rock').slope(300, -80, 'rock').flat(260, 'dirt');
+  b.cp();
+  b.sign('THE LAST CANYON', 'EVERYTHING YOU HAVE ➜').slope(560, 210, 'dirt').flat(160, 'dirt').ramp(210, -84, 'dirt').gap(205, 320, 100, false).slope(760, 250, 'dirt').flat(260, 'dirt');   // canyon gap to finish
   return b.finish(900, 'dirt');
 }
 
@@ -680,29 +690,27 @@ function buildFrostbitePass() {
 }
 
 function buildTempleTiers() {
-  // a climb (beta tester idea): jump UP from tier to tier. Miss a jump and you fall to the ground: back to the bottom!
-  const b = makeTrackBuilder();
-  b.flat(480, 'road').sign('TEMPLE TIERS', 'JUMP UP · DON\'T FALL').flat(260, 'dirt');
-  b.cp().flat(200, 'dirt');
-  const climbX = b.x - 260;
-  b.ramp(140, -60, 'dirt');                       // the first kicker, from the ground
-  let x = b.x + 95, y = b.y - 22;
-  b.drop(60).flat(120, 'dirt');
-  const pit0 = b.x;
-  // [gap before it, how much higher than the last kicker's lip, length]: gentle at first, then longer and higher
-  // [gap, rise, length, water?]: water tiers have to be skimmed at speed (slow down and you sink: back to the bottom)
-  const tiers = [[0, 0, 420], [95, 12, 380], [100, 16, 420, 1], [100, 14, 340], [100, 22, 320], [105, 16, 440, 1], [112, 22, 320], [110, 18, 420, 1], [115, 24, 300]];
-  let lipY = y;
-  tiers.forEach(([gap, rise, len, water], i) => {
-    if (i) { x += gap; y = lipY - rise; }
-    b.tier(x, y, len, 120, 45, 'tier', !!water);
-    lipY = y - 45; x += len;
-  });
-  const sx = x + 100, sy = lipY - 18;            // the summit
+  // two climbs (beta tester idea): jump UP from tier to tier. Miss a jump and you fall: back to the bottom of the climb you're on.
+  // Between them there's a courtyard high up on the first temple, and a checkpoint, so you never have to do the first climb twice
+  const b = makeTrackBuilder(), climbs = [];
+  b.flat(480, 'road').sign('TEMPLE TIERS', 'JUMP UP · DON\'T FALL').flat(200, 'dirt');
+  b.hills(600, 20, 1.5, 'dirt').flat(120, 'dirt').stairs(5, -12, 48, 'rock').flat(160, 'rock').pond(240, 60).flat(120, 'rock').slope(320, 90, 'dirt').bridge(320).flat(200, 'dirt');   // the temple garden
+  // [gap, rise above the last kicker's lip, length, water?]: water tiers have to be skimmed at speed (slow down and you sink: back to the bottom)
+  const climb = (tiers, name, sub) => {
+    b.cp().sign(name, sub).flat(460, 'dirt'); const c = { x: b.x - 260, cp: b.M.checkpoints.length - 1, from: b.x - 700 }; b.ramp(140, -60, 'dirt'); let x = b.x + 95, y = b.y - 22, lipY = y; b.drop(60).flat(120, 'dirt');
+    tiers.forEach(([gap, rise, len, water], i) => { if (i) { x += gap; y = lipY - rise; } b.tier(x, y, len, 120, 45, 'tier', !!water); lipY = y - 45; x += len; });
+    c.to = x + 100; c.y = lipY - 18; climbs.push(c); return c;
+  };
+  const one = climb([[0, 0, 420], [95, 12, 380], [100, 16, 420, 1], [100, 14, 340], [100, 20, 340], [102, 16, 420, 1]], 'FIRST TEMPLE', 'SIX TIERS ➜');
+  b.flat(one.to - b.x, 'pit').drop(one.y - b.y).flat(500, 'rock');                                                                      // the first summit is solid ground again
+  b.cp();
+  b.sign('THE COURTYARD', 'CATCH YOUR BREATH ➜').bridge(360).flat(160, 'rock').pond(300, 70).flat(180, 'terrace').stairs(6, -12, 48, 'rock').flat(200, 'rock').slope(300, 72, 'grass').hills(600, 18, 2, 'grass').log(12).flat(200, 'dirt');
+  const two = climb([[0, 0, 400], [95, 14, 360], [100, 16, 420, 1], [100, 20, 320], [105, 16, 440, 1], [112, 22, 320], [110, 18, 420, 1], [115, 24, 300]], 'SECOND TEMPLE', 'EIGHT TIERS TO THE TOP ➜');
+  const sx = two.to, sy = two.y;            // the summit
   b.platform(sx, sy, 1100, 'tier');
   b.flat(sx + 1300 - b.x, 'pit');
   const tr = b.finish(300, 'dirt');
-  tr.M.finish = sx + 420; tr.M.finishY = sy; tr.M.climb = { x: climbX, pit: pit0 }; tr.M.summit = { x: sx, y: sy };
+  tr.M.finish = sx + 420; tr.M.finishY = sy; tr.M.climbs = climbs; tr.M.climb = climbs[0]; tr.M.summit = { x: sx, y: sy };
   return tr;
 }
 function buildBalance() {
@@ -736,10 +744,10 @@ const TRACKS = [
   { id: 'drop', name: 'DROP ZONE', sub: 'HARD · OUT THE BACK OF A CARGO PLANE · HUGE AIR', theme: 'snow', build: buildDropZone, gold: 840, silver: 1020 },
   { id: 'skip', name: 'SKIPPING STONE', sub: 'HARD · HUGE JUMPS ONTO LAKES · SKIM, SKIP · 5 SECONDS OF AIR', theme: 'tropic', build: buildSkippingStone, gold: 1400, silver: 1700 },
   { id: 'gauntlet', name: 'THE GAUNTLET', sub: 'HARD · TRIALS · JUNKYARD · QUARRY · LOGS · CONSTRUCTION', theme: 'city', build: buildGauntlet, gold: 3000, silver: 3900 },
-  { id: 'tiers', name: 'TEMPLE TIERS', sub: 'HARD · JUMP UP · SKIM THE WATER TIERS', theme: 'tropic', build: buildTempleTiers, gold: 660, silver: 960 },
+  { id: 'tiers', name: 'TEMPLE TIERS', sub: 'HARD · TWO TEMPLES · JUMP UP · SKIM THE WATER TIERS', theme: 'tropic', build: buildTempleTiers, gold: 2280, silver: 3600, rev: 2 },
   { id: 'coast', name: 'COASTAL TRAIL', sub: 'HARD · SNAKE RIDGE · THE WHOOPS · WINDY GAP · CLIFF DROP', theme: 'sunset', build: buildCoastalTrail, gold: 2700, silver: 3600, rev: 3 },
   { id: 'bigair', name: 'BIG AIR', sub: 'HARD · FIVE GIANT JUMPS · 6 SECONDS IN THE CANYON', theme: 'sunset', build: buildBigAir, gold: 1800, silver: 2200 },
-  { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · MOTOCROSS JUMPS', theme: 'sunset', build: buildCanyonDoubles, gold: 840, silver: 1140 },
+  { id: 'doubles', name: 'CANYON DOUBLES', sub: 'HARD · THE TRIPLE · STEP-UPS · RHYTHM SECTION · TWO CANYONS', theme: 'sunset', build: buildCanyonDoubles, gold: 2640, silver: 3600, rev: 2 },
   { id: 'mega', name: 'MEGA RAMP', sub: 'HARD · THE TOWER · QUARTER PIPES · MEGA GAPS', theme: 'sunset', build: buildMegaRamp, gold: 1440, silver: 1800, rev: 3 },
   { id: 'plunge', name: 'THE PLUNGE', sub: 'HARD · GIANT DROPS THROUGH THE CLOUDS · A PORTAL BACK TO THE TOP · JUNK PILE', theme: 'tropic', build: buildPlunge, gold: 3300, silver: 4200 },
   { id: 'rattler', name: 'THE RATTLER', sub: 'HARD · DESERT WHOOPS · LEDGES · FLAT LANDINGS · BRING LONG TRAVEL', theme: 'sunset', build: buildRattler, gold: 1800, silver: 2400 },
