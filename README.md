@@ -53,7 +53,7 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 - **Top parts:** Baja fork and shock, swingarms to +12 in, a big turbo, and 120 V / 8000 W for the Zip. Bought with bolts only.
 
 ## Painted ground and views
-- `js/paint.js`: real texture on every surface (packed dirt, sand ripples, wood grain, cracked road, rust), layers and buried rocks on the cut side, grass over the edges, ravines under bridges, waterfalls, wooden signs. Made by the graphics card once per track, then it is only pictures.
+- `js/paint.js`: real texture on every surface (packed dirt, sand ripples, wood grain, cracked road, rust), layers and buried rocks on the cut side, grass over the edges, rivers under the wooden bridges, waterfalls, wooden signs. Made by the graphics card once per track, then it is only pictures.
 - `js/paint-bali.js`: the valley behind the tropical tracks. Add another place with `Paint.VIEWS.<theme>`. Done so far: tropic. Next: cliffs, city, snow, moon, sunset.
 - Dust hangs in the light behind you on dry ground (`js/grit.js`). Rain keeps it down.
 - The switch is PAINTED GROUND & VIEWS, next to MUD & SPRAY. Without it, or on a device that can't do it, the old look comes back.

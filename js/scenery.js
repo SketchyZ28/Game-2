@@ -332,9 +332,9 @@ function drawTerrain(t) {
   for (let k = 1; k < 7; k++) { ctx.beginPath(); let started = false; for (const [x, y] of P) { if (x < viewL || x > viewR) continue; started ? ctx.lineTo(x, y + k * 26 + Math.sin(x * 0.01 + k) * 6) : ctx.moveTo(x, y + k * 26); started = true; } ctx.stroke(); }
   if (M.drop) { const gx = M.drop.x, gg = ctx.createLinearGradient(0, M.drop.top + 150, 0, M.drop.top + 700); gg.addColorStop(0, '#2b1d40'); gg.addColorStop(1, '#0e0818'); ctx.fillStyle = gg; ctx.fillRect(gx + 2, -3000, 99999, 6000); }
   for (const b of M.bridges) {
+    if (Paint.ravine(b, groundY(b.x1), t)) continue;
     const y0 = groundY(b.x1), rg = ctx.createLinearGradient(0, y0, 0, y0 + 240); rg.addColorStop(0, '#0c0610'); rg.addColorStop(1, '#05030a');
     ctx.fillStyle = rg; ctx.beginPath(); ctx.moveTo(b.x1 + 10, y0 + 6); ctx.lineTo(b.x2 - 10, y0 + 6); ctx.lineTo(b.x2 - 60, y0 + 260); ctx.lineTo(b.x1 + 60, y0 + 260); ctx.fill();
-    Paint.ravine(b, y0, t);
     ctx.fillStyle = '#1e88e5'; ctx.fillRect(b.x1 + 70, y0 + 230, b.x2 - b.x1 - 140, 14);
     ctx.fillStyle = 'rgba(255,255,255,0.6)'; for (let k = 0; k < 8; k++) ctx.fillRect(b.x1 + 80 + ((t * 2 + k * 40) % (b.x2 - b.x1 - 170)), y0 + 234, 12, 2);
   }
