@@ -338,6 +338,7 @@ function drawTerrain(t) {
     ctx.fillStyle = '#1e88e5'; ctx.fillRect(b.x1 + 70, y0 + 230, b.x2 - b.x1 - 140, 14);
     ctx.fillStyle = 'rgba(255,255,255,0.6)'; for (let k = 0; k < 8; k++) ctx.fillRect(b.x1 + 80 + ((t * 2 + k * 40) % (b.x2 - b.x1 - 170)), y0 + 234, 12, 2);
   }
+  for (const p of M.ponds) if (!p.sky && p.x2 > viewL && p.x1 < viewR) Paint.pond(p, t);   // the water is cut into the ground, so you can look into it from the side
   ctx.restore();
   for (let i = 0; i < P.length - 1; i++) {
     const [x1, y1] = P[i], [x2, y2] = P[i + 1]; if (x2 < viewL || x1 > viewR) continue;
@@ -461,12 +462,14 @@ function drawPonds(t) {
   const [c1, c2, glint] = pondColors();
   for (const p of M.ponds) {
     if (p.sky || p.x2 < cam.x - 100 || p.x1 > cam.x + W / SC + 100) continue;
+    if (Paint.pond(p, t)) { } else {
     const g = ctx.createLinearGradient(0, p.y, 0, p.bottom); g.addColorStop(0, c1); g.addColorStop(1, c2);
     ctx.fillStyle = g; ctx.fillRect(p.x1, p.y, p.x2 - p.x1, p.bottom - p.y);
     ctx.fillStyle = '#3e2a1a'; ctx.fillRect(p.x1 - 6, p.bottom, p.x2 - p.x1 + 12, 14);   // muddy bottom
     // sunlight ripples
     ctx.strokeStyle = glint; ctx.lineWidth = 1.5;
     for (let k = 0; k < (p.x2 - p.x1) / 50; k++) { const x = p.x1 + ((k * 53 + t * 0.6) % (p.x2 - p.x1)), y = p.y + 8 + (k % 4) * 9; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 18, y); ctx.stroke(); }
+    }
     // reeds at the banks
     if (theme === THEMES.tropic) { ctx.strokeStyle = '#558b2f'; ctx.lineWidth = 2; for (const [bx, d] of [[p.x1 + 6, 1], [p.x2 - 6, -1]]) for (let k = 0; k < 5; k++) { const rx = bx + d * k * 5; ctx.beginPath(); ctx.moveTo(rx, p.y + 4); ctx.quadraticCurveTo(rx + d * 3, p.y - 14, rx + Math.sin(t * 0.04 + k) * 3, p.y - 22 - k * 2); ctx.stroke(); } }
   }
@@ -476,7 +479,7 @@ function drawPondFront(t) {
   const [c1] = pondColors();
   for (const p of M.ponds) {
     if (p.sky || p.x2 < cam.x - 100 || p.x1 > cam.x + W / SC + 100) continue;
-    ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = c1; ctx.fillRect(p.x1, p.y + 2, p.x2 - p.x1, p.bottom - p.y - 2); ctx.restore();
+    ctx.save(); ctx.globalAlpha = Paint.on ? 0.16 : 0.45; ctx.fillStyle = c1; ctx.fillRect(p.x1, p.y + 2, p.x2 - p.x1, p.bottom - p.y - 2); ctx.restore();
     // at sunset, a glittering path of gold across the water
     if (typeof wx === 'function' && wx() && wx().glitter) {
       const gg = ctx.createLinearGradient(0, p.y, 0, p.y + 40); gg.addColorStop(0, 'rgba(255,175,95,0.6)'); gg.addColorStop(1, 'rgba(255,170,90,0)');

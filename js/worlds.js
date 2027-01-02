@@ -94,7 +94,7 @@ addLayer(THEMES.city, 'sky', t => {
   for (let k = 0; k < 5; k++) { const x = bx + k * 46 - 90, g = ctx.createLinearGradient(0, H * 0.1, 0, H * 0.75); g.addColorStop(0, 'rgba(255,246,220,0.12)'); g.addColorStop(1, 'rgba(255,246,220,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, H * 0.1); ctx.lineTo(x + 26, H * 0.1); ctx.lineTo(x + 130 + k * 20, H * 0.75); ctx.lineTo(x + 60 + k * 18, H * 0.75); ctx.fill(); }
   ctx.restore();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(bx - 20, H * 0.1, 160, 26, 0, 0, 7); ctx.fill();   // the bright gap in the clouds
+  { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(255,250,232,0.75)'); g.addColorStop(1, 'rgba(255,250,232,0)'); ctx.save(); ctx.translate(bx - 20, H * 0.1); ctx.scale(260, 54); ctx.fillStyle = g; ctx.fillRect(-1, -1, 2, 2); ctx.restore(); }   // the bright gap in the clouds
   // a plane with a contrail
   const px = wrapX(t * 0.9 - cam.x * 0.01 * SC, W + 1400) - 300, py = H * 0.09;
   const cg = ctx.createLinearGradient(px - 420, 0, px, 0); cg.addColorStop(0, 'rgba(255,255,255,0)'); cg.addColorStop(1, 'rgba(255,255,255,0.75)');

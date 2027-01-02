@@ -54,7 +54,8 @@ First Ride (kids) · Palm Valley · Terrace Climb · Rock Garden · Water Skip �
 
 ## Painted ground and views
 - `js/paint.js`: real texture on every surface (packed dirt, sand ripples, wood grain, cracked road, rust), layers and buried rocks on the cut side, grass over the edges, rivers under the wooden bridges, waterfalls, wooden signs. Made by the graphics card once per track, then it is only pictures.
-- `js/paint-bali.js`: the valley behind the tropical tracks. Add another place with `Paint.VIEWS.<theme>`. Done so far: tropic. Next: cliffs, city, snow, moon, sunset.
+- `js/paint-bali.js`: the valley behind the tropical tracks. `js/paint-worlds.js`: the Kelingking cliffs, the snowy pass, the moon, the sunset canyons and Baltimore. Add another place with `Paint.VIEWS.<theme>`.
+- Lakes: you can look into them from the side (light, fish, a stony bed), and light moves over the top.
 - Dust hangs in the light behind you on dry ground (`js/grit.js`). Rain keeps it down.
 - The switch is PAINTED GROUND & VIEWS, next to MUD & SPRAY. Without it, or on a device that can't do it, the old look comes back.
 - First Ride, Palm Valley, Water Skip, Terrace Climb and Rock Garden are about four times as long now (rev 2), so their old times and ghosts are set aside.

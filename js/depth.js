@@ -20,7 +20,7 @@ const Depth = (() => {
       if (!Paint.on && ty !== 'cliff' && !TOPS[ty] && ty !== 'pond') { ctx.strokeStyle = 'rgba(0,0,0,0.16)'; ctx.lineWidth = 2; if (Math.floor(x1 / 70) % 2 === 0) for (let l = 1; l < n; l++) { const u = l / n; ctx.beginPath(); ctx.moveTo(x1 + k * u, y1 + d * u); ctx.lineTo(x2 + k * u, y2 + d * u); ctx.stroke(); } }
     }
     Paint.deck(vl, vr, d, k);
-    for (const p of M.ponds) { if (p.sky || p.x2 < vl || p.x1 > vr) continue; const [c1, c2, gl] = pondColors(); quad(p.x1, p.y, p.x2, p.y); const g = ctx.createLinearGradient(0, p.y, 0, p.y + d); g.addColorStop(0, c2); g.addColorStop(0.35, c1); g.addColorStop(1, c1); ctx.fillStyle = g; ctx.fill();
+    for (const p of M.ponds) { if (p.sky || p.x2 < vl || p.x1 > vr) continue; if (Paint.pondTop(p, t, vl, vr, d, k)) continue; const [c1, c2, gl] = pondColors(); quad(p.x1, p.y, p.x2, p.y); const g = ctx.createLinearGradient(0, p.y, 0, p.y + d); g.addColorStop(0, c2); g.addColorStop(0.35, c1); g.addColorStop(1, c1); ctx.fillStyle = g; ctx.fill();
       ctx.strokeStyle = gl; ctx.lineWidth = 1.5; for (let q = 0; q < (p.x2 - p.x1) / 34; q++) { const u = (q * 0.37) % 1, x = p.x1 + ((q * 61 + t * 0.5) % (p.x2 - p.x1 - 22)); ctx.beginPath(); ctx.moveTo(x + k * u, p.y + d * u); ctx.lineTo(x + k * u + 20, p.y + d * u); ctx.stroke(); } }
     if (M.finishY == null) chequer(M.finish); if (!M.airStart) chequer(M.start + 70);
     ctx.save(); ctx.translate(k, d); drawPonds(t); drawTerrain(t); drawProps(t); ctx.restore();   // the front side

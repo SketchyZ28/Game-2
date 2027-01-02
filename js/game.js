@@ -176,6 +176,7 @@ function startRide() {
   wh = { on: false, f: 0, x0: 0, grace: 0, best: 0, bestM: 0, hi: 0, bestHi: 0, ang: 0 };
   tricks = { pts: 0, perfect: 0, pending: 0 }; Wheelies.begin();
   debris = []; popups = []; parts = []; wakes = []; Grit.reset();
+  if (M.worlds && Paint.on) for (const w of M.worlds) Paint.view(w.theme);   // paint both worlds before the ride, so a portal never makes the game stop and think
   climbTop = 0; finishAt = 0;   // a finish from a ride you quit during the finish celebration must not end this one
   state = 'ride';
   if (Input.tilt.on) { Input.tiltCenter(); addPop('TILT CENTRED: HOLD HOW YOU LIKE', '#80deea', 90, 0.7); }
